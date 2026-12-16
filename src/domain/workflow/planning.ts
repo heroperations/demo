@@ -1,0 +1,144 @@
+import { computeEstimate, validateDimensions } from '../estimate';
+import { money } from '../format';
+import { stageIndex } from '../stages';
+import type { AppData, Command, Inspection, Job, User } from '../types';
+
+import { analysisFor } from './analysis';
+import { ensure, findJob, log, requireStage, requireText } from './context';
+
+type Of<T extends Command['type']> = Extract<Command, { type: T }>;
+
+const EDITABLE_UNTIL = stageIndex('scheduled');
+
+function requireEditable(job: Job): void {
+  ensure(
+    stageIndex(job.stage) <= EDITABLE_UNTIL,
+    job.stage === 'dispatched'
+      ? `${job.number} is dispatched. The Owner must open a revision before anyone clocks in.`
+      : `${job.number} is past dispatch, so its scope and estimate are locked.`,
+  );
+}
+
+/** A material change produces a new revision and withdraws every approval and the schedule. */
+function reviseEstimate(data: AppData, job: Job, actor: User, reason: string): void {
+  if (job.inspection) job.estimate = computeEstimate(job.inspection, data.equipment);
+  const hadApproval = Boolean(job.foremanApproval || job.ownerApproval || job.schedule);
+  job.revision += 1;
+  job.foremanApproval = undefined;
+  job.ownerApproval = undefined;
+  job.schedule = undefined;
+  job.returnNote = undefined;
+  job.stage = job.estimate ? 'estimated' : 'analyzed';
+  if (job.estimate) {
+    job.revisions.push({
+      revision: job.revision,
+      totalCents: job.estimate.totalCents,
+      at: data.now,
+      byId: actor.id,
+      reason,
+    });
+    log(data, actor, `Estimate revision ${job.revision}: ${money(job.estimate.totalCents)} (${reason})`, job.id);
+  }
+  if (hadApproval) log(data, actor, `Earlier approvals withdrawn because ${reason.toLowerCase()}`, job.id);
+}
+
+export function analyze(data: AppData, actor: User, command: Of<'analyze'>): void {
+  const job = findJob(data, command.jobId);
+  requireStage(job, 'received');
+  job.analysis = analysisFor(job);
+  job.scope = [...job.analysis.scope];
+  job.stage = 'analyzed';
+  log(data, actor, `Ran simulated request analysis for ${job.number}`, job.id);
+}
+
+export function updateScope(data: AppData, actor: User, command: Of<'updateScope'>): void {
+  const job = findJob(data, command.jobId);
+  ensure(job.analysis, 'Analyze the request before editing its scope.');
+  requireEditable(job);
+  const scope = command.scope.map((line) => line.trim()).filter(Boolean);
+  ensure(scope.length > 0, 'The scope needs at least one line.');
+  if (scope.join('\n') === job.scope.join('\n')) return;
+  job.scope = scope;
+  log(data, actor, `Edited the scope of ${job.number}`, job.id);
+  if (job.inspection) reviseEstimate(data, job, actor, 'The scope changed');
+}
+
+const materialKey = (inspection: Inspection) =>
+  JSON.stringify([
+    inspection.lengthFt,
+    inspection.widthFt,
+    inspection.depthFt,
+    inspection.difficulty,
+    inspection.conditions.trim(),
+    [...inspection.equipmentIds].sort(),
+  ]);
+
+export function saveInspection(data: AppData, actor: User, command: Of<'saveInspection'>): void {
+  const job = findJob(data, command.jobId);
+  ensure(job.analysis, 'Analyze the request before recording an inspection.');
+  requireEditable(job);
+  const inspection = command.inspection;
+  const invalid = validateDimensions(inspection);
+  ensure(!invalid, invalid ?? '');
+  requireText(inspection.conditions, 'the site conditions');
+  ensure(inspection.equipmentIds.length > 0, 'Select at least one piece of equipment.');
+  ensure(
+    inspection.equipmentIds.every((id) => data.equipment.some((item) => item.id === id)),
+    'Selected equipment is not in the fleet.',
+  );
+
+  const changed = !job.inspection || materialKey(job.inspection) !== materialKey(inspection);
+  job.inspection = { ...inspection, equipmentIds: [...inspection.equipmentIds] };
+  log(data, actor, `Recorded site inspection for ${job.number}`, job.id);
+  // A returned job must produce a fresh revision even when nothing material changed.
+  if (changed || job.stage === 'analyzed') {
+    reviseEstimate(data, job, actor, job.revision === 0 ? 'First estimate' : 'The inspection changed');
+  }
+}
+
+export function foremanApprove(data: AppData, actor: User, command: Of<'foremanApprove'>): void {
+  const job = findJob(data, command.jobId);
+  requireStage(job, 'estimated');
+  ensure(job.estimate, 'There is no estimate to approve.');
+  job.foremanApproval = { byId: actor.id, at: data.now, revision: job.revision, comment: command.comment.trim() };
+  job.stage = 'owner_review';
+  log(data, actor, `Foreman approved revision ${job.revision} of ${job.number}`, job.id);
+}
+
+export function ownerApprove(data: AppData, actor: User, command: Of<'ownerApprove'>): void {
+  const job = findJob(data, command.jobId);
+  ensure(
+    job.foremanApproval?.revision === job.revision,
+    'The Foreman must approve the current estimate revision first.',
+  );
+  requireStage(job, 'owner_review');
+  job.ownerApproval = { byId: actor.id, at: data.now, revision: job.revision, comment: command.comment.trim() };
+  job.stage = 'approved';
+  log(data, actor, `Owner approved revision ${job.revision} of ${job.number}`, job.id);
+}
+
+export function returnForRevision(data: AppData, actor: User, command: Of<'returnForRevision'>): void {
+  const job = findJob(data, command.jobId);
+  requireStage(job, actor.role === 'foreman' ? 'estimated' : 'owner_review');
+  job.returnNote = requireText(command.comment, 'what needs to change');
+  job.foremanApproval = undefined;
+  job.ownerApproval = undefined;
+  job.stage = 'analyzed';
+  log(data, actor, `Returned ${job.number} for revision: ${job.returnNote}`, job.id);
+}
+
+export function openRevision(data: AppData, actor: User, command: Of<'openRevision'>): void {
+  const job = findJob(data, command.jobId);
+  requireStage(job, 'dispatched');
+  ensure(
+    !data.timeEntries.some((entry) => entry.jobId === job.id),
+    'Work has started, so this job can no longer be revised.',
+  );
+  job.returnNote = requireText(command.reason, 'the reason for the revision');
+  job.foremanApproval = undefined;
+  job.ownerApproval = undefined;
+  job.schedule = undefined;
+  job.dispatch = undefined;
+  job.stage = 'analyzed';
+  log(data, actor, `Opened a revision of ${job.number} and released its crew: ${job.returnNote}`, job.id);
+}

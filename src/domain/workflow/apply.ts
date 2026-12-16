@@ -1,0 +1,62 @@
+import { COMMAND_ROLES, ROLE_LABEL } from '../permissions';
+import type { AppData, Command, Result, User } from '../types';
+
+import { Blocked, ensure, findJob, log, nextId, requireStage, requireText } from './context';
+import * as operations from './operations';
+import * as planning from './planning';
+
+function addEvidence(data: AppData, actor: User, command: Extract<Command, { type: 'addEvidence' }>): void {
+  const job = findJob(data, command.jobId);
+  if (actor.role === 'employee') {
+    ensure(job.dispatch?.employeeIds.includes(actor.id), `${actor.name} is not assigned to ${job.number}.`);
+    requireStage(job, 'in_progress');
+  } else {
+    requireStage(job, 'analyzed', 'estimated', 'in_progress');
+  }
+  const label = requireText(command.label, 'a short caption');
+  job.evidence.push({ id: nextId(data, 'ev'), label, image: command.image, byId: actor.id, at: data.now });
+  log(data, actor, `Added sample evidence to ${job.number}: ${label}`, job.id);
+}
+
+type Handler<T extends Command['type']> = (data: AppData, actor: User, command: Extract<Command, { type: T }>) => void;
+
+const HANDLERS: { [T in Command['type']]: Handler<T> } = {
+  ...planning,
+  ...operations,
+  addEvidence,
+};
+
+/**
+ * The only way business state changes. Every role, stage and data rule is checked here,
+ * and a blocked command leaves the original data untouched.
+ */
+export function apply(current: AppData, actorId: string, command: Command): Result {
+  const data = structuredClone(current);
+  try {
+    const actor = data.users.find((user) => user.id === actorId);
+    ensure(actor, 'Unknown demonstration user.');
+    const allowed = COMMAND_ROLES[command.type];
+    ensure(
+      allowed.includes(actor.role),
+      `This action needs the ${allowed.map((role) => ROLE_LABEL[role]).join(' or ')} role.`,
+    );
+    data.now = new Date(Date.parse(data.now) + 60_000).toISOString();
+    (HANDLERS[command.type] as (d: AppData, a: User, c: Command) => void)(data, actor, command);
+    return { ok: true, data };
+  } catch (error) {
+    if (error instanceof Blocked) return { ok: false, reason: error.message };
+    throw error;
+  }
+}
+
+/** Demo-only clock control, so time entries can be shown without waiting. */
+export function advanceClock(current: AppData, minutes: number): AppData {
+  return { ...current, now: new Date(Date.parse(current.now) + Math.max(0, minutes) * 60_000).toISOString() };
+}
+
+export function recordDemoEvent(current: AppData, actorId: string, summary: string): AppData {
+  const data = structuredClone(current);
+  const actor = data.users.find((user) => user.id === actorId);
+  if (actor) log(data, actor, summary);
+  return data;
+}

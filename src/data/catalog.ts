@@ -1,0 +1,82 @@
+import type { Customer, Equipment, Material, Supplier, Truck, User } from '../domain/types';
+
+/** All people, companies, assets and prices below are fictional. */
+export const COMPANY = 'Ridgecrest Grading & Sitework';
+
+export const PERSONA = {
+  owner: 'user-owner',
+  foreman: 'user-foreman',
+  employee: 'user-employee',
+  accounting: 'user-accounting',
+} as const;
+
+const person = (id: string, name: string, role: User['role'], title: string, available = true): User => ({
+  id,
+  name,
+  role,
+  title,
+  available,
+});
+
+export const USERS: User[] = [
+  person(PERSONA.owner, 'Elena Vance', 'owner', 'Owner and operations manager'),
+  person(PERSONA.foreman, 'Carlos Vega', 'foreman', 'Lead foreman'),
+  person(PERSONA.employee, 'Devon Brooks', 'employee', 'Equipment operator'),
+  person(PERSONA.accounting, 'Priya Nair', 'accounting', 'Accounting and admin'),
+  person('user-hale', 'Jordan Hale', 'employee', 'Operator'),
+  person('user-reyes', 'Marisol Reyes', 'employee', 'Grade checker'),
+  person('user-okafor', 'Sam Okafor', 'employee', 'Laborer'),
+  person('user-tran', 'Linh Tran', 'employee', 'Laborer', false),
+];
+
+const customer = (id: string, name: string, contact: string): Customer => ({
+  id,
+  name,
+  contact,
+  email: `${contact.split(' ')[0].toLowerCase()}@${id}.example`,
+});
+
+export const CUSTOMERS: Customer[] = [
+  customer('northfield', 'Northfield Development Group', 'Avery Quinn'),
+  customer('holloway', 'Holloway Logistics Group', 'Dana Holloway'),
+  customer('brampton', 'Brampton Municipal HOA', 'Riley Chen'),
+  customer('sunbelt', 'Sunbelt Builders', 'Morgan Ortiz'),
+  customer('mapleridge', 'Maple Ridge Properties', 'Casey Lund'),
+  customer('harborview', 'Harborview Custom Homes', 'Jamie Park'),
+];
+
+export const TRUCKS: Truck[] = Array.from({ length: 8 }, (_, index) => ({
+  id: `truck-${index + 1}`,
+  name: `Dump truck #${index + 1}`,
+  capacityYd3: 12,
+}));
+
+const machine = (id: string, name: string, type: string, rate: number, note: string): Equipment => ({
+  id,
+  name,
+  type,
+  hourlyRateCents: rate,
+  maintenance: [{ date: '2026-11-28', note }],
+});
+
+export const EQUIPMENT: Equipment[] = [
+  machine('exc-320', 'CAT 320 excavator', 'Excavator', 16500, '500-hour service and track tension'),
+  machine('exc-e35', 'Bobcat E35 mini excavator', 'Excavator', 9500, 'Replaced hydraulic hose'),
+  machine('skid-259', 'CAT 259D skid steer', 'Skid steer', 11500, 'Filters and fluids'),
+  machine('dozer-d5', 'CAT D5 dozer', 'Dozer', 17500, 'Blade edge replaced'),
+  machine('roller-cs', 'CS44 compactor', 'Compactor', 8500, 'Annual inspection'),
+];
+
+export const SUPPLIERS: Supplier[] = [
+  { id: 'sup-stone', name: 'Blackland Aggregates', category: 'Aggregate and fill', leadDays: 1 },
+  { id: 'sup-erosion', name: 'Prairie Erosion Supply', category: 'Erosion control', leadDays: 2 },
+  { id: 'sup-dump', name: 'North County Disposal', category: 'Spoil disposal', leadDays: 0 },
+];
+
+export const MATERIALS: Material[] = [
+  { id: 'mat-57', supplierId: 'sup-stone', name: '#57 limestone', unit: 'ton', priceCents: 4800 },
+  { id: 'mat-fill', supplierId: 'sup-stone', name: 'Select fill', unit: 'yd³', priceCents: 3200 },
+  { id: 'mat-fence', supplierId: 'sup-erosion', name: 'Silt fence', unit: 'ft', priceCents: 210 },
+  { id: 'mat-fabric', supplierId: 'sup-erosion', name: 'Geotextile fabric', unit: 'yd²', priceCents: 185 },
+  { id: 'mat-dump', supplierId: 'sup-dump', name: 'Clean spoil disposal', unit: 'load', priceCents: 4500 },
+];

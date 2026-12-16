@@ -1,0 +1,235 @@
+import type { AppData, Difficulty, Inspection, Stage } from '../domain/types';
+import { advanceClock, apply } from '../domain/workflow/apply';
+
+import { CUSTOMERS, EQUIPMENT, MATERIALS, PERSONA, SUPPLIERS, TRUCKS, USERS } from './catalog';
+import { jobFrom, SCENARIO_JOB_ID, scenarioJob } from './requests';
+import { defaultTruckIds, type Plan, type Step, stepsThrough, trucks } from './scripts';
+
+/** The demonstration's "today": Tuesday, 15 December 2026, 9:15 in Frisco, Texas. */
+export const DEMO_NOW = '2026-12-15T15:15:00.000Z';
+
+const inspection = (
+  lengthFt: number,
+  widthFt: number,
+  depthFt: number,
+  difficulty: Difficulty,
+  equipmentIds: string[],
+  conditions: string,
+): Inspection => ({ lengthFt, widthFt, depthFt, difficulty, conditions, equipmentIds, notes: '' });
+
+export const SCENARIO_PLAN: Plan = {
+  inspection: inspection(
+    120,
+    60,
+    3,
+    'standard',
+    ['exc-320', 'skid-259'],
+    'Firm clay, dry, clear access from the north.',
+  ),
+  date: '2026-12-17',
+  truckIds: trucks(1, 2, 3, 4, 5, 6),
+  employeeIds: [PERSONA.employee, 'user-hale'],
+  equipmentIds: ['exc-320', 'skid-259'],
+};
+
+export function run(data: AppData, steps: Step[]): AppData {
+  return steps.reduce((current, step) => {
+    const moved = step.at && step.at > current.now ? { ...current, now: step.at } : current;
+    const ready = step.waitMinutes ? advanceClock(moved, step.waitMinutes) : moved;
+    const result = apply(ready, step.actorId, step.command);
+    if (!result.ok) throw new Error(`Demo script step ${step.command.type} failed: ${result.reason}`);
+    return result.data;
+  }, data);
+}
+
+interface Sample {
+  id: string;
+  number: string;
+  title: string;
+  customerId: string;
+  project: string;
+  address: string;
+  start: string;
+  target: Stage;
+  plan: Plan;
+}
+
+const sample = (
+  number: number,
+  title: string,
+  customerId: string,
+  address: string,
+  start: string,
+  target: Stage,
+  site: Inspection,
+  date: string,
+  employeeIds: string[],
+  truckNumbers: number[],
+): Sample => ({
+  id: `job-${number}`,
+  number: `REQ-${number}`,
+  title,
+  customerId,
+  project: title.split(' ').slice(0, 2).join(' '),
+  address,
+  start,
+  target,
+  plan: { inspection: site, date, employeeIds, truckIds: trucks(...truckNumbers), equipmentIds: site.equipmentIds },
+});
+
+/** Sample jobs at different stages, ordered by start time so the history reads correctly. */
+const SAMPLES: Sample[] = [
+  sample(
+    2036,
+    'Maple Ridge access drive',
+    'mapleridge',
+    '305 Maple Ridge Way, Frisco, TX',
+    '2026-12-07T14:00:00.000Z',
+    'released',
+    inspection(92, 18, 1, 'standard', ['skid-259'], 'Level lot, good access.'),
+    '2026-12-08',
+    [PERSONA.employee],
+    [1],
+  ),
+  sample(
+    2037,
+    'Harborview basement cut',
+    'harborview',
+    '418 Oakwood Trace, Frisco, TX',
+    '2026-12-09T14:00:00.000Z',
+    'invoiced',
+    inspection(48, 32, 4, 'moderate', ['exc-e35'], 'Sandy clay, narrow side yard.'),
+    '2026-12-10',
+    [PERSONA.employee, 'user-reyes'],
+    [2, 3],
+  ),
+  sample(
+    2038,
+    'Sunbelt slab subbase',
+    'sunbelt',
+    '77 Cedar Creek Rd, Celina, TX',
+    '2026-12-11T14:00:00.000Z',
+    'dispatched',
+    inspection(48, 36, 1, 'standard', ['exc-e35'], 'Compacted fill, dry.'),
+    '2026-12-15',
+    ['user-hale', 'user-okafor'],
+    [7],
+  ),
+  sample(
+    2039,
+    'Brampton drainage swale',
+    'brampton',
+    '1220 Brampton Ln, Prosper, TX',
+    '2026-12-14T16:00:00.000Z',
+    'approved',
+    inspection(85, 14, 2, 'standard', ['exc-e35'], 'Soft shoulder along the swale.'),
+    '2026-12-16',
+    ['user-reyes'],
+    [8],
+  ),
+  sample(
+    2040,
+    'Holloway pad grading',
+    'holloway',
+    '902 Industrial Pkwy, McKinney, TX',
+    '2026-12-15T13:00:00.000Z',
+    'estimated',
+    inspection(110, 75, 1, 'moderate', ['dozer-d5', 'roller-cs'], 'Utility easement on the west side.'),
+    '2026-12-18',
+    ['user-okafor'],
+    [1, 2],
+  ),
+];
+
+export function createSeed(): AppData {
+  let data: AppData = {
+    now: SAMPLES[0].start,
+    seq: 100,
+    weatherRisk: false,
+    users: USERS,
+    customers: CUSTOMERS,
+    trucks: TRUCKS,
+    equipment: EQUIPMENT,
+    suppliers: SUPPLIERS,
+    materials: MATERIALS,
+    jobs: [],
+    timeEntries: [],
+    invoices: [],
+    audit: [],
+  };
+
+  for (const item of SAMPLES) {
+    data = { ...data, now: item.start };
+    data.jobs = [
+      ...data.jobs,
+      jobFrom({
+        ...item,
+        size: [item.plan.inspection.lengthFt, item.plan.inspection.widthFt, item.plan.inspection.depthFt],
+        requestedBy: 'December 30',
+        instructions: 'Call before arriving on site.',
+        missing: ['Utility locate confirmation'],
+        receivedAt: item.start,
+      }),
+    ];
+    // Sample jobs are scheduled relative to their own start date, not the demo's today.
+    data = run(data, stepsThrough(item.id, item.plan, item.target));
+    if (item.target === 'released') {
+      const invoiceId = data.invoices.find((invoice) => invoice.jobId === item.id)!.id;
+      data = run(data, [{ actorId: PERSONA.owner, command: { type: 'releaseInvoice', invoiceId } }]);
+    }
+  }
+
+  data = { ...data, now: DEMO_NOW };
+  data.jobs = [
+    ...data.jobs,
+    jobFrom({
+      id: 'job-2042',
+      number: 'REQ-2042',
+      title: 'Oakline retention pond',
+      customerId: 'holloway',
+      project: 'Holloway Phase 2',
+      address: '940 Industrial Pkwy, McKinney, TX',
+      size: [60, 45, 5],
+      requestedBy: 'January 8',
+      instructions: 'Coordinate with the civil engineer before cutting the outfall.',
+      missing: ['Engineering drawings'],
+      receivedAt: '2026-12-15T14:40:00.000Z',
+    }),
+  ];
+  return data;
+}
+
+export const hasScenarioJob = (data: AppData): boolean => data.jobs.some((job) => job.id === SCENARIO_JOB_ID);
+
+export function deliverScenario(data: AppData): AppData {
+  return hasScenarioJob(data) ? data : { ...data, jobs: [...data.jobs, scenarioJob(data.now)] };
+}
+
+export const JUMP_TARGETS: Stage[] = [
+  'received',
+  'analyzed',
+  'estimated',
+  'owner_review',
+  'approved',
+  'scheduled',
+  'dispatched',
+  'in_progress',
+  'submitted',
+  'completed',
+  'invoiced',
+  'released',
+];
+
+/** Builds a demo state at any stage by replaying real commands from a fresh seed. */
+export function buildStage(target: Stage): AppData {
+  let data = deliverScenario(createSeed());
+  if (target === 'received') return data;
+  data = run(data, stepsThrough(SCENARIO_JOB_ID, SCENARIO_PLAN, target));
+  if (target === 'released') {
+    const invoiceId = data.invoices.find((invoice) => invoice.jobId === SCENARIO_JOB_ID)!.id;
+    data = run(data, [{ actorId: PERSONA.owner, command: { type: 'releaseInvoice', invoiceId } }]);
+  }
+  return data;
+}
+
+export { defaultTruckIds };
