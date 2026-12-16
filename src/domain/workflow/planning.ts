@@ -170,3 +170,11 @@ export function confirmLocate(data: AppData, actor: User, command: Of<'confirmLo
   job.locate = { ticket, byId: actor.id, at: data.now };
   log(data, actor, `Confirmed utility locate ${ticket} for ${job.number}`, job.id);
 }
+
+export function approveReply(data: AppData, actor: User, command: Of<'approveReply'>): void {
+  const job = findJob(data, command.jobId);
+  ensure(job.analysis, 'Analyze the request before replying to it.');
+  ensure(!job.reply, 'A reply has already been approved for this request.');
+  job.reply = { text: requireText(command.text, 'the reply'), byId: actor.id, at: data.now };
+  log(data, actor, `Approved a clarification reply for ${job.number} (simulated, nothing was sent)`, job.id);
+}

@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { SCENARIO_JOB_ID } from '../../data/requests';
 import { dateTime, day } from '../../domain/format';
 import { canSee, visibleJobs } from '../../domain/permissions';
-import { STAGE_INFO, STAGES, stageIndex } from '../../domain/stages';
+import { STAGE_INFO, stageIndex } from '../../domain/stages';
 import type { Job } from '../../domain/types';
 import { useActorId, useHerOpsStore } from '../../stores/useHerOpsStore';
 import InvoiceView from '../invoicing/InvoiceView';
@@ -12,9 +12,12 @@ import { NeedsRole, Page, Panel, StageBadge } from '../shell/Common';
 import { customerName, userName } from '../shell/names';
 import { act } from '../shell/ui';
 
+import Progress from './Progress';
+import ValueSummary from './ValueSummary';
 import { ApprovalPanel, ApprovalStamps, EstimateView } from './panels/EstimatePanels';
 import { CompletionPanel, CostComparison, FieldPanel, TimeEntries } from './panels/FieldPanels';
 import { EvidenceList, InspectionPanel } from './panels/InspectionPanel';
+import Reader from './panels/Reader';
 import { AnalysisPanel, AnalyzePanel, RequestEmail } from './panels/RequestPanels';
 import { DispatchPanel, SchedulePanel } from './panels/SchedulePanels';
 
@@ -103,6 +106,8 @@ const Activity: React.FC<{ job: Job }> = ({ job }) => {
   );
 };
 
+const BACK = { to: '/app/jobs', label: 'All jobs' };
+
 const JobPage: React.FC = () => {
   const { jobId = '' } = useParams();
   const data = useHerOpsStore((state) => state.data);
@@ -153,27 +158,24 @@ const JobPage: React.FC = () => {
   const started = data.timeEntries.some((entry) => entry.jobId === job.id);
 
   return (
-    <Page title={job.title} lede={`${job.number} · ${customerName(data, job)} · ${job.address}`}>
+    <Page title={job.title} lede={`${job.number} · ${customerName(data, job)} · ${job.address}`} back={BACK}>
       <p>
         <StageBadge stage={job.stage} />{' '}
         {job.schedule && <span className="badge">Work date {day(job.schedule.date)}</span>}
       </p>
-      <ol className="steps" aria-label="Workflow progress">
-        {STAGES.map((stage, position) => (
-          <li
-            key={stage}
-            className={position < index ? 'done' : position === index ? 'current' : undefined}
-            aria-current={position === index ? 'step' : undefined}
-          >
-            {STAGE_INFO[stage].label}
-          </li>
-        ))}
-      </ol>
+      <Progress stage={job.stage} />
       {job.returnNote && job.stage === 'analyzed' && (
         <div className="notice error">Returned for revision: {job.returnNote}</div>
       )}
 
+      {role === 'owner' && job.stage === 'released' && <ValueSummary job={job} />}
+      {/* Whoever cannot act on this step yet sees what was read first. */}
+      {job.analysis && role === 'owner' && job.stage === 'analyzed' && <Reader job={job} />}
       <StagePanel job={job} />
+      {job.analysis &&
+        planner &&
+        index <= stageIndex('estimated') &&
+        !(role === 'owner' && job.stage === 'analyzed') && <Reader job={job} />}
 
       <div className="cols">
         {job.analysis ? <AnalysisPanel job={job} editable={planner && index <= stageIndex('scheduled')} /> : null}
@@ -216,7 +218,9 @@ const JobPage: React.FC = () => {
         )}
       </div>
 
-      <RequestEmail job={job} />
+      {role === 'owner' && job.stage !== 'released' && job.estimate && <ValueSummary job={job} />}
+      {job.analysis && planner && index > stageIndex('estimated') && <Reader job={job} />}
+      {!(job.analysis && planner) && <RequestEmail job={job} />}
       {role !== 'employee' && <Activity job={job} />}
     </Page>
   );

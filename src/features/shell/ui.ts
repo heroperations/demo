@@ -11,8 +11,15 @@ export interface Notice {
 
 export const useNotice = create<{ notice: Notice | null }>(() => ({ notice: null }));
 
-export const notify = (text: string, tone: Notice['tone'] = 'ok'): void =>
+/** Confirmations clear themselves; a blocked action stays until it is read. */
+const OK_NOTICE_MS = 6000;
+let expiry: number | undefined;
+
+export const notify = (text: string, tone: Notice['tone'] = 'ok'): void => {
+  window.clearTimeout(expiry);
+  if (tone === 'ok') expiry = window.setTimeout(() => useNotice.setState({ notice: null }), OK_NOTICE_MS);
   useNotice.setState({ notice: { text, tone, at: Date.now() } });
+};
 
 export const clearNotice = (): void => useNotice.setState({ notice: null });
 

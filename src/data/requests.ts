@@ -1,3 +1,4 @@
+import { gapsIn } from '../domain/extract';
 import type { IncomingRequest, Job } from '../domain/types';
 
 import { CUSTOMERS } from './catalog';
@@ -12,29 +13,47 @@ interface JobSeed {
   size: [number, number, number];
   requestedBy: string;
   instructions: string;
-  missing: string[];
   receivedAt: string;
+  subject?: string;
+  body?: string;
 }
+
+type Voice = (seed: JobSeed) => string;
+
+/** Customers write differently. Each voice states the same facts in its own words. */
+const VOICES: Voice[] = [
+  ({ size: [l, w, d], address, requestedBy, instructions }) =>
+    `We have a pad to dig at ${address}, around ${l} by ${w} feet, ${d} feet deep. Can you have it done by ${requestedBy}? ${instructions}`,
+  ({ size: [l, w, d], address, requestedBy, instructions }) =>
+    `Looking for a price on excavation at ${address}. Footprint is ${l} ft x ${w} ft and we need to cut ${d} ft. ${instructions} Our schedule has this wrapping up ${requestedBy}.`,
+  ({ size: [l, w, d], address, requestedBy, instructions }) =>
+    `${instructions} The work is at ${address}: roughly ${l}' by ${w}', ${d} feet down. The soil report is on file with our office. We are aiming for ${requestedBy}.`,
+  ({ size: [l, w, d], address, requestedBy, instructions }) =>
+    `Could your crew take on ${address}? Area is ${l} by ${w} ft with a depth of ${d} ft, needed before ${requestedBy}. We already called 811 for the locate. ${instructions}`,
+];
 
 export function jobFrom(seed: JobSeed): Job {
   const customer = CUSTOMERS.find((item) => item.id === seed.customerId)!;
   const [lengthFt, widthFt, depthFt] = seed.size;
+  const body =
+    seed.body ??
+    [
+      'Hello Ridgecrest team,',
+      VOICES[Number(seed.number.slice(-1)) % VOICES.length](seed),
+      `Thank you,\n${customer.contact}`,
+    ].join('\n\n');
   const request: IncomingRequest = {
     from: `${customer.contact} <${customer.email}>`,
-    subject: `Excavation request: ${seed.title}`,
-    body: [
-      `Hello Ridgecrest team,`,
-      `We need excavation for ${seed.title} at ${seed.address}. The area is roughly ${lengthFt} ft by ${widthFt} ft and about ${depthFt} ft deep.`,
-      `We would like it finished by ${seed.requestedBy}. ${seed.instructions}`,
-      `Thank you,\n${customer.contact}`,
-    ].join('\n\n'),
+    subject: seed.subject ?? `${seed.title}: excavation quote`,
+    body,
     receivedAt: seed.receivedAt,
     lengthFt,
     widthFt,
     depthFt,
     requestedBy: seed.requestedBy,
     instructions: seed.instructions,
-    missing: seed.missing,
+    // Whatever the email does not say is a gap; nothing is listed by hand.
+    missing: gapsIn(body),
   };
   return {
     id: seed.id,
@@ -67,7 +86,13 @@ export const scenarioJob = (receivedAt: string): Job =>
     address: '1400 Commons Parkway, Frisco, TX',
     size: [120, 60, 3],
     requestedBy: 'December 22',
-    instructions: 'Keep the east entrance open for framing deliveries and haul all spoil off site.',
-    missing: ['Soil report', 'Utility locate confirmation', 'Gate width at the east entrance'],
+    instructions: 'Keep the east entrance open for framing deliveries. Haul all spoil off site.',
+    subject: 'Building pad at Northfield Commons, need it before the holidays',
+    body: [
+      'Hi Ridgecrest,',
+      'Our framers are waiting on the building pad at 1400 Commons Parkway. It comes out to roughly 120 ft by 60 ft, and the engineer wants it taken about 3 ft deep.',
+      'Any chance you can have it finished by December 22? Keep the east entrance open for framing deliveries. Haul all spoil off site.',
+      'Thanks,\nAvery Quinn',
+    ].join('\n\n'),
     receivedAt,
   });

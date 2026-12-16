@@ -42,13 +42,43 @@ export const Panel: React.FC<{ title?: string; action?: boolean; testId?: string
   </section>
 );
 
-export const Page: React.FC<{ title: string; lede?: string; children: ReactNode }> = ({ title, lede, children }) => (
+export const Page: React.FC<{
+  title: string;
+  lede?: string;
+  back?: { to: string; label: string };
+  children: ReactNode;
+}> = ({ title, lede, back, children }) => (
   <div className="page">
+    {back && (
+      <Link className="back" to={back.to}>
+        ← {back.label}
+      </Link>
+    )}
     <h1>{title}</h1>
     {lede && <p className="lede">{lede}</p>}
     {children}
   </div>
 );
+
+/** Labeled horizontal bars. The figures are written out, so the bars are only a visual aid. */
+export const Bars: React.FC<{ items: { label: string; value: number; text: string; tone?: string }[] }> = ({
+  items,
+}) => {
+  const max = Math.max(1, ...items.map((item) => item.value));
+  return (
+    <ul className="bars">
+      {items.map((item) => (
+        <li key={item.label}>
+          <span>{item.label}</span>
+          <strong>{item.text}</strong>
+          <i aria-hidden="true">
+            <b className={item.tone} style={{ width: `${(item.value / max) * 100}%` }} />
+          </i>
+        </li>
+      ))}
+    </ul>
+  );
+};
 
 export const Stat: React.FC<{ label: string; value: string | number }> = ({ label, value }) => (
   <div className="stat">

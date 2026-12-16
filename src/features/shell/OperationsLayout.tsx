@@ -14,7 +14,7 @@ import {
   menuController,
 } from '@ionic/react';
 import { ellipsisHorizontal, optionsOutline } from 'ionicons/icons';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 
 import { COMPANY } from '../../data/catalog';
@@ -56,6 +56,13 @@ const PAGES: Record<ModuleKey, React.FC> = {
   financials: FinancialsPage,
   opportunities: OpportunitiesPage,
   roadmap: RoadmapPage,
+};
+
+/** Headings shown above the first module of each group. */
+const GROUPS: Partial<Record<ModuleKey, string>> = {
+  dashboard: 'Operations',
+  workforce: 'Resources',
+  invoices: 'Money and growth',
 };
 
 const Gate: React.FC<{ module: ModuleKey }> = ({ module }) => {
@@ -166,12 +173,15 @@ const OperationsLayout: React.FC = () => {
             </Link>
             <div className="side-company">{COMPANY} (fictional)</div>
             {visible.map((item) => (
-              <IonMenuToggle key={item.key} menu="ops-menu" autoHide={false}>
-                <NavLink to={`/app/${item.key}`} className="side-link">
-                  <IonIcon icon={item.icon} aria-hidden="true" />
-                  {item.label}
-                </NavLink>
-              </IonMenuToggle>
+              <Fragment key={item.key}>
+                {GROUPS[item.key] && <div className="side-group">{GROUPS[item.key]}</div>}
+                <IonMenuToggle menu="ops-menu" autoHide={false}>
+                  <NavLink to={`/app/${item.key}`} className="side-link">
+                    <IonIcon icon={item.icon} aria-hidden="true" />
+                    {item.label}
+                  </NavLink>
+                </IonMenuToggle>
+              </Fragment>
             ))}
             <IonMenuToggle menu="ops-menu" autoHide={false}>
               <Link to="/" className="side-link">

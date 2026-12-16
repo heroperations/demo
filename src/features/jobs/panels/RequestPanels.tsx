@@ -18,7 +18,7 @@ export const RequestEmail: React.FC<{ job: Job }> = ({ job }) => (
       <strong>{job.request.subject}</strong>
     </p>
     <div className="email">{job.request.body}</div>
-    <p className="muted">Missing from the request: {job.request.missing.join(', ')}.</p>
+    {job.request.missing.length > 0 && <p className="muted">Not in the email: {job.request.missing.join(', ')}.</p>}
   </Panel>
 );
 
@@ -39,17 +39,6 @@ export const AnalyzePanel: React.FC<{ job: Job }> = ({ job }) => {
     </Panel>
   );
 };
-
-const List: React.FC<{ title: string; items: string[] }> = ({ title, items }) => (
-  <>
-    <h3 style={{ fontSize: '0.9rem', margin: '12px 0 4px' }}>{title}</h3>
-    <ul style={{ margin: 0, paddingLeft: 18 }}>
-      {items.map((item) => (
-        <li key={item}>{item}</li>
-      ))}
-    </ul>
-  </>
-);
 
 /** Scope nobody has priced is called out and blocks approval until it has a number. */
 const Unpriced: React.FC<{ job: Job; editable: boolean }> = ({ job, editable }) => {
@@ -97,7 +86,7 @@ const Unpriced: React.FC<{ job: Job; editable: boolean }> = ({ job, editable }) 
 export const AnalysisPanel: React.FC<{ job: Job; editable: boolean }> = ({ job, editable }) => {
   const [draft, setDraft] = useState<string | null>(null);
   if (!job.analysis) return null;
-  const { requirements, known, missing, assumptions, nextSteps } = job.analysis;
+  const { assumptions, nextSteps } = job.analysis;
   return (
     <Panel title="Scope of work" testId="analysis">
       <span className="sim">Simulated AI · advisory only</span>
@@ -138,12 +127,12 @@ export const AnalysisPanel: React.FC<{ job: Job; editable: boolean }> = ({ job, 
       )}
       <Unpriced job={job} editable={editable} />
       <details>
-        <summary style={{ minHeight: 36, cursor: 'pointer', paddingTop: 10 }}>Extraction details and gaps</summary>
-        <List title="Requirements" items={requirements} />
-        <List title="Known measurements" items={known} />
-        <List title="Missing information" items={missing} />
-        <List title="Assumptions" items={assumptions} />
-        <List title="Recommended next steps" items={nextSteps} />
+        <summary>Assumptions and next steps</summary>
+        <ul>
+          {[...assumptions, ...nextSteps].map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
       </details>
     </Panel>
   );

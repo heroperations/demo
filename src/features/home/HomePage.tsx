@@ -51,51 +51,26 @@ const IMPACT = [
   ['Clear visibility', 'Owners see pending work and money without chasing anyone.'],
 ];
 
-/** An original composition of the operational interface. Not live data. */
+/** Screens captured from this demonstration, not mock-ups. */
+const screen = (name: string) => `${import.meta.env.BASE_URL}assets/screens/${name}.png`;
+
 const HeroVisual: React.FC = () => (
-  <div className="hero-visual" aria-hidden="true">
-    <svg viewBox="0 0 520 250" className="hero-terrain">
-      <rect width="520" height="250" fill="#293740" />
-      <g stroke="#3d4d58" strokeWidth="1">
-        {[40, 80, 120, 160, 200].map((y) => (
-          <path key={y} d={`M0 ${y} H520`} />
-        ))}
-        {[65, 130, 195, 260, 325, 390, 455].map((x) => (
-          <path key={x} d={`M${x} 0 V250`} />
-        ))}
-      </g>
-      <path d="M0 170 H150 L190 215 H360 L400 170 H520 V250 H0 Z" fill="#6f5238" />
-      <path d="M0 170 H150 L190 215 H360 L400 170 H520" fill="none" stroke="#e8ad32" strokeWidth="3" />
-      <g fill="#e8ad32">
-        <rect x="70" y="122" width="72" height="34" />
-        <rect x="88" y="98" width="34" height="26" />
-        <path d="M140 126 L204 92 L244 142 L232 150 L200 112 L146 142 Z" />
-        <path d="M224 144 l34 0 -6 24 -30 -4 z" />
-      </g>
-      <rect x="60" y="154" width="94" height="16" rx="8" fill="#14212b" />
-      <g>
-        <rect x="392" y="126" width="70" height="30" fill="#f7f7f3" />
-        <rect x="464" y="134" width="30" height="22" fill="#e8ad32" />
-        <circle cx="410" cy="162" r="10" fill="#14212b" />
-        <circle cx="448" cy="162" r="10" fill="#14212b" />
-        <circle cx="482" cy="162" r="10" fill="#14212b" />
-      </g>
-    </svg>
-    <div className="hero-cards">
-      <div>
-        <small>Request</small>
-        <b>Building pad, 120 × 60 × 3 ft</b>
-      </div>
-      <div>
-        <small>Estimate</small>
-        <b>800 yd³ · 84 loads</b>
-      </div>
-      <div>
-        <small>Approvals</small>
-        <b>Foreman ✓ Owner ✓</b>
-      </div>
-    </div>
-  </div>
+  <figure className="hero-visual">
+    <img
+      className="shot"
+      src={screen('dashboard')}
+      width="1800"
+      height="1140"
+      alt="The owner dashboard: decisions waiting, money one step from billing and where each dollar stands"
+    />
+    <img
+      className="phone"
+      src={screen('field')}
+      width="780"
+      height="1560"
+      alt="A field worker’s phone with Clock out and the day’s instructions"
+    />
+  </figure>
 );
 
 const HomePage: React.FC = () => {
@@ -243,6 +218,12 @@ const HomePage: React.FC = () => {
               <div className="hp-wrap">
                 <h2>Intelligent automation, human decisions</h2>
                 <p className="hp-sub">AI interprets, fixed rules calculate, people approve.</p>
+                <img
+                  className="hp-shot"
+                  src={screen('reader')}
+                  loading="lazy"
+                  alt="A customer email with the measurements highlighted, the extracted values beside it and the gaps listed"
+                />
                 <ul className="hp-list">
                   {AUTOMATION.map(([title, text, status]) => (
                     <li key={title}>
@@ -287,18 +268,14 @@ const HomePage: React.FC = () => {
                     Open the field employee view
                   </button>
                 </div>
-                <div className="hp-phone" aria-hidden="true">
-                  <b>Today</b>
-                  <div>
-                    <small>Northfield Commons building pad</small>
-                    <span>07:00 · 6 trucks</span>
-                  </div>
-                  <em>Clock in</em>
-                  <div>
-                    <small>Progress</small>
-                    <progress max="100" value="60" />
-                  </div>
-                </div>
+                <img
+                  className="hp-phone"
+                  src={screen('field')}
+                  width="780"
+                  height="1560"
+                  loading="lazy"
+                  alt="The field view on a phone"
+                />
               </div>
             </section>
 

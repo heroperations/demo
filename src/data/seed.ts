@@ -141,6 +141,14 @@ const SAMPLES: Sample[] = [
   ),
 ];
 
+const INSTRUCTIONS: Record<string, string> = {
+  'REQ-2036': 'Keep the neighbor’s driveway clear.',
+  'REQ-2037': 'Protect the existing foundation wall.',
+  'REQ-2038': 'Call before arriving on site.',
+  'REQ-2039': 'Stay off the landscaped median.',
+  'REQ-2040': 'Avoid the utility easement on the west side.',
+};
+
 export function createSeed(): AppData {
   let data: AppData = {
     now: SAMPLES[0].start,
@@ -166,8 +174,7 @@ export function createSeed(): AppData {
         ...item,
         size: [item.plan.inspection.lengthFt, item.plan.inspection.widthFt, item.plan.inspection.depthFt],
         requestedBy: 'December 30',
-        instructions: 'Call before arriving on site.',
-        missing: ['Utility locate confirmation'],
+        instructions: INSTRUCTIONS[item.number],
         receivedAt: item.start,
       }),
     ];
@@ -192,7 +199,6 @@ export function createSeed(): AppData {
       size: [60, 45, 5],
       requestedBy: 'January 8',
       instructions: 'Coordinate with the civil engineer before cutting the outfall.',
-      missing: ['Engineering drawings'],
       receivedAt: '2026-12-15T14:40:00.000Z',
     }),
   ];

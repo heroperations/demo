@@ -27,7 +27,7 @@ const ShiftControls: React.FC<{ job: Job }> = ({ job }) => {
       )}
       {working && (
         <button type="button" className="guide-button" onClick={() => advance(240)}>
-          Demo: advance 4 hours
+          Demo: +4 hours
         </button>
       )}
       {job.stage === 'in_progress' && (
@@ -39,7 +39,7 @@ const ShiftControls: React.FC<{ job: Job }> = ({ job }) => {
             notify('Remaining shifts recorded and the work submitted for review (simulated days).');
           }}
         >
-          Demo: finish remaining shifts
+          Demo: finish shifts
         </button>
       )}
     </>
@@ -108,7 +108,7 @@ const GuideBar: React.FC = () => {
             setRole(info.role!);
           }}
         >
-          Switch to {ROLE_LABEL[info.role]}
+          Continue as {ROLE_LABEL[info.role]}
         </button>
       )}
       {pathname !== path && (

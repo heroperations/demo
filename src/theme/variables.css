@@ -18,7 +18,7 @@
   --ion-text-color: var(--navy);
   --ion-text-color-rgb: 20, 33, 43;
   --ion-font-family:
-    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
   --ion-color-primary: #14212b;
   --ion-color-primary-rgb: 20, 33, 43;

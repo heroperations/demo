@@ -90,7 +90,7 @@ test('roles limit what is visible', async ({ page }) => {
 test('a simulated request arrives in the inbox and can be analyzed', async ({ page }) => {
   await page.goto('./app/inbox');
   await button(page, 'Simulate incoming request').click();
-  await page.getByRole('link', { name: /Northfield Commons building pad/ }).click();
+  await page.getByRole('link', { name: /Building pad at Northfield Commons/ }).click();
   await button(page, 'Analyze request').click();
   await expect(page.getByTestId('analysis')).toBeVisible();
 });

@@ -14,45 +14,56 @@ const EstimatesPage: React.FC = () => {
   return (
     <Page title="Estimates" lede="Current price, cost breakdown and every revision.">
       {jobs.length === 0 && <p className="muted">No estimates yet.</p>}
-      {[...jobs].reverse().map((job) => (
-        <Panel key={job.id} title={`${job.number} · ${job.title}`}>
-          <p>
-            <StageBadge stage={job.stage} /> <strong>{money(job.estimate!.totalCents)}</strong>
-          </p>
-          <p className="muted">{customerName(data, job)}</p>
-          <details>
-            <summary style={{ minHeight: 36, cursor: 'pointer' }}>Breakdown and revision history</summary>
-            <table className="lines">
-              <tbody>
-                {job.estimate!.lines.map((line) => (
-                  <tr key={line.key}>
-                    <td>{line.label}</td>
-                    <td>{money(line.amountCents)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <ul className="rows">
-              {job.revisions.map((item) => (
-                <li key={item.revision}>
-                  <div className="row">
-                    <div>
-                      Revision {item.revision} · {item.reason}
-                      <small>
-                        {userName(data, item.byId)} · {dateTime(item.at)}
-                      </small>
-                    </div>
-                    <strong>{money(item.totalCents)}</strong>
+      {jobs.length > 0 && (
+        <Panel>
+          <ul className="rows">
+            {[...jobs].reverse().map((job) => (
+              <li key={job.id} className="estimate-item">
+                <Link className="row" to={`/app/jobs/${job.id}`}>
+                  <div>
+                    <strong>
+                      {job.number} · {job.title}
+                    </strong>
+                    <small>
+                      {customerName(data, job)} · revision {job.revision}
+                    </small>
                   </div>
-                </li>
-              ))}
-            </ul>
-          </details>
-          <p>
-            <Link to={`/app/jobs/${job.id}`}>Open estimate</Link>
-          </p>
+                  <StageBadge stage={job.stage} />
+                  <strong className="amount">{money(job.estimate!.totalCents)}</strong>
+                </Link>
+                <details>
+                  <summary>Breakdown and revision history</summary>
+                  <table className="lines">
+                    <tbody>
+                      {job.estimate!.lines.map((line, index) => (
+                        <tr key={`${line.key}-${index}`}>
+                          <td>{line.label}</td>
+                          <td>{money(line.amountCents)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <ul className="rows">
+                    {job.revisions.map((item) => (
+                      <li key={item.revision}>
+                        <div className="row">
+                          <div>
+                            Revision {item.revision} · {item.reason}
+                            <small>
+                              {userName(data, item.byId)} · {dateTime(item.at)}
+                            </small>
+                          </div>
+                          <strong>{money(item.totalCents)}</strong>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </li>
+            ))}
+          </ul>
         </Panel>
-      ))}
+      )}
     </Page>
   );
 };

@@ -27,8 +27,8 @@ export const EstimateView: React.FC<{ job: Job }> = ({ job }) => {
       />
       <table className="lines">
         <tbody>
-          {estimate.lines.map((line) => (
-            <tr key={line.key}>
+          {estimate.lines.map((line, index) => (
+            <tr key={`${line.key}-${index}`}>
               <td>
                 {line.label}
                 <span className="muted">{line.detail}</span>
@@ -96,7 +96,7 @@ export const ApprovalPanel: React.FC<{ job: Job }> = ({ job }) => {
               <input type="text" value={comment} onChange={(event) => setComment(event.target.value)} />
             </label>
           </div>
-          <div className="buttons">
+          <div className="buttons pinned">
             <IonButton
               color="success"
               onClick={() =>

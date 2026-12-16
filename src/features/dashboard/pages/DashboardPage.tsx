@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import { dateTime, money } from '../../../domain/format';
 import { visibleJobs } from '../../../domain/permissions';
 import { alerts, summary } from '../../../domain/reports';
+import { STAGE_INFO } from '../../../domain/stages';
 import { useActorId, useHerOpsStore } from '../../../stores/useHerOpsStore';
-import { JobRows, Page, Panel, Stat } from '../../shell/Common';
+import { Bars, JobRows, Page, Panel, Stat } from '../../shell/Common';
 import { userName } from '../../shell/names';
 
 const OwnerDashboard: React.FC = () => {
@@ -12,27 +13,31 @@ const OwnerDashboard: React.FC = () => {
   const totals = summary(data);
   const notices = alerts(data);
   const scheduled = data.jobs.filter((job) => ['scheduled', 'dispatched', 'in_progress'].includes(job.stage));
+  const mine = data.jobs.filter((job) => STAGE_INFO[job.stage].role === 'owner' && job.stage !== 'received');
+  const unbilled = data.jobs
+    .filter((job) => job.stage === 'completed')
+    .reduce((sum, job) => sum + (job.estimate?.totalCents ?? 0), 0);
+  const money4 = [
+    { label: 'Open estimates and work', value: totals.pipelineCents - unbilled, tone: 'navy' },
+    { label: 'Finished, not yet invoiced', value: unbilled, tone: 'gold' },
+    { label: 'Invoice drafts awaiting release', value: totals.draftCents, tone: 'gold' },
+    { label: 'Released invoices', value: totals.releasedCents, tone: 'green' },
+  ];
   return (
     <Page title="Executive dashboard" lede={`As of ${dateTime(data.now)} · demonstration data`}>
-      <div className="stats">
-        <Stat label="Incoming requests" value={totals.incoming} />
-        <Stat label="Pending approvals" value={totals.pendingApprovals} />
-        <Stat label="Active jobs" value={totals.active} />
-        <Stat label="Scheduled work" value={totals.scheduled} />
-        <Stat label="Crew available" value={`${totals.crewAvailable} of ${totals.crewTotal}`} />
+      <div className="stats hero-stats">
+        <Stat label="Waiting on your decision" value={mine.length} />
+        <Stat label="Money one step from billing" value={money(unbilled + totals.draftCents)} />
         <Stat label="Released invoices" value={money(totals.releasedCents)} />
-        <Stat label="Draft invoices" value={money(totals.draftCents)} />
-        <Stat label="Open estimate value" value={money(totals.pipelineCents)} />
       </div>
       <div className="cols">
-        <Panel title="Operational alerts">
-          {notices.length === 0 ? (
-            <p className="muted">Nothing needs attention.</p>
-          ) : (
+        <Panel title="Needs your decision" action={mine.length > 0}>
+          <JobRows jobs={mine} empty="Nothing is waiting on you." />
+          {notices.length > 0 && (
             <ul className="rows">
               {notices.map((alert) => (
                 <li key={alert.jobId + alert.text}>
-                  <Link className="row" to={`/app/jobs/${alert.jobId}`}>
+                  <Link className="row alert" to={`/app/jobs/${alert.jobId}`}>
                     {alert.text}
                   </Link>
                 </li>
@@ -40,26 +45,38 @@ const OwnerDashboard: React.FC = () => {
             </ul>
           )}
         </Panel>
+        <Panel title="Where the money is">
+          <Bars items={money4.map((item) => ({ ...item, text: money(item.value) }))} />
+        </Panel>
+      </div>
+      <div className="stats compact">
+        <Stat label="Incoming requests" value={totals.incoming} />
+        <Stat label="Pending approvals" value={totals.pendingApprovals} />
+        <Stat label="Active jobs" value={totals.active} />
+        <Stat label="Scheduled work" value={totals.scheduled} />
+        <Stat label="Crew available" value={`${totals.crewAvailable} of ${totals.crewTotal}`} />
+      </div>
+      <div className="cols">
         <Panel title="Scheduled and in progress">
           <JobRows jobs={scheduled} empty="No work is scheduled." />
         </Panel>
-      </div>
-      <Panel title="Recent activity">
-        <ul className="rows">
-          {data.audit.slice(0, 8).map((event) => (
-            <li key={event.id}>
-              <div className="row">
-                <div>
-                  {event.summary}
-                  <small>
-                    {userName(data, event.userId)} · {dateTime(event.at)}
-                  </small>
+        <Panel title="Recent activity">
+          <ul className="rows">
+            {data.audit.slice(0, 6).map((event) => (
+              <li key={event.id}>
+                <div className="row">
+                  <div>
+                    {event.summary}
+                    <small>
+                      {userName(data, event.userId)} · {dateTime(event.at)}
+                    </small>
+                  </div>
                 </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </Panel>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
     </Page>
   );
 };

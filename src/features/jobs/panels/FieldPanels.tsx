@@ -64,22 +64,19 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
           </select>
         </label>
       )}
-      <h3 style={{ fontSize: '0.95rem' }}>Today&rsquo;s instructions</h3>
-      <ul style={{ paddingLeft: 18 }}>
-        {job.scope.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-        <li>{job.request.instructions}</li>
-        {job.inspection?.conditions && <li>Site: {job.inspection.conditions}</li>}
-      </ul>
       <p className="muted">Now: {dateTime(data.now)}</p>
       <div className="buttons">
         {open ? (
-          <IonButton color="danger" onClick={() => act({ type: 'clockOut', jobId: job.id }, 'Clocked out.')}>
+          <IonButton
+            className="clock"
+            color="danger"
+            onClick={() => act({ type: 'clockOut', jobId: job.id }, 'Clocked out.')}
+          >
             Clock out
           </IonButton>
         ) : (
           <IonButton
+            className="clock"
             color="success"
             disabled={early}
             onClick={() => act({ type: 'clockIn', jobId: job.id }, 'Clocked in.')}
@@ -89,6 +86,14 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
         )}
       </div>
       {early && <p className="hint">Clock-in opens on the scheduled work day.</p>}
+      <h3 style={{ fontSize: '0.95rem' }}>Today&rsquo;s instructions</h3>
+      <ul style={{ paddingLeft: 18 }}>
+        {job.scope.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+        <li>{job.request.instructions}</li>
+        {job.inspection?.conditions && <li>Site: {job.inspection.conditions}</li>}
+      </ul>
       <h3 style={{ fontSize: '0.95rem' }}>My time on this job</h3>
       <TimeEntries job={job} userId={me} />
       {job.stage === 'in_progress' && (
@@ -129,7 +134,10 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
           <p className="muted">
             Progress saved: {job.progress}%. Loads so far: {job.actualLoads ?? 0} of {job.estimate?.loads} planned.
           </p>
-          <IonButton onClick={() => act({ type: 'submitWork', jobId: job.id, note }, 'Submitted for review.')}>
+          <IonButton
+            className="pinned"
+            onClick={() => act({ type: 'submitWork', jobId: job.id, note }, 'Submitted for review.')}
+          >
             Submit completed work
           </IonButton>
         </>
@@ -263,7 +271,7 @@ export const CompletionPanel: React.FC<{ job: Job }> = ({ job }) => {
               <input type="text" value={comment} onChange={(e) => setComment(e.target.value)} />
             </label>
           </div>
-          <div className="buttons">
+          <div className="buttons pinned">
             <IonButton
               color="success"
               onClick={() => act({ type: 'approveCompletion', jobId: job.id, comment }, 'Completion approved.')}

@@ -13,6 +13,7 @@ export const COMMAND_ROLES: Record<Command['type'], Role[]> = {
   updateScope: ['owner', 'foreman'],
   priceScopeLine: ['owner', 'foreman'],
   confirmLocate: ['owner', 'foreman'],
+  approveReply: ['owner', 'foreman'],
   saveInspection: ['foreman'],
   addEvidence: ['foreman', 'employee'],
   foremanApprove: ['foreman'],

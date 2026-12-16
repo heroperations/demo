@@ -4,6 +4,7 @@ import { EQUIPMENT, PERSONA } from '../../data/catalog';
 import { SCENARIO_JOB_ID as ID } from '../../data/requests';
 import { buildStage, createSeed, finishShifts, JUMP_TARGETS, SCENARIO_PLAN } from '../../data/seed';
 import { computeEstimate } from '../estimate';
+import { findings, gapsIn } from '../extract';
 import { actualHours, jobCosts } from '../reports';
 import type { AppData, Command, Inspection } from '../types';
 import { dueDate, isStormDay, recommend } from '../weather';
@@ -300,5 +301,32 @@ describe('demo states', () => {
     const invoices = data.invoices.filter((item) => item.jobId === ID);
     expect(invoices.length).toBe(stage === 'invoiced' || stage === 'released' ? 1 : 0);
     expect(data.audit.length).toBeGreaterThan(10);
+  });
+});
+
+describe('request reader', () => {
+  it('reads every sample email back to the facts it was written from, with the source words', () => {
+    const jobs = buildStage('received').jobs;
+    for (const { request } of jobs) {
+      const found = findings(request.body);
+      const value = (field: string) => found.find((item) => item.field === field)?.value;
+      expect([value('length'), value('width'), value('depth'), value('date')]).toEqual([
+        `${request.lengthFt} ft`,
+        `${request.widthFt} ft`,
+        `${request.depthFt} ft`,
+        request.requestedBy,
+      ]);
+      for (const item of found) expect(request.body).toContain(item.quote);
+    }
+    expect(new Set(jobs.map((job) => job.request.missing.join())).size).toBeGreaterThan(2);
+  });
+
+  it('lists only what the email leaves out', () => {
+    expect(jobOf(buildStage('analyzed')).analysis!.missing).toEqual([
+      'Soil report',
+      'Utility locate confirmation',
+      'Gate width at the access point',
+    ]);
+    expect(gapsIn('Dig 10 by 10 ft, 2 ft deep. The soil report is filed and we called 811.')).toEqual([]);
   });
 });

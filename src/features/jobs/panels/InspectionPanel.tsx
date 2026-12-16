@@ -141,7 +141,9 @@ export const InspectionPanel: React.FC<{ job: Job; primary: boolean }> = ({ job,
             </label>
           ))}
         </fieldset>
-        <IonButton type="submit">Save inspection and estimate</IonButton>
+        <IonButton type="submit" className="pinned">
+          Save inspection and estimate
+        </IonButton>
       </form>
       <h3 style={{ fontSize: '0.9rem' }}>Photo evidence (sample illustrations)</h3>
       <EvidenceList job={job} />

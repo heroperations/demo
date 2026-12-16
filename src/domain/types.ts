@@ -178,6 +178,8 @@ export interface Job {
   /** Priced additions to the scope. */
   extras?: ScopeExtra[];
   locate?: { ticket: string; byId: string; at: string };
+  /** The clarification a person approved. Sending is simulated. */
+  reply?: { text: string; byId: string; at: string };
   submission?: { byId: string; at: string; note: string };
   completion?: Approval;
 }
@@ -239,6 +241,7 @@ export type Command =
   | { type: 'schedule'; jobId: string; date: string; startTime: string; truckCount: number }
   | { type: 'priceScopeLine'; jobId: string; line: string; amountCents: number }
   | { type: 'confirmLocate'; jobId: string; ticket: string }
+  | { type: 'approveReply'; jobId: string; text: string }
   | {
       type: 'dispatch';
       jobId: string;

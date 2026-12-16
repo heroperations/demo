@@ -112,7 +112,7 @@ export const SchedulePanel: React.FC<{ job: Job; primary: boolean }> = ({ job, p
               </select>
             </label>
           </div>
-          <div className="buttons">
+          <div className="buttons pinned">
             <IonButton
               onClick={() =>
                 act({ type: 'schedule', jobId: job.id, date, startTime, truckCount }, 'Schedule confirmed.')
@@ -248,6 +248,7 @@ export const DispatchPanel: React.FC<{ job: Job }> = ({ job }) => {
           />
           <Checks legend="Equipment" items={equipment} value={equipmentIds} onChange={setEquipmentIds} />
           <IonButton
+            className="pinned"
             onClick={() =>
               act(
                 { type: 'dispatch', jobId: job.id, foremanId, employeeIds, truckIds, driverIds, equipmentIds },

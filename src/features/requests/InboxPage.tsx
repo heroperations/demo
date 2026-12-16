@@ -37,7 +37,10 @@ const InboxPage: React.FC = () => {
                   <small>
                     {customerName(data, job)} · {dateTime(job.request.receivedAt)}
                   </small>
-                  <small>Missing: {job.request.missing.join(', ')}</small>
+                  <small className="preview">{job.request.body.split('\n\n')[1]}</small>
+                  <small>
+                    {job.request.missing.length > 0 ? `Missing: ${job.request.missing.join(', ')}` : 'Nothing missing'}
+                  </small>
                 </div>
                 <span className={job.analysis ? 'badge ok' : 'badge info'}>{job.analysis ? 'Analyzed' : 'New'}</span>
               </Link>

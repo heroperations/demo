@@ -55,20 +55,20 @@ export const TRUCKS: Truck[] = Array.from({ length: 8 }, (_, index) => ({
   capacityYd3: 12,
 }));
 
-const machine = (id: string, name: string, type: string, rate: number, note: string): Equipment => ({
+const machine = (id: string, name: string, type: string, rate: number, date: string, note: string): Equipment => ({
   id,
   name,
   type,
   hourlyRateCents: rate,
-  maintenance: [{ date: '2026-11-28', note }],
+  maintenance: [{ date, note }],
 });
 
 export const EQUIPMENT: Equipment[] = [
-  machine('exc-320', 'CAT 320 excavator', 'Excavator', 16500, '500-hour service and track tension'),
-  machine('exc-e35', 'Bobcat E35 mini excavator', 'Excavator', 9500, 'Replaced hydraulic hose'),
-  machine('skid-259', 'CAT 259D skid steer', 'Skid steer', 11500, 'Filters and fluids'),
-  machine('dozer-d5', 'CAT D5 dozer', 'Dozer', 17500, 'Blade edge replaced'),
-  machine('roller-cs', 'CS44 compactor', 'Compactor', 8500, 'Annual inspection'),
+  machine('exc-320', 'CAT 320 excavator', 'Excavator', 16500, '2026-11-23', '500-hour service and track tension'),
+  machine('exc-e35', 'Bobcat E35 mini excavator', 'Excavator', 9500, '2026-12-02', 'Replaced hydraulic hose'),
+  machine('skid-259', 'CAT 259D skid steer', 'Skid steer', 11500, '2026-12-09', 'Filters and fluids'),
+  machine('dozer-d5', 'CAT D5 dozer', 'Dozer', 17500, '2026-10-29', 'Blade edge replaced'),
+  machine('roller-cs', 'CS44 compactor', 'Compactor', 8500, '2026-09-17', 'Annual inspection'),
 ];
 
 export const SUPPLIERS: Supplier[] = [

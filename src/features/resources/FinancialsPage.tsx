@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { money } from '../../domain/format';
 import { finishedJobs, jobCosts, summary } from '../../domain/reports';
 import { useHerOpsStore } from '../../stores/useHerOpsStore';
-import { Page, Panel, Stat } from '../shell/Common';
+import { Bars, Page, Panel, Stat } from '../shell/Common';
 
 const FinancialsPage: React.FC = () => {
   const data = useHerOpsStore((state) => state.data);
@@ -19,6 +19,22 @@ const FinancialsPage: React.FC = () => {
         <Stat label="Released, awaiting payment (simulated)" value={money(totals.releasedCents)} />
         <Stat label="Drafts awaiting release" value={money(totals.draftCents)} />
       </div>
+      <Panel title="Price against actual cost, finished jobs">
+        <Bars
+          items={rows.flatMap(({ job, costs }) => [
+            {
+              label: `${job.number} price`,
+              value: costs.estimatedCents,
+              text: money(costs.estimatedCents),
+              tone: 'navy',
+            },
+            { label: `${job.number} cost`, value: costs.actualCents, text: money(costs.actualCents), tone: 'gold' },
+          ])}
+        />
+        <p className="hint">
+          Cost uses recorded hours and loads. Equipment, materials and mobilization are carried from the estimate.
+        </p>
+      </Panel>
       <Panel title="Job profitability (illustrative)">
         <ul className="rows">
           {rows.map(({ job, costs }) => (

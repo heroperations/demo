@@ -70,14 +70,14 @@ test('runs the excavation job from email to released invoice', async ({ page }) 
   await button(page, 'Demo: go to work day').click();
   await button(page, 'Clock in').click();
   await expect(button(page, 'Clock in')).toHaveCount(0);
-  await button(page, 'Demo: advance 4 hours').click();
+  await button(page, 'Demo: +4 hours').click();
   await page.getByLabel('Progress (%)').fill('40');
   await page.getByLabel('Loads hauled today').fill('36');
   await button(page, 'Save progress').click();
   await button(page, 'Add photo: Finished grade').click();
   await button(page, 'Submit completed work').click();
   await expect(page.getByRole('alert')).toContainText('clock out');
-  await button(page, 'Demo: finish remaining shifts').click();
+  await button(page, 'Demo: finish shifts').click();
   await step(page, 9);
   // The crew never sees prices.
   await expect(page.getByTestId('office')).toBeVisible();
