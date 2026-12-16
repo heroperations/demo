@@ -1,6 +1,6 @@
 import { IonAlert, IonButton, IonContent, IonHeader, IonModal, IonTitle, IonToolbar } from '@ionic/react';
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { SCENARIO_JOB_ID } from '../../data/requests';
 import { hasScenarioJob, JUMP_TARGETS } from '../../data/seed';
@@ -34,16 +34,18 @@ export const RoleSelect: React.FC<{ label: string }> = ({ label }) => {
   );
 };
 
-const DemoPanel: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
+const DemoPanel: React.FC<{ open: boolean; onClose: () => void; extra?: ReactNode }> = ({ open, onClose, extra }) => {
   const { data, jumpTo, reset, simulateRequest, setWeatherRisk, advance } = useHerOpsStore();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [target, setTarget] = useState<Stage>('estimated');
   const [confirm, setConfirm] = useState<'jump' | 'reset' | null>(null);
   const delivered = hasScenarioJob(data);
 
   const go = (path: string) => {
     onClose();
-    navigate(path);
+    // Ionic's phone outlet blanks the screen if asked to open the page already showing.
+    if (path !== pathname) navigate(path);
   };
 
   return (
@@ -75,6 +77,7 @@ const DemoPanel: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onC
               </IonButton>
             </div>
           </section>
+          {extra}
           <section className="panel">
             <h2>Scenario</h2>
             <div className="buttons">
@@ -143,20 +146,23 @@ const DemoPanel: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onC
           {
             text: confirm === 'jump' ? 'Replace' : 'Reset',
             role: 'destructive',
-            handler: () => {
-              if (confirm === 'jump') {
-                jumpTo(target);
-                notify(`Loaded the scenario at "${STAGE_INFO[target].label}".`);
-                go(`/app/jobs/${SCENARIO_JOB_ID}`);
-              } else {
-                reset();
-                notify('Demonstration data was reset.');
-                go('/app/dashboard');
-              }
-            },
           },
         ]}
-        onDidDismiss={() => setConfirm(null)}
+        // Act only once the confirmation is gone: closing both overlays at once leaves Ionic's app
+        // hidden from assistive technology.
+        onDidDismiss={({ detail }) => {
+          setConfirm(null);
+          if (detail.role !== 'destructive') return;
+          if (confirm === 'jump') {
+            jumpTo(target);
+            notify(`Loaded the scenario at "${STAGE_INFO[target].label}".`);
+            go(`/app/jobs/${SCENARIO_JOB_ID}`);
+          } else {
+            reset();
+            notify('Demonstration data was reset.');
+            go('/app/dashboard');
+          }
+        }}
       />
     </IonModal>
   );

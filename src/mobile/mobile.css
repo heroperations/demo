@@ -1,0 +1,341 @@
+/* The phone app. Desktop keeps theme/global.css unchanged. */
+.m-header ion-toolbar {
+  --background: #fff;
+  --border-color: var(--line);
+}
+
+.m-header ion-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.m-header ion-back-button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.m-role {
+  --padding-start: 10px;
+  --padding-end: 10px;
+  font-size: 0.9rem;
+}
+
+/* Ionic shrinks toolbar buttons and date fields below a comfortable tap size. */
+ion-toolbar ion-buttons ion-button.button,
+ion-modal ion-toolbar > ion-button.button {
+  min-height: 44px;
+}
+
+ion-modal .field input,
+ion-modal .field select {
+  min-height: 44px;
+}
+
+/* iOS ignores min-height on date and time fields. */
+ion-modal .field input[type='date'],
+ion-modal .field input[type='time'] {
+  height: 44px;
+  -webkit-appearance: none;
+}
+
+.m-header .notice.ok {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 8px;
+  left: 8px;
+  z-index: 10;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(20 33 43 / 22%);
+}
+
+/* iOS centres titles across the whole bar, on top of the buttons. */
+.m-header ion-title {
+  position: static;
+  padding-inline: 6px;
+  text-align: start;
+}
+
+.m-footer {
+  background: #fff;
+  border-top: 1px solid var(--line);
+}
+
+.m-actions {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.m-actions ion-button {
+  margin: 0;
+  min-height: 48px;
+}
+
+.m-actions ion-button[expand='block'],
+.m-actions ion-button.button-block {
+  flex: 1 1 0;
+}
+
+.m-job h1 {
+  font-size: 1.25rem;
+}
+
+.m-job.page {
+  padding-top: 12px;
+  padding-bottom: 0;
+}
+
+.m-job .panel {
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+
+.m-job .panel p {
+  margin-block: 6px;
+}
+
+.m-job dl.facts {
+  margin-block: 6px;
+  gap: 6px 12px;
+}
+
+.m-job ul.rows .row {
+  padding-block: 4px;
+}
+
+.m-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 10px;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.m-total {
+  margin: 4px 0 10px;
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
+.m-clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.m-rows {
+  margin-bottom: 16px;
+  border-block: 1px solid var(--line);
+}
+
+/* The job's records sit two to a row so the next step keeps the screen. */
+.m-records {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 0;
+  font-size: 0.92rem;
+}
+
+.m-records ion-item,
+.m-picks ion-item {
+  --min-height: 44px;
+}
+
+.m-picks {
+  padding: 0;
+}
+
+.m-picks ion-note {
+  max-width: 60%;
+  text-align: right;
+}
+
+.m-tasks {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  line-height: 1.45;
+}
+
+.m-link {
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--blue);
+  font: inherit;
+  text-decoration: underline;
+}
+
+.m-more summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 600;
+}
+
+.m-stack {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.m-guide {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  background: #fdf4df;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.m-when {
+  margin: 0 0 4px;
+  font-weight: 700;
+  color: var(--amber-text);
+}
+
+.m-icon {
+  display: inline-flex;
+  font-size: 1.3rem;
+}
+
+.m-tabs ion-tab-button {
+  font-size: 0.75rem;
+}
+
+.m-tabs .app-icon {
+  font-size: 1.35rem;
+}
+
+/* The header already names the screen; the page heading stays for screen readers. */
+.m-module > .page > h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.m-module > .page > .lede {
+  display: none;
+}
+
+.m-module > .page {
+  padding-top: 12px;
+}
+
+.m-list.page {
+  padding-top: 8px;
+}
+
+.m-group {
+  margin-bottom: 14px;
+}
+
+.m-group h2 {
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.m-group ion-list {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.m-group ion-label h3 {
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.m-group ion-label p {
+  font-size: 0.82rem;
+}
+
+.m-figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.m-figures div {
+  padding: 8px 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.m-figures dt {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.m-figures dd {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.m-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.m-filters input,
+.m-filters select {
+  box-sizing: border-box;
+  min-width: 0;
+  height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 16px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.m-expand {
+  margin-bottom: 8px;
+  padding: 0 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.m-expand summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  color: var(--ion-text-color, #14212b);
+  text-align: left;
+}
+
+.m-expand summary > span:first-child {
+  flex: 1;
+}
+
+.m-expand small {
+  display: block;
+  color: var(--muted);
+}
+
+.m-jump {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--blue);
+}

@@ -79,7 +79,7 @@ const StagePanel: React.FC<{ job: Job }> = ({ job }) => {
   }
 };
 
-const Activity: React.FC<{ job: Job }> = ({ job }) => {
+export const Activity: React.FC<{ job: Job }> = ({ job }) => {
   const data = useHerOpsStore((state) => state.data);
   const events = data.audit.filter((event) => event.jobId === job.id);
   return (
@@ -102,6 +102,25 @@ const Activity: React.FC<{ job: Job }> = ({ job }) => {
           ))}
         </ul>
       )}
+    </Panel>
+  );
+};
+
+export const AssignedResources: React.FC<{ job: Job }> = ({ job }) => {
+  const data = useHerOpsStore((state) => state.data);
+  if (!job.dispatch) return null;
+  return (
+    <Panel title="Assigned resources">
+      <p>
+        Foreman: {userName(data, job.dispatch.foremanId)}
+        <br />
+        Crew: {job.dispatch.employeeIds.map((id) => userName(data, id)).join(', ')}
+        <br />
+        Trucks: {job.dispatch.truckIds.length}, driven by{' '}
+        {job.dispatch.driverIds.map((id) => userName(data, id)).join(', ')}
+        <br />
+        Equipment: {job.dispatch.equipmentIds.map((id) => data.equipment.find((e) => e.id === id)?.name).join(', ')}
+      </p>
     </Panel>
   );
 };
@@ -195,21 +214,7 @@ const JobPage: React.FC = () => {
             <ApprovalStamps job={job} />
           </Panel>
         )}
-        {job.dispatch && (
-          <Panel title="Assigned resources">
-            <p>
-              Foreman: {userName(data, job.dispatch.foremanId)}
-              <br />
-              Crew: {job.dispatch.employeeIds.map((id) => userName(data, id)).join(', ')}
-              <br />
-              Trucks: {job.dispatch.truckIds.length}, driven by{' '}
-              {job.dispatch.driverIds.map((id) => userName(data, id)).join(', ')}
-              <br />
-              Equipment:{' '}
-              {job.dispatch.equipmentIds.map((id) => data.equipment.find((e) => e.id === id)?.name).join(', ')}
-            </p>
-          </Panel>
-        )}
+        <AssignedResources job={job} />
         {planner && index >= stageIndex('completed') && (
           <Panel title="Field record">
             <TimeEntries job={job} />

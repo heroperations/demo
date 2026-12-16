@@ -18,6 +18,8 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-route
 
 import { COMPANY } from '../../data/catalog';
 import { canSee, type ModuleKey, MODULE_ROLES, ROLE_LABEL } from '../../domain/permissions';
+import MobileLayout from '../../mobile/MobileLayout';
+import { useIsPhone } from '../../mobile/useIsPhone';
 import { useStorageStatus } from '../../stores/persistence';
 import { useHerOpsStore } from '../../stores/useHerOpsStore';
 import ApprovalsPage from '../approvals/ApprovalsPage';
@@ -80,7 +82,7 @@ const Gate: React.FC<{ module: ModuleKey }> = ({ module }) => {
   );
 };
 
-const OperationsLayout: React.FC = () => {
+const DesktopLayout: React.FC = () => {
   const role = useHerOpsStore((state) => state.role);
   const { saveFailed, recovered } = useStorageStatus();
   const notice = useNotice((state) => state.notice);
@@ -196,5 +198,8 @@ const OperationsLayout: React.FC = () => {
     </IonSplitPane>
   );
 };
+
+/** Phones get their own screens over the same pages and store. */
+const OperationsLayout: React.FC = () => (useIsPhone() ? <MobileLayout pages={PAGES} /> : <DesktopLayout />);
 
 export default OperationsLayout;

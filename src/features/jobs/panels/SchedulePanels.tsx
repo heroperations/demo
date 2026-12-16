@@ -1,22 +1,15 @@
 import { IonButton } from '@ionic/react';
 import { useState } from 'react';
 
-import { driversFor } from '../../../data/scripts';
 import { day, money, plural } from '../../../domain/format';
 import type { Job } from '../../../domain/types';
-import {
-  dueDate,
-  EARLIEST_START,
-  finishDate,
-  forecast,
-  isStormDay,
-  recommend,
-  TRIPS_PER_TRUCK_PER_DAY,
-} from '../../../domain/weather';
+import { EARLIEST_START, forecast, isStormDay, TRIPS_PER_TRUCK_PER_DAY } from '../../../domain/weather';
 import { useHerOpsStore } from '../../../stores/useHerOpsStore';
 import { Facts, NeedsRole, Panel } from '../../shell/Common';
 import { userName } from '../../shell/names';
 import { act } from '../../shell/ui';
+
+import { useDispatchForm, useScheduleForm } from './forms';
 
 export const Forecast: React.FC = () => {
   const risk = useHerOpsStore((state) => state.data.weatherRisk);
@@ -40,19 +33,11 @@ export const Forecast: React.FC = () => {
 export const SchedulePanel: React.FC<{ job: Job; primary: boolean }> = ({ job, primary }) => {
   const role = useHerOpsStore((state) => state.role);
   const data = useHerOpsStore((state) => state.data);
-  const { weatherRisk, users, trucks } = data;
+  const { users, trucks } = data;
   const setWeatherRisk = useHerOpsStore((state) => state.setWeatherRisk);
   const estimate = job.estimate!;
-  const advice = recommend(estimate, weatherRisk);
-  const due = dueDate(job.request.requestedBy);
-  // Both follow the recommendation until the planner chooses otherwise.
-  const [chosenDate, setDate] = useState<string | null>(job.schedule?.date ?? null);
-  const date = chosenDate ?? advice.date;
-  const [startTime, setStartTime] = useState(job.schedule?.startTime ?? '07:00');
-  const [chosen, setChosen] = useState<number | null>(job.schedule?.truckCount ?? null);
-  const truckCount = chosen ?? advice.truckCount;
-  const finish = finishDate(date, estimate.loads, truckCount);
-  const stale = job.schedule && weatherRisk && !job.schedule.weatherRisk;
+  const form = useScheduleForm(job);
+  const { weatherRisk, advice, date, setDate, startTime, setStartTime, truckCount, finish, stale } = form;
 
   return (
     <Panel title={primary ? 'Schedule the work' : 'Change the schedule'} action={primary} testId="scheduling">
@@ -76,7 +61,7 @@ export const SchedulePanel: React.FC<{ job: Job; primary: boolean }> = ({ job, p
           Storms are forecast on {day(date)}. Trucks and crew could stand idle and the ground may not hold.
         </p>
       )}
-      {finish > due && (
+      {form.late && (
         <p className="warning" role="status">
           This plan finishes {day(finish)}, after the customer&rsquo;s date of {job.request.requestedBy}.
         </p>
@@ -103,7 +88,7 @@ export const SchedulePanel: React.FC<{ job: Job; primary: boolean }> = ({ job, p
             </label>
             <label className="field">
               Trucks
-              <select value={truckCount} onChange={(event) => setChosen(Number(event.target.value))}>
+              <select value={truckCount} onChange={(event) => form.setTruckCount(Number(event.target.value))}>
                 {trucks.map((_, index) => (
                   <option key={index} value={index + 1}>
                     {index + 1}
@@ -113,13 +98,7 @@ export const SchedulePanel: React.FC<{ job: Job; primary: boolean }> = ({ job, p
             </label>
           </div>
           <div className="buttons">
-            <IonButton
-              onClick={() =>
-                act({ type: 'schedule', jobId: job.id, date, startTime, truckCount }, 'Schedule confirmed.')
-              }
-            >
-              Confirm schedule
-            </IonButton>
+            <IonButton onClick={form.confirm}>Confirm schedule</IonButton>
             <IonButton fill="outline" onClick={() => setWeatherRisk(!weatherRisk)}>
               {weatherRisk ? 'Clear weather risk' : 'Simulate weather risk'}
             </IonButton>
@@ -138,7 +117,7 @@ export const SchedulePanel: React.FC<{ job: Job; primary: boolean }> = ({ job, p
   );
 };
 
-const Checks: React.FC<{
+export const Checks: React.FC<{
   legend: string;
   items: { id: string; name: string; disabled?: boolean }[];
   value: string[];
@@ -197,13 +176,9 @@ export const LocateCheck: React.FC<{ job: Job }> = ({ job }) => {
 
 export const DispatchPanel: React.FC<{ job: Job }> = ({ job }) => {
   const role = useHerOpsStore((state) => state.role);
-  const { users, trucks, equipment } = useHerOpsStore((state) => state.data);
-  const foremen = users.filter((user) => user.role === 'foreman');
-  const [foremanId, setForemanId] = useState(foremen[0]?.id ?? '');
-  const [employeeIds, setEmployeeIds] = useState(['user-employee', 'user-hale']);
-  const [truckIds, setTruckIds] = useState(() => trucks.slice(0, job.schedule?.truckCount ?? 1).map((t) => t.id));
-  const [equipmentIds, setEquipmentIds] = useState(job.inspection?.equipmentIds ?? []);
-  const [driverIds, setDriverIds] = useState(() => driversFor(truckIds));
+  const { trucks, equipment } = useHerOpsStore((state) => state.data);
+  const form = useDispatchForm(job);
+  const { foremen, foremanId, setForemanId, employeeIds, setEmployeeIds, truckIds, driverIds, equipmentIds } = form;
 
   return (
     <Panel title="Dispatch crew and equipment" action testId="dispatch">
@@ -222,41 +197,21 @@ export const DispatchPanel: React.FC<{ job: Job }> = ({ job }) => {
               </select>
             </label>
           </div>
-          <Checks
-            legend="Field crew"
-            items={users
-              .filter((u) => u.role === 'employee' && !u.driver)
-              .map((u) => ({ ...u, disabled: !u.available }))}
-            value={employeeIds}
-            onChange={setEmployeeIds}
-          />
+          <Checks legend="Field crew" items={form.crew} value={employeeIds} onChange={setEmployeeIds} />
           <Checks
             legend={`Trucks (schedule calls for ${job.schedule?.truckCount})`}
             items={trucks}
             value={truckIds}
-            onChange={(ids) => {
-              setTruckIds(ids);
-              // Each truck brings its usual driver; the planner can still change who drives.
-              setDriverIds(driversFor(ids));
-            }}
+            onChange={form.setTruckIds}
           />
           <Checks
             legend={`Drivers (one per truck, ${driverIds.length} of ${truckIds.length} chosen)`}
-            items={users.filter((u) => u.driver)}
+            items={form.drivers}
             value={driverIds}
-            onChange={setDriverIds}
+            onChange={form.setDriverIds}
           />
-          <Checks legend="Equipment" items={equipment} value={equipmentIds} onChange={setEquipmentIds} />
-          <IonButton
-            onClick={() =>
-              act(
-                { type: 'dispatch', jobId: job.id, foremanId, employeeIds, truckIds, driverIds, equipmentIds },
-                'Dispatched. The crew can see this job now.',
-              )
-            }
-          >
-            Dispatch job
-          </IonButton>
+          <Checks legend="Equipment" items={equipment} value={equipmentIds} onChange={form.setEquipmentIds} />
+          <IonButton onClick={form.dispatch}>Dispatch job</IonButton>
         </>
       ) : (
         <NeedsRole roles={['owner']} what="Dispatching" />

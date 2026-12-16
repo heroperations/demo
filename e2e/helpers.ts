@@ -34,15 +34,44 @@ export { expect };
 
 export type RoleName = 'owner' | 'foreman' | 'employee' | 'accounting';
 
+/** Phones keep the role picker in the demo sheet; desktop keeps it in the header. */
+export const isPhone = (page: Page): boolean => page.viewportSize()!.width < 992;
+
+/** For tests of the desktop job page and navigation; phones have their own screens in mobile.spec.ts. */
+export const desktopOnly = (page: Page): void => test.skip(isPhone(page), 'desktop layout');
+
 export async function asRole(page: Page, role: RoleName): Promise<void> {
-  await page.getByLabel('Active role').selectOption(role);
+  if (!isPhone(page)) {
+    await page.getByLabel('Active role').selectOption(role);
+    return;
+  }
+  const panel = await openDemoControls(page);
+  await panel.getByLabel('Demo role').selectOption(role);
+  await closeDemoControls(page);
+}
+
+export async function closeDemoControls(page: Page): Promise<void> {
+  await button(page, 'Close').click();
+  await expect(page.getByTestId('demo-panel')).toBeHidden();
 }
 
 export const button = (page: Page, name: string | RegExp): Locator =>
   page.getByRole('button', { name, exact: typeof name === 'string' });
 
+/** Waits for a phone screen change to finish and returns the one screen left showing. */
+export async function settled(page: Page, title?: string): Promise<Locator> {
+  const showing = page.locator('ion-router-outlet > .ion-page:not(.ion-page-hidden)');
+  // Naming the destination avoids passing before the change has even started.
+  if (title) await expect(showing.getByTestId('app-title')).toHaveText([title]);
+  await expect(showing).toHaveCount(1);
+  await expect(showing).not.toHaveClass(/ion-page-invisible/);
+  return showing;
+}
+
 export async function openDemoControls(page: Page): Promise<Locator> {
-  await button(page, 'Demo controls').click();
+  // A phone keeps earlier screens in the page; only the one showing has the button to press.
+  const scope = isPhone(page) ? await settled(page) : page;
+  await scope.getByRole('button', { name: 'Demo controls', exact: true }).click();
   const panel = page.getByTestId('demo-panel');
   await expect(panel).toBeVisible();
   return panel;
@@ -54,6 +83,9 @@ export async function jumpTo(page: Page, stage: string): Promise<void> {
   await button(page, 'Load stage').click();
   await button(page, 'Replace').click();
   await expect(panel).toBeHidden();
+  if (!isPhone(page)) return;
+  await expect(page).toHaveURL(/jobs\/job-2041$/);
+  await settled(page);
 }
 
 export async function expectNoSidewaysScroll(page: Page): Promise<void> {
