@@ -15,6 +15,7 @@ npm run test:e2e     # Chromium and WebKit, desktop and phone (run `npx playwrig
 E2E_PORT=5199 npm run test:e2e   # the same, while a dev server is already open
 npm run build        # output in dist/
 PAGES=1 npm run test:e2e   # browser tests against a /demo/ build served like GitHub Pages
+LIVE_URL=https://heroperations.github.io/demo/ npm run test:e2e   # against the deployed site
 ```
 
 Copy `.env.example` to `.env` for local settings.

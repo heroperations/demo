@@ -91,6 +91,11 @@ ion-split-pane {
   padding-right: 10px;
 }
 
+.header-tools ion-button {
+  --padding-start: 10px;
+  --padding-end: 10px;
+}
+
 .role-select,
 .field select,
 .field input[type='date'],

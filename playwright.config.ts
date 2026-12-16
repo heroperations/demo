@@ -4,7 +4,9 @@ import { defineConfig, devices } from '@playwright/test';
 const pages = !!process.env.PAGES;
 // E2E_PORT lets the tests run beside a dev server that is already open.
 const port = process.env.E2E_PORT ?? '5173';
-const baseURL = pages ? 'http://localhost:4173/demo/' : `http://localhost:${port}/`;
+// LIVE_URL runs the same tests against an already deployed site (end it with a slash).
+const live = process.env.LIVE_URL;
+const baseURL = live ? live : pages ? 'http://localhost:4173/demo/' : `http://localhost:${port}/`;
 
 export default defineConfig({
   testDir: './e2e',
@@ -24,12 +26,14 @@ export default defineConfig({
     { name: 'Mobile Safari', use: { ...devices['iPhone 14'] } },
     { name: 'Desktop Safari', use: { ...devices['Desktop Safari'], viewport: { width: 1366, height: 850 } } },
   ],
-  webServer: {
-    command: pages
-      ? 'BASE_PATH=/demo/ npm run build && cp dist/index.html dist/404.html && node e2e/pages-server.mjs'
-      : `npm run dev -- --port ${port} --strictPort${process.env.E2E_PORT ? ' --bypass-lock' : ''}`,
-    url: baseURL,
-    reuseExistingServer: false,
-    timeout: 120_000,
-  },
+  webServer: live
+    ? undefined
+    : {
+        command: pages
+          ? 'BASE_PATH=/demo/ npm run build && cp dist/index.html dist/404.html && node e2e/pages-server.mjs'
+          : `npm run dev -- --port ${port} --strictPort${process.env.E2E_PORT ? ' --bypass-lock' : ''}`,
+        url: baseURL,
+        reuseExistingServer: false,
+        timeout: 120_000,
+      },
 });
