@@ -85,6 +85,10 @@ export function clockIn(data: AppData, actor: User, command: Of<'clockIn'>): voi
   const job = findJob(data, command.jobId);
   requireAssigned(job, actor);
   requireStage(job, 'dispatched', 'in_progress');
+  ensure(
+    job.schedule && data.now.slice(0, 10) >= job.schedule.date,
+    `${job.number} is scheduled for ${job.schedule ? day(job.schedule.date) : 'a later date'}. You can clock in on the work day.`,
+  );
   const open = data.timeEntries.find((entry) => entry.userId === actor.id && !entry.clockOut);
   ensure(!open, `${actor.name} is already clocked in. Clock out first.`);
   data.timeEntries.push({

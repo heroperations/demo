@@ -110,7 +110,12 @@ export const InspectionPanel: React.FC<{ job: Job; primary: boolean }> = ({ job,
           </label>
           <label className="field wide">
             Site conditions (required)
-            <input type="text" value={form.conditions} onChange={(event) => set({ conditions: event.target.value })} />
+            <input
+              type="text"
+              placeholder="For example: firm clay, dry, clear access"
+              value={form.conditions}
+              onChange={(event) => set({ conditions: event.target.value })}
+            />
           </label>
           <label className="field wide">
             Additional notes

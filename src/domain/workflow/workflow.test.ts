@@ -162,6 +162,10 @@ describe('operational guards', () => {
     expect(blocked(data, employee, { type: 'submitWork', jobId: ID, note: '' })).toMatch(/clock out/);
   });
 
+  it('does not open clock-in before the work day', () => {
+    expect(blocked(buildStage('dispatched'), employee, { type: 'clockIn', jobId: ID })).toMatch(/scheduled for/);
+  });
+
   it('cannot invoice before completion is reviewed', () => {
     for (const stage of ['received', 'approved', 'dispatched', 'submitted'] as const) {
       expect(blocked(buildStage(stage), accounting, { type: 'prepareInvoice', jobId: ID })).toBeTruthy();

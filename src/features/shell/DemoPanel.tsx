@@ -10,7 +10,7 @@ import { STAGE_INFO } from '../../domain/stages';
 import type { Role, Stage } from '../../domain/types';
 import { useHerOpsStore } from '../../stores/useHerOpsStore';
 
-import { notify } from './ui';
+import { clearNotice, notify } from './ui';
 
 export const RoleSelect: React.FC<{ label: string }> = ({ label }) => {
   const role = useHerOpsStore((state) => state.role);
@@ -20,7 +20,10 @@ export const RoleSelect: React.FC<{ label: string }> = ({ label }) => {
       className="role-select"
       aria-label={label}
       value={role}
-      onChange={(event) => setRole(event.target.value as Role)}
+      onChange={(event) => {
+        clearNotice();
+        setRole(event.target.value as Role);
+      }}
     >
       {Object.entries(ROLE_LABEL).map(([value, text]) => (
         <option key={value} value={value}>
@@ -94,7 +97,7 @@ const DemoPanel: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onC
               >
                 Simulate incoming request
               </IonButton>
-              <IonButton fill="outline" color="secondary" onClick={() => setWeatherRisk(!data.weatherRisk)}>
+              <IonButton fill="outline" onClick={() => setWeatherRisk(!data.weatherRisk)}>
                 {data.weatherRisk ? 'Clear weather risk' : 'Simulate weather risk'}
               </IonButton>
             </div>

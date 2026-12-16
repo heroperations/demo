@@ -45,7 +45,10 @@ const InvoiceView: React.FC<{ invoice: Invoice; action?: boolean }> = ({ invoice
           </tr>
         </tfoot>
       </table>
-      <p className="hint">Demonstration invoice. Releasing it sends nothing and takes no payment.</p>
+      <p className="hint">
+        Line amounts include the approved contingency and margin. Demonstration invoice: releasing it sends nothing and
+        takes no payment.
+      </p>
       {released ? (
         <p className="hint">This invoice is released and cannot be released again.</p>
       ) : role === 'owner' ? (

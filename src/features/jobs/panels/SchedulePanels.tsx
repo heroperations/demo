@@ -88,7 +88,7 @@ export const SchedulePanel: React.FC<{ job: Job; primary: boolean }> = ({ job, p
             >
               Confirm schedule
             </IonButton>
-            <IonButton fill="outline" color="secondary" onClick={() => setWeatherRisk(!weatherRisk)}>
+            <IonButton fill="outline" onClick={() => setWeatherRisk(!weatherRisk)}>
               {weatherRisk ? 'Clear weather risk' : 'Simulate weather risk'}
             </IonButton>
           </div>

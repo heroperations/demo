@@ -39,6 +39,19 @@ const PrepareInvoice: React.FC<{ job: Job }> = ({ job }) => {
 /** The one panel that moves this job forward from its current stage. */
 const StagePanel: React.FC<{ job: Job }> = ({ job }) => {
   const invoice = useHerOpsStore((state) => state.data.invoices.find((item) => item.jobId === job.id));
+  const role = useHerOpsStore((state) => state.role);
+  const officeOnly =
+    (role === 'employee' && stageIndex(job.stage) >= stageIndex('submitted')) ||
+    (role === 'foreman' && stageIndex(job.stage) >= stageIndex('completed'));
+  if (officeOnly) {
+    return (
+      <Panel title={STAGE_INFO[job.stage].label} action testId="office">
+        <p>The field work is in. Review and invoicing continue in the office.</p>
+        {role === 'employee' && <TimeEntries job={job} userId={PERSONA.employee} />}
+        {STAGE_INFO[job.stage].role && <NeedsRole roles={[STAGE_INFO[job.stage].role!]} what="The next step" />}
+      </Panel>
+    );
+  }
   switch (job.stage) {
     case 'received':
       return <AnalyzePanel job={job} />;
@@ -141,7 +154,7 @@ const JobPage: React.FC = () => {
     <Page title={job.title} lede={`${job.number} · ${customerName(data, job)} · ${job.address}`}>
       <p>
         <StageBadge stage={job.stage} />{' '}
-        {job.schedule && <span className="badge">Scheduled {day(job.schedule.date)}</span>}
+        {job.schedule && <span className="badge">Work date {day(job.schedule.date)}</span>}
       </p>
       <ol className="steps" aria-label="Workflow progress">
         {STAGES.map((stage, position) => (

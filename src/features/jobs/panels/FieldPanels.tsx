@@ -43,6 +43,9 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
   const advance = useHerOpsStore((state) => state.advance);
   const me = PERSONA.employee;
   const open = data.timeEntries.find((e) => e.jobId === job.id && e.userId === me && !e.clockOut);
+  const workDay = job.schedule?.date ?? '';
+  const early = !open && data.now.slice(0, 10) < workDay;
+  const minutesToWorkDay = Math.ceil((Date.parse(`${workDay}T13:00:00.000Z`) - Date.parse(data.now)) / 60_000);
   const [percent, setPercent] = useState(String(job.progress));
   const [note, setNote] = useState('');
   const [loads, setLoads] = useState(String(job.actualLoads ?? job.estimate?.loads ?? 0));
@@ -64,14 +67,25 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
             Clock out
           </IonButton>
         ) : (
-          <IonButton color="success" onClick={() => act({ type: 'clockIn', jobId: job.id }, 'Clocked in.')}>
+          <IonButton
+            color="success"
+            disabled={early}
+            onClick={() => act({ type: 'clockIn', jobId: job.id }, 'Clocked in.')}
+          >
             Clock in
           </IonButton>
         )}
-        <IonButton fill="outline" color="secondary" onClick={() => advance(240)}>
-          Demo time: advance 4 hours
-        </IonButton>
+        {early ? (
+          <IonButton fill="outline" onClick={() => advance(minutesToWorkDay)}>
+            Demo time: go to the work day
+          </IonButton>
+        ) : (
+          <IonButton fill="outline" onClick={() => advance(240)}>
+            Demo time: advance 4 hours
+          </IonButton>
+        )}
       </div>
+      {early && <p className="hint">Clock-in opens on the scheduled work day.</p>}
       <h3 style={{ fontSize: '0.95rem' }}>My time on this job</h3>
       <TimeEntries job={job} userId={me} />
       {job.stage === 'in_progress' && (
