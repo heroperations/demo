@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { EQUIPMENT, PERSONA } from '../../data/catalog';
 import { SCENARIO_JOB_ID as ID } from '../../data/requests';
+import { driversFor } from '../../data/scripts';
 import { buildStage, createSeed, finishShifts, JUMP_TARGETS, SCENARIO_PLAN } from '../../data/seed';
+import { shortfalls } from '../completion';
 import { computeEstimate } from '../estimate';
 import { findings, gapsIn } from '../extract';
 import { actualHours, jobCosts } from '../reports';
+import { EROSION_LINE } from '../scope';
 import type { AppData, Command, Inspection } from '../types';
 import { dueDate, isStormDay, recommend } from '../weather';
 
@@ -100,7 +103,11 @@ describe('approval rules', () => {
     const approved = buildStage('approved');
     const noted = ok(approved, foreman, inspect({ notes: 'Gate code 4411' }));
     expect(jobOf(noted).stage).toBe('approved');
-    const rescoped = ok(approved, owner, { type: 'updateScope', jobId: ID, scope: ['Also remove the old slab'] });
+    const rescoped = ok(approved, owner, {
+      type: 'updateScope',
+      jobId: ID,
+      scope: [...jobOf(approved).scope, 'Also remove the old slab'],
+    });
     expect(jobOf(rescoped).stage).toBe('estimated');
   });
 
@@ -140,7 +147,7 @@ describe('operational guards', () => {
       driverIds: ['driver-1'],
       equipmentIds: ['exc-320'],
     };
-    expect(blocked(buildStage('approved'), owner, early)).toMatch(/Schedule the work/i);
+    expect(blocked(buildStage('approved'), owner, early)).toMatch(/Record customer acceptance/i);
   });
 
   it('will not dispatch without a locate or a driver for every truck', () => {
@@ -152,7 +159,7 @@ describe('operational guards', () => {
       employeeIds: [employee],
       truckIds: ['truck-1', 'truck-2', 'truck-3', 'truck-4', 'truck-5', 'truck-6'],
       driverIds,
-      equipmentIds: ['exc-320'],
+      equipmentIds: ['exc-320', 'skid-259'],
     });
     const all = ['driver-1', 'driver-2', 'driver-3', 'driver-4', 'driver-5', 'driver-6'];
     expect(blocked(scheduled, owner, send(all))).toMatch(/utility locate/);
@@ -212,7 +219,13 @@ describe('operational guards', () => {
   });
 
   it('rejects a truck already committed on that date', () => {
-    const located = ok(buildStage('approved'), foreman, { type: 'confirmLocate', jobId: ID, ticket: 'TX811-1' });
+    const accepted = ok(buildStage('approved'), owner, {
+      type: 'recordCustomerDecision',
+      jobId: ID,
+      accepted: true,
+      note: '',
+    });
+    const located = ok(accepted, foreman, { type: 'confirmLocate', jobId: ID, ticket: 'TX811-1' });
     const data = ok(located, owner, {
       type: 'schedule',
       jobId: ID,
@@ -227,7 +240,7 @@ describe('operational guards', () => {
       employeeIds: [employee],
       truckIds: ['truck-7'],
       driverIds: ['driver-7'],
-      equipmentIds: ['exc-320'],
+      equipmentIds: SCENARIO_PLAN.equipmentIds,
     };
     expect(blocked(data, owner, clash)).toMatch(/already assigned to REQ-2038/);
   });
@@ -328,5 +341,88 @@ describe('request reader', () => {
       'Gate width at the access point',
     ]);
     expect(gapsIn('Dig 10 by 10 ft, 2 ft deep. The soil report is filed and we called 811.')).toEqual([]);
+  });
+});
+
+describe('workflow integrity', () => {
+  const lines = (data: AppData) => jobOf(data).scope;
+  const rescope = (scope: string[]): Command => ({ type: 'updateScope', jobId: ID, scope });
+  const approve = (override?: string): Command => ({ type: 'approveCompletion', jobId: ID, comment: '', override });
+
+  it('will not let a priced scope line be removed or reworded', () => {
+    const data = buildStage('estimated');
+    const withoutHaul = lines(data).filter((line) => !/haul spoil off site$/i.test(line));
+    expect(blocked(data, owner, rescope(withoutHaul))).toMatch(/part of the price/);
+  });
+
+  it('takes the silt fence out of the price with the erosion line', () => {
+    const data = buildStage('estimated');
+    const without = ok(data, owner, rescope(lines(data).filter((line) => line !== EROSION_LINE)));
+    expect(jobOf(without).estimate!.totalCents).toBeLessThan(jobOf(data).estimate!.totalCents);
+    expect(jobOf(without).estimate!.lines.find((line) => line.key === 'materials')!.detail).not.toMatch(/fence/);
+  });
+
+  it('needs the customer to accept before the first schedule, and lets them decline', () => {
+    const approved = buildStage('approved');
+    const schedule: Command = { type: 'schedule', jobId: ID, date: '2026-12-17', startTime: '07:00', truckCount: 6 };
+    expect(blocked(approved, owner, schedule)).toMatch(/acceptance/);
+    const accepted = ok(approved, owner, { type: 'recordCustomerDecision', jobId: ID, accepted: true, note: '' });
+    expect(jobOf(ok(accepted, owner, schedule)).stage).toBe('scheduled');
+    const declined = ok(approved, owner, {
+      type: 'recordCustomerDecision',
+      jobId: ID,
+      accepted: false,
+      note: 'Price is too high',
+    });
+    expect(jobOf(declined)).toMatchObject({ stage: 'analyzed', ownerApproval: undefined });
+    expect(jobOf(declined).returnNote).toMatch(/Customer declined: Price/);
+    const changed = ok(accepted, foreman, inspect({ lengthFt: 140 }));
+    expect(jobOf(changed).acceptance).toBeUndefined();
+  });
+
+  /** Sixteen minutes on site, progress set to 100%, nothing hauled and no photo. */
+  const barelyWorked = (): AppData => {
+    let data = advanceClock(buildStage('dispatched'), 2 * 24 * 60);
+    data = ok(data, employee, { type: 'clockIn', jobId: ID });
+    data = ok(advanceClock(data, 16), employee, { type: 'clockOut', jobId: ID });
+    data = ok(data, employee, { type: 'updateProgress', jobId: ID, percent: 100, note: '' });
+    return ok(data, employee, { type: 'submitWork', jobId: ID, note: '' });
+  };
+
+  it('blocks a completion the record does not support', () => {
+    const data = barelyWorked();
+    expect(shortfalls(data, jobOf(data))).toHaveLength(3);
+    expect(blocked(data, foreman, approve())).toMatch(/0 of 84 truck loads/);
+    expect(blocked(data, foreman, approve('The crew told me it is done'))).toMatch(/Only the Owner/);
+    expect(blocked(data, owner, approve('ok'))).toMatch(/at least 10/);
+  });
+
+  it('records the reason when the Owner accepts a shortfall', () => {
+    const done = ok(barelyWorked(), owner, approve('Customer signed off on site'));
+    expect(jobOf(done).completion?.override).toBe('Customer signed off on site');
+    expect(done.audit.some((event) => event.summary.startsWith('Accepted a shortfall'))).toBe(true);
+  });
+
+  it('never reports an estimate as an actual cost', () => {
+    const data = barelyWorked();
+    expect(jobCosts(data, jobOf(data))).toMatchObject({ actualCents: null, profitCents: null });
+    const complete = buildStage('completed');
+    expect(shortfalls(complete, jobOf(complete))).toEqual([]);
+    expect(jobCosts(complete, jobOf(complete))!.actualCents).toBeGreaterThan(0);
+  });
+
+  it('will not dispatch someone who is off or leave a priced machine behind', () => {
+    const scheduled = ok(buildStage('scheduled'), foreman, { type: 'confirmLocate', jobId: ID, ticket: 'TX811-1' });
+    const send = (employeeIds: string[], equipmentIds: string[]): Command => ({
+      type: 'dispatch',
+      jobId: ID,
+      foremanId: foreman,
+      employeeIds,
+      truckIds: SCENARIO_PLAN.truckIds,
+      driverIds: driversFor(SCENARIO_PLAN.truckIds),
+      equipmentIds,
+    });
+    expect(blocked(scheduled, owner, send(['user-tran'], SCENARIO_PLAN.equipmentIds))).toMatch(/marked off/);
+    expect(blocked(scheduled, owner, send([employee], ['roller-cs']))).toMatch(/price includes/);
   });
 });

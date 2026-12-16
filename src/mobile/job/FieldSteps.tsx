@@ -7,6 +7,7 @@ import { STAGE_INFO } from '../../domain/stages';
 import type { Job } from '../../domain/types';
 import { ForemanCrewTime, ProgressForm, TimeEntries } from '../../features/jobs/panels/FieldPanels';
 import { EvidenceList } from '../../features/jobs/panels/InspectionPanel';
+import { Shortfalls } from '../../features/jobs/panels/Shortfalls';
 import { Facts } from '../../features/shell/Common';
 import { act } from '../../features/shell/ui';
 import { useActorId, useHerOpsStore } from '../../stores/useHerOpsStore';
@@ -133,6 +134,7 @@ export const SubmittedStep: React.FC<{ job: Job }> = ({ job }) => {
   const role = useHerOpsStore((state) => state.role);
   const data = useHerOpsStore((state) => state.data);
   const [comment, setComment] = useState('');
+  const [override, setOverride] = useState('');
   const [open, setOpen] = useState(false);
   const costs = jobCosts(data, job);
   const reviewer = role === 'owner' || role === 'foreman';
@@ -148,7 +150,9 @@ export const SubmittedStep: React.FC<{ job: Job }> = ({ job }) => {
             <IonButton
               expand="block"
               color="success"
-              onClick={() => act({ type: 'approveCompletion', jobId: job.id, comment }, 'Completion approved.')}
+              onClick={() =>
+                act({ type: 'approveCompletion', jobId: job.id, comment, override }, 'Completion approved.')
+              }
             >
               Approve completion
             </IonButton>
@@ -165,11 +169,13 @@ export const SubmittedStep: React.FC<{ job: Job }> = ({ job }) => {
             items={[
               ['Hours', `${costs.actualHours} of ${costs.estimatedHours}`],
               ['Loads', `${job.actualLoads ?? 0} of ${job.estimate?.loads}`],
-              ['Margin left', money(costs.profitCents)],
+              ['Margin left', costs.profitCents === null ? 'Unknown' : money(costs.profitCents)],
             ]}
           />
         )}
+        {costs && <p className="hint">Margin assumes equipment, materials and mobilization as estimated.</p>}
         <EvidenceList job={job} />
+        <Shortfalls job={job} reason={override} setReason={setOverride} />
         {!reviewer && <Waiting role="foreman" />}
       </Step>
       <Sheet title="Return for correction" open={open} onClose={() => setOpen(false)}>

@@ -90,7 +90,10 @@ const ValueSummary: React.FC<{ job: Job }> = ({ job }) => {
               ? `${userName(data, job.foremanApproval!.byId)}, then ${userName(data, job.ownerApproval.byId)}`
               : 'Not yet',
           ],
-          ['Margin and contingency', costs ? money(costs.profitCents) : 'After field work'],
+          [
+            'Margin and contingency',
+            costs ? (costs.profitCents === null ? 'Unknown' : money(costs.profitCents)) : 'After field work',
+          ],
           [
             'Invoice',
             invoice?.releasedAt ? `Released ${dateTime(invoice.releasedAt)}` : invoice ? 'Drafted' : 'Not yet',

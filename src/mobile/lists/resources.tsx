@@ -4,6 +4,7 @@ import { RATES } from '../../domain/estimate';
 import { day, money } from '../../domain/format';
 import { ROLE_LABEL } from '../../domain/permissions';
 import { actualHours, finishedJobs, jobCosts, summary } from '../../domain/reports';
+import { EROSION_LINE } from '../../domain/scope';
 import type { Job } from '../../domain/types';
 import { Bars } from '../../features/shell/Common';
 import { customerName } from '../../features/shell/names';
@@ -152,9 +153,11 @@ export const PhoneSuppliers: React.FC = () => {
             key={job.id}
             to={jobPath(job.id)}
             title={job.title}
-            sub={`${job.number} · ${job.estimate!.loads} disposal loads · ${
-              2 * (job.inspection!.lengthFt + job.inspection!.widthFt)
-            } ft silt fence`}
+            sub={`${job.number} · ${job.estimate!.loads} disposal loads${
+              job.scope.includes(EROSION_LINE)
+                ? ` · ${2 * (job.inspection!.lengthFt + job.inspection!.widthFt)} ft silt fence`
+                : ''
+            }`}
           />
         ))}
       </Group>
@@ -198,13 +201,16 @@ export const PhoneFinancials: React.FC = () => {
   const rows = finishedJobs(data).map((job) => ({ job, costs: jobCosts(data, job)! }));
   const figures = [
     ['Estimated, all jobs', data.jobs.reduce((sum, job) => sum + (job.estimate?.totalCents ?? 0), 0)],
-    ['Actual, finished jobs', rows.reduce((sum, row) => sum + row.costs.actualCents, 0)],
+    ['Cost, finished jobs', rows.reduce((sum, row) => sum + (row.costs.actualCents ?? 0), 0)],
     ['Released (simulated)', totals.releasedCents],
     ['Drafts', totals.draftCents],
   ] as const;
   return (
     <ListPage title="Financial reporting">
-      <p className="hint">Illustrative figures from the demonstration records.</p>
+      <p className="hint">
+        Illustrative. Cost is recorded hours and loads plus equipment, materials and mobilization assumed from the
+        estimate.
+      </p>
       <dl className="m-figures">
         {figures.map(([label, cents]) => (
           <div key={label}>
@@ -219,8 +225,14 @@ export const PhoneFinancials: React.FC = () => {
             key={job.id}
             to={jobPath(job.id)}
             title={job.title}
-            sub={`${job.number} · price ${money(costs.estimatedCents)} · cost ${money(costs.actualCents)}`}
-            end={<span className={costs.profitCents >= 0 ? 'badge ok' : 'badge warn'}>{money(costs.profitCents)}</span>}
+            sub={`${job.number} · price ${money(costs.estimatedCents)} · cost ${
+              costs.actualCents === null ? 'unknown' : money(costs.actualCents)
+            }`}
+            end={
+              <span className={(costs.profitCents ?? -1) >= 0 ? 'badge ok' : 'badge warn'}>
+                {costs.profitCents === null ? 'Unknown' : money(costs.profitCents)}
+              </span>
+            }
           />
         ))}
       </Group>
@@ -234,7 +246,12 @@ export const PhoneFinancials: React.FC = () => {
               text: money(costs.estimatedCents),
               tone: 'navy',
             },
-            { label: `${job.number} cost`, value: costs.actualCents, text: money(costs.actualCents), tone: 'gold' },
+            {
+              label: `${job.number} cost`,
+              value: costs.actualCents ?? 0,
+              text: costs.actualCents === null ? 'Unknown' : money(costs.actualCents),
+              tone: 'gold',
+            },
           ])}
         />
       </details>

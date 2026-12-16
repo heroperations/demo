@@ -11,6 +11,7 @@ import { userName } from '../../shell/names';
 import { act } from '../../shell/ui';
 
 import { EvidenceList, EvidencePicker } from './InspectionPanel';
+import { Shortfalls } from './Shortfalls';
 
 export const TimeEntries: React.FC<{ job: Job; userId?: string }> = ({ job, userId }) => {
   const data = useHerOpsStore((state) => state.data);
@@ -249,6 +250,7 @@ export const CostComparison: React.FC<{ job: Job }> = ({ job }) => {
   const data = useHerOpsStore((state) => state.data);
   const costs = jobCosts(data, job);
   if (!costs) return null;
+  const known = (cents: number | null) => (cents === null ? 'Unknown' : money(cents));
   return (
     <>
       <Facts
@@ -256,13 +258,17 @@ export const CostComparison: React.FC<{ job: Job }> = ({ job }) => {
           ['Estimated hours', costs.estimatedHours],
           ['Recorded hours', costs.actualHours],
           ['Approved price', money(costs.estimatedCents)],
-          ['Actual cost (illustrative)', money(costs.actualCents)],
-          ['Margin and contingency left', money(costs.profitCents)],
+          ['Cost, recorded plus assumed', known(costs.actualCents)],
+          ['Margin and contingency left', known(costs.profitCents)],
           ['Loads recorded', `${job.actualLoads ?? 0} of ${job.estimate?.loads}`],
         ]}
       />
+      {job.completion?.override && (
+        <p className="warning">Shortfall accepted by the Owner: {job.completion.override}</p>
+      )}
       <p className="hint">
-        Hours and loads come from field records. Equipment, materials and mobilization are carried from the estimate.
+        Hours and loads come from field records. Equipment, materials and mobilization ({money(costs.assumedCents)}) are
+        not recorded and are assumed from the estimate.
       </p>
     </>
   );
@@ -271,12 +277,14 @@ export const CostComparison: React.FC<{ job: Job }> = ({ job }) => {
 export const CompletionPanel: React.FC<{ job: Job }> = ({ job }) => {
   const role = useHerOpsStore((state) => state.role);
   const [comment, setComment] = useState('');
+  const [override, setOverride] = useState('');
   return (
     <Panel title="Completion review" action testId="completion">
       {job.submission?.note && <p>Crew note: {job.submission.note}</p>}
       <CostComparison job={job} />
       <TimeEntries job={job} />
       <EvidenceList job={job} />
+      <Shortfalls job={job} reason={override} setReason={setOverride} />
       {role === 'owner' || role === 'foreman' ? (
         <>
           <div className="fields" style={{ marginTop: 12 }}>
@@ -288,7 +296,9 @@ export const CompletionPanel: React.FC<{ job: Job }> = ({ job }) => {
           <div className="buttons pinned">
             <IonButton
               color="success"
-              onClick={() => act({ type: 'approveCompletion', jobId: job.id, comment }, 'Completion approved.')}
+              onClick={() =>
+                act({ type: 'approveCompletion', jobId: job.id, comment, override }, 'Completion approved.')
+              }
             >
               Approve completion
             </IonButton>

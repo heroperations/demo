@@ -181,7 +181,10 @@ export interface Job {
   /** The clarification a person approved. Sending is simulated. */
   reply?: { text: string; byId: string; at: string };
   submission?: { byId: string; at: string; note: string };
-  completion?: Approval;
+  /** `override` is the Owner's reason for accepting a record that falls short of the approved work. */
+  completion?: Approval & { override?: string };
+  /** The customer's acceptance of one estimate revision, recorded by the Owner (simulated). */
+  acceptance?: Approval;
 }
 
 export interface TimeEntry {
@@ -258,7 +261,8 @@ export type Command =
   | { type: 'recordLoads'; jobId: string; loads: number }
   | { type: 'addCrewTime'; jobId: string; userId: string; hours: number }
   | { type: 'submitWork'; jobId: string; note: string }
-  | { type: 'approveCompletion'; jobId: string; comment: string }
+  | { type: 'approveCompletion'; jobId: string; comment: string; override?: string }
+  | { type: 'recordCustomerDecision'; jobId: string; accepted: boolean; note: string }
   | { type: 'returnWork'; jobId: string; comment: string }
   | { type: 'prepareInvoice'; jobId: string }
   | { type: 'releaseInvoice'; invoiceId: string };

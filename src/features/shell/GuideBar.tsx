@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { SCENARIO_JOB_ID } from '../../data/requests';
 import { ROLE_LABEL } from '../../domain/permissions';
-import { STAGE_INFO, STAGES, stageIndex } from '../../domain/stages';
+import { nextStep, STAGE_INFO, STAGES, stageIndex } from '../../domain/stages';
 import type { Job } from '../../domain/types';
 import { useHerOpsStore } from '../../stores/useHerOpsStore';
 
@@ -81,7 +81,7 @@ const GuideBar: React.FC = () => {
         {job.number} · step {stageIndex(job.stage) + 1} of {STAGES.length}
       </strong>
       <span className="guide-next">
-        {info.next}
+        {nextStep(job)}
         {info.role ? ` (${ROLE_LABEL[info.role]})` : ''}
       </span>
       <span className="spacer" />

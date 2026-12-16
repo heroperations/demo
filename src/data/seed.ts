@@ -3,7 +3,7 @@ import { advanceClock, apply } from '../domain/workflow/apply';
 
 import { CUSTOMERS, EQUIPMENT, MATERIALS, PERSONA, SUPPLIERS, TRUCKS, USERS } from './catalog';
 import { jobFrom, SCENARIO_JOB_ID, scenarioJob } from './requests';
-import { defaultTruckIds, type Plan, shiftSteps, type Step, stepsThrough, trucks } from './scripts';
+import { defaultTruckIds, type Plan, shiftSteps, sitePhoto, type Step, stepsThrough, trucks } from './scripts';
 
 /** The demonstration's "today": Tuesday, 15 December 2026, 9:15 in Frisco, Texas. */
 export const DEMO_NOW = '2026-12-15T15:15:00.000Z';
@@ -259,8 +259,10 @@ export function finishShifts(data: AppData, jobId: string): AppData {
     worked,
     Boolean(open),
   );
+  const photographed = job.evidence.some((item) => USERS.find((u) => u.id === item.byId)?.role === 'employee');
   return run(data, [
     ...steps,
+    ...(photographed ? [] : [{ actorId: lead, command: sitePhoto(jobId) }]),
     { actorId: lead, command: { type: 'updateProgress', jobId, percent: 100, note: 'Grade complete.' } },
     { actorId: lead, command: { type: 'submitWork', jobId, note: 'Ready for review.' } },
   ]);

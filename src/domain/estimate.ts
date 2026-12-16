@@ -37,7 +37,12 @@ export function validateDimensions(inspection: Inspection): string | null {
 }
 
 /** Deterministic: identical inputs always produce identical output. Money is in integer cents. */
-export function computeEstimate(inspection: Inspection, equipment: Equipment[], extras: ScopeExtra[] = []): Estimate {
+export function computeEstimate(
+  inspection: Inspection,
+  equipment: Equipment[],
+  extras: ScopeExtra[] = [],
+  erosion = true,
+): Estimate {
   const invalid = validateDimensions(inspection);
   if (invalid) throw new Error(invalid);
 
@@ -53,7 +58,7 @@ export function computeEstimate(inspection: Inspection, equipment: Equipment[], 
 
   const selected = equipment.filter((item) => inspection.equipmentIds.includes(item.id));
   const equipmentRate = selected.reduce((sum, item) => sum + item.hourlyRateCents, 0);
-  const perimeterFt = 2 * (lengthFt + widthFt);
+  const perimeterFt = erosion ? 2 * (lengthFt + widthFt) : 0;
 
   const direct: EstimateLine[] = [
     {
@@ -76,8 +81,8 @@ export function computeEstimate(inspection: Inspection, equipment: Equipment[], 
     },
     {
       key: 'materials',
-      label: 'Disposal and erosion control',
-      detail: `${loads} dump fees, ${round1(perimeterFt)} ft of silt fence`,
+      label: erosion ? 'Disposal and erosion control' : 'Disposal',
+      detail: erosion ? `${loads} dump fees, ${round1(perimeterFt)} ft of silt fence` : `${loads} dump fees`,
       amountCents: loads * RATES.disposalCentsPerLoad + Math.round(perimeterFt * RATES.erosionControlCentsPerFt),
     },
     {

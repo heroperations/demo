@@ -1,3 +1,4 @@
+import { shortfalls } from '../completion';
 import { day, hoursBetween, money } from '../format';
 import type { AppData, Command, Job, User } from '../types';
 import { TRIPS_PER_TRUCK_PER_DAY, workDates, workDaysFor } from '../weather';
@@ -18,6 +19,11 @@ export function schedule(data: AppData, actor: User, command: Of<'schedule'>): v
   );
   // Weather or availability can move dispatched work, as long as nobody has started. Prices stay approved.
   requireStage(job, 'approved', 'scheduled', 'dispatched');
+  // Moving an already scheduled job keeps the same price, so the customer is not asked again.
+  ensure(
+    job.stage !== 'approved' || job.acceptance?.revision === job.revision,
+    'Record the customer\u2019s acceptance before scheduling.',
+  );
   ensure(!data.timeEntries.some((entry) => entry.jobId === job.id), 'Work has started, so the date is fixed.');
   ensure(/^\d{4}-\d{2}-\d{2}$/.test(command.date), 'Choose a work date.');
   ensure(command.date >= data.now.slice(0, 10), 'The work date cannot be in the past.');
@@ -89,6 +95,15 @@ export function dispatch(data: AppData, actor: User, command: Of<'dispatch'>): v
   ensure(
     command.equipmentIds.length > 0 && command.equipmentIds.every((id) => data.equipment.some((e) => e.id === id)),
     'Assign at least one piece of equipment.',
+  );
+  const off = [command.foremanId, ...command.employeeIds, ...command.driverIds]
+    .map((id) => data.users.find((u) => u.id === id))
+    .find((user) => user && !user.available);
+  ensure(!off, `${off?.name} is marked off today.`);
+  const unsent = job.inspection?.equipmentIds.find((id) => !command.equipmentIds.includes(id));
+  ensure(
+    !unsent,
+    `The price includes the ${data.equipment.find((e) => e.id === unsent)?.name}. Dispatch it, or revise the inspection.`,
   );
   const clash = conflictFor(data, job, [
     ...command.employeeIds,
@@ -227,9 +242,26 @@ export function approveCompletion(data: AppData, actor: User, command: Of<'appro
   requireStage(job, 'submitted');
   const entries = data.timeEntries.filter((entry) => entry.jobId === job.id);
   ensure(entries.length > 0 && entries.every((entry) => entry.clockOut), 'Time records are incomplete.');
-  job.completion = { byId: actor.id, at: data.now, revision: job.revision, comment: command.comment.trim() };
+  const short = shortfalls(data, job);
+  const override = command.override?.trim() ?? '';
+  if (short.length > 0) {
+    ensure(
+      override,
+      `The record falls short of the approved work: ${short.join('; ')}. Return it, or the Owner can accept the shortfall with a reason.`,
+    );
+    ensure(actor.role === 'owner', 'Only the Owner can accept a shortfall.');
+    ensure(override.length >= 10, 'Give a reason of at least 10 characters for accepting the shortfall.');
+  }
+  job.completion = {
+    byId: actor.id,
+    at: data.now,
+    revision: job.revision,
+    comment: command.comment.trim(),
+    override: short.length > 0 ? override : undefined,
+  };
   job.stage = 'completed';
   log(data, actor, `Approved completion of ${job.number}`, job.id);
+  if (short.length > 0) log(data, actor, `Accepted a shortfall (${short.join('; ')}): ${override}`, job.id);
 }
 
 export function returnWork(data: AppData, actor: User, command: Of<'returnWork'>): void {

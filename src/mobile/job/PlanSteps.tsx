@@ -2,9 +2,12 @@ import { IonButton, IonItem, IonLabel, IonList, IonNote } from '@ionic/react';
 import { useState } from 'react';
 
 import { day, money, plural } from '../../domain/format';
+import { awaitingCustomer } from '../../domain/stages';
 import type { Job } from '../../domain/types';
 import { EARLIEST_START, isStormDay, TRIPS_PER_TRUCK_PER_DAY } from '../../domain/weather';
+import { CustomerPrice } from '../../features/jobs/panels/CustomerDecision';
 import { Checks, Forecast, LocateCheck } from '../../features/jobs/panels/SchedulePanels';
+import { decide } from '../../features/jobs/panels/customer';
 import { useDispatchForm, useScheduleForm } from '../../features/jobs/panels/forms';
 import { userName } from '../../features/shell/names';
 import { useHerOpsStore } from '../../stores/useHerOpsStore';
@@ -13,7 +16,57 @@ import { Sheet } from '../MobileScreen';
 import { JobFrame } from './JobFrame';
 import { ContinueAs, Step, Waiting } from './common';
 
-export const ApprovedStep: React.FC<{ job: Job }> = ({ job }) => {
+/** Approved, but not yet accepted by the customer. */
+const AcceptStep: React.FC<{ job: Job }> = ({ job }) => {
+  const role = useHerOpsStore((state) => state.role);
+  const [note, setNote] = useState('');
+  const [open, setOpen] = useState(false);
+  return (
+    <JobFrame
+      job={job}
+      footer={
+        role === 'owner' ? (
+          <>
+            <IonButton fill="outline" onClick={() => setOpen(true)}>
+              Declined…
+            </IonButton>
+            <IonButton expand="block" color="success" onClick={() => decide(job, true, note)}>
+              Record acceptance
+            </IonButton>
+          </>
+        ) : (
+          <ContinueAs role="owner" />
+        )
+      }
+    >
+      <Step title="Customer acceptance" testId="acceptance">
+        <CustomerPrice job={job} />
+        {role !== 'owner' && <Waiting role="owner" />}
+      </Step>
+      <Sheet title="Customer declined" open={open} onClose={() => setOpen(false)}>
+        <label className="field">
+          Why did the customer decline?
+          <input type="text" value={note} onChange={(event) => setNote(event.target.value)} />
+        </label>
+        <IonButton
+          color="danger"
+          expand="block"
+          fill="outline"
+          onClick={() => {
+            if (decide(job, false, note)) setOpen(false);
+          }}
+        >
+          Send back for revision
+        </IonButton>
+      </Sheet>
+    </JobFrame>
+  );
+};
+
+export const ApprovedStep: React.FC<{ job: Job }> = ({ job }) =>
+  awaitingCustomer(job) ? <AcceptStep job={job} /> : <ScheduleStep job={job} />;
+
+const ScheduleStep: React.FC<{ job: Job }> = ({ job }) => {
   const role = useHerOpsStore((state) => state.role);
   const trucks = useHerOpsStore((state) => state.data.trucks);
   const setWeatherRisk = useHerOpsStore((state) => state.setWeatherRisk);

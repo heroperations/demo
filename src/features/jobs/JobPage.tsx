@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { SCENARIO_JOB_ID } from '../../data/requests';
 import { dateTime, day } from '../../domain/format';
 import { canSee, visibleJobs } from '../../domain/permissions';
-import { STAGE_INFO, stageIndex } from '../../domain/stages';
+import { awaitingCustomer, STAGE_INFO, stageIndex } from '../../domain/stages';
 import type { Job } from '../../domain/types';
 import { useActorId, useHerOpsStore } from '../../stores/useHerOpsStore';
 import InvoiceView from '../invoicing/InvoiceView';
@@ -14,6 +14,7 @@ import { act } from '../shell/ui';
 
 import Progress from './Progress';
 import ValueSummary from './ValueSummary';
+import { AcceptancePanel } from './panels/CustomerDecision';
 import { ApprovalPanel, ApprovalStamps, EstimateView } from './panels/EstimatePanels';
 import { CompletionPanel, CostComparison, FieldPanel, TimeEntries } from './panels/FieldPanels';
 import { EvidenceList, InspectionPanel } from './panels/InspectionPanel';
@@ -64,7 +65,7 @@ const StagePanel: React.FC<{ job: Job }> = ({ job }) => {
     case 'owner_review':
       return <ApprovalPanel key={job.stage} job={job} />;
     case 'approved':
-      return <SchedulePanel job={job} primary />;
+      return awaitingCustomer(job) ? <AcceptancePanel job={job} /> : <SchedulePanel job={job} primary />;
     case 'scheduled':
       return <DispatchPanel key={job.schedule?.truckCount} job={job} />;
     case 'dispatched':

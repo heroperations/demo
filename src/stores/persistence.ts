@@ -55,6 +55,7 @@ const jobSchema = z.looseObject({
   dispatch: dispatch.optional(),
   submission: z.looseObject({ byId: z.string(), at: z.string() }).optional(),
   completion: approval.optional(),
+  acceptance: approval.optional(),
   revision: z.number(),
   revisions: z.array(z.looseObject({ revision: z.number(), totalCents: z.number() })),
   scope: z.array(z.string()),

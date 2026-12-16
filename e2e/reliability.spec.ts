@@ -1,4 +1,4 @@
-import { button, desktopOnly, expect, jumpTo, test } from './helpers';
+import { asRole, button, desktopOnly, expect, jumpTo, test, thinSubmission } from './helpers';
 
 test('a directly loaded app route has a working guide button and menu', async ({ page, isMobile }) => {
   desktopOnly(page);
@@ -58,6 +58,7 @@ test('a second tab cannot overwrite newer work', async ({ page, context }) => {
   await jumpTo(page, 'approved');
   const other = await context.newPage();
   await other.goto('app/jobs/job-2041');
+  await button(page, 'Record acceptance').click();
   await button(page, 'Confirm schedule').click();
   await expect(other.getByTestId('guide')).toContainText('Dispatch crew');
   await other.getByLabel('Active role').selectOption('foreman');
@@ -70,4 +71,17 @@ test('every navigation icon is drawn on a directly loaded page', async ({ page }
   await page.goto('app/dashboard');
   await expect(page.locator('.ops-nav svg')).toHaveCount(5);
   await expect(page.locator('.side-inner svg')).not.toHaveCount(0);
+});
+
+test('a thin record needs the Owner and a reason before it can be billed', async ({ page }) => {
+  desktopOnly(page);
+  await thinSubmission(page);
+  await asRole(page, 'foreman');
+  await expect(page.getByTestId('shortfalls')).toContainText('truck loads recorded');
+  await button(page, 'Approve completion').click();
+  await expect(page.getByRole('alert')).toContainText('falls short');
+  await asRole(page, 'owner');
+  await page.getByLabel('Reason for accepting the shortfall').fill('Customer signed off on site');
+  await button(page, 'Approve completion').click();
+  await expect(page.getByTestId('guide')).toContainText('step 10 of 12');
 });

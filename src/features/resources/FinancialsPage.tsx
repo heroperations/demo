@@ -10,7 +10,7 @@ const FinancialsPage: React.FC = () => {
   const totals = summary(data);
   const rows = finishedJobs(data).map((job) => ({ job, costs: jobCosts(data, job)! }));
   const estimated = data.jobs.reduce((sum, job) => sum + (job.estimate?.totalCents ?? 0), 0);
-  const actual = rows.reduce((sum, row) => sum + row.costs.actualCents, 0);
+  const actual = rows.reduce((sum, row) => sum + (row.costs.actualCents ?? 0), 0);
   return (
     <Page title="Financial reporting" lede="Illustrative figures computed from the demonstration records.">
       <div className="stats">
@@ -28,11 +28,16 @@ const FinancialsPage: React.FC = () => {
               text: money(costs.estimatedCents),
               tone: 'navy',
             },
-            { label: `${job.number} cost`, value: costs.actualCents, text: money(costs.actualCents), tone: 'gold' },
+            {
+              label: `${job.number} cost`,
+              value: costs.actualCents ?? 0,
+              text: costs.actualCents === null ? 'Unknown' : money(costs.actualCents),
+              tone: 'gold',
+            },
           ])}
         />
         <p className="hint">
-          Cost uses recorded hours and loads. Equipment, materials and mobilization are carried from the estimate.
+          Cost is recorded hours and loads plus equipment, materials and mobilization assumed from the estimate.
         </p>
       </Panel>
       <Panel title="Job profitability (illustrative)">
@@ -45,11 +50,14 @@ const FinancialsPage: React.FC = () => {
                     {job.number} · {job.title}
                   </strong>
                   <small>
-                    Price {money(costs.estimatedCents)} · actual cost {money(costs.actualCents)} · {costs.actualHours}{' '}
-                    of {costs.estimatedHours} hours
+                    Price {money(costs.estimatedCents)} · cost{' '}
+                    {costs.actualCents === null ? 'unknown' : money(costs.actualCents)} · {costs.actualHours} of{' '}
+                    {costs.estimatedHours} hours
                   </small>
                 </div>
-                <span className={costs.profitCents >= 0 ? 'badge ok' : 'badge warn'}>{money(costs.profitCents)}</span>
+                <span className={(costs.profitCents ?? -1) >= 0 ? 'badge ok' : 'badge warn'}>
+                  {costs.profitCents === null ? 'Unknown' : money(costs.profitCents)}
+                </span>
               </Link>
             </li>
           ))}
