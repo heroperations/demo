@@ -19,6 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        env:
+          # This repo uses the SHA-256 object format. checkout runs a plain
+          # `git init`, which defaults to SHA-1 and cannot fetch our commits.
+          GIT_DEFAULT_HASH: sha256
       - uses: actions/setup-node@v4
         with:
           node-version: 22
