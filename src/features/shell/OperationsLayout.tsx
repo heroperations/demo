@@ -4,7 +4,6 @@ import {
   IonContent,
   IonFooter,
   IonHeader,
-  IonIcon,
   IonMenu,
   IonMenuButton,
   IonMenuToggle,
@@ -39,6 +38,7 @@ import SchedulePage from '../scheduling/SchedulePage';
 import { NeedsRole, Page, Panel } from './Common';
 import DemoPanel, { RoleSelect } from './DemoPanel';
 import GuideBar from './GuideBar';
+import Icon from './Icon';
 import { MODULES } from './modules';
 import { clearNotice, clearOldNotice, useNotice } from './ui';
 
@@ -111,7 +111,7 @@ const OperationsLayout: React.FC = () => {
             <div slot="end" className="header-tools">
               <RoleSelect label="Active role" />
               <IonButton fill="outline" aria-label="Demo controls" onClick={() => setDemoOpen(true)}>
-                <IonIcon icon={optionsOutline} slot="icon-only" aria-hidden="true" />
+                <Icon icon={optionsOutline} slot="icon-only" />
                 <span className="demo-label">&nbsp;Demo controls</span>
               </IonButton>
             </div>
@@ -152,12 +152,12 @@ const OperationsLayout: React.FC = () => {
           <nav className="ops-nav" aria-label="Primary">
             {primary.map((item) => (
               <NavLink key={item.key} to={`/app/${item.key}`}>
-                <IonIcon icon={item.icon} aria-hidden="true" />
+                <Icon icon={item.icon} />
                 {item.short}
               </NavLink>
             ))}
             <button type="button" onClick={() => void menuController.open('ops-menu')}>
-              <IonIcon icon={ellipsisHorizontal} aria-hidden="true" />
+              <Icon icon={ellipsisHorizontal} />
               More
             </button>
           </nav>
@@ -177,7 +177,7 @@ const OperationsLayout: React.FC = () => {
                 {GROUPS[item.key] && <div className="side-group">{GROUPS[item.key]}</div>}
                 <IonMenuToggle menu="ops-menu" autoHide={false}>
                   <NavLink to={`/app/${item.key}`} className="side-link">
-                    <IonIcon icon={item.icon} aria-hidden="true" />
+                    <Icon icon={item.icon} />
                     {item.label}
                   </NavLink>
                 </IonMenuToggle>

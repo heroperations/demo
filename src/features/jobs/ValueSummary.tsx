@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { create } from 'zustand';
 
 import { dateTime, money, plural } from '../../domain/format';
 import { jobCosts } from '../../domain/reports';
 import { STAGE_INFO, STAGES, stageIndex } from '../../domain/stages';
 import type { Job, Stage } from '../../domain/types';
-import { recommend } from '../../domain/weather';
+import { recommend, STANDBY_CENTS_PER_TRUCK_DAY } from '../../domain/weather';
 import { useHerOpsStore } from '../../stores/useHerOpsStore';
 import { Facts, Panel } from '../shell/Common';
 import { userName } from '../shell/names';
@@ -22,16 +22,23 @@ const OFFICE_STEPS: { after: Stage; label: string; minutes: number }[] = [
   { after: 'released', label: 'Release invoice', minutes: 2 },
 ];
 
+/** Shared so a figure given in the meeting follows the viewer between screens. Never saved. */
+const useAssumptions = create(() => ({ minutes: OFFICE_STEPS.map((step) => step.minutes), today: '' }));
+
 /** The business case for one job: time, money protected and who signed. */
 const ValueSummary: React.FC<{ job: Job }> = ({ job }) => {
   const data = useHerOpsStore((state) => state.data);
-  const [minutes, setMinutes] = useState(() => OFFICE_STEPS.map((step) => step.minutes));
+  const { minutes, today } = useAssumptions();
+  const setMinutes = (next: number[]) => useAssumptions.setState({ minutes: next });
   const total = minutes.reduce((sum, value) => sum + (value || 0), 0);
   const done = OFFICE_STEPS.filter((step) => stageIndex(job.stage) >= stageIndex(step.after)).length;
   const costs = stageIndex(job.stage) >= stageIndex('submitted') ? jobCosts(data, job) : null;
   const protectedCents =
     job.schedule?.weatherRisk && job.estimate ? recommend(job.estimate, true).avoidedStandbyCents : 0;
   const invoice = data.invoices.find((item) => item.jobId === job.id);
+  const saved = Number(today) - total;
+  // What one stormy day would cost if the fleet were sent anyway.
+  const atStake = job.estimate ? recommend(job.estimate, false).truckCount * STANDBY_CENTS_PER_TRUCK_DAY : 0;
 
   return (
     <Panel title={job.stage === 'released' ? 'Closing summary' : 'What this job is worth to the office'} testId="value">
@@ -45,18 +52,36 @@ const ValueSummary: React.FC<{ job: Job }> = ({ job }) => {
           <span>Elapsed turnaround today per the draft requirements; proposed target under 1 h. Not yet measured.</span>
         </div>
         <div className="stat">
-          <b>{protectedCents > 0 ? money(protectedCents) : money(job.estimate?.totalCents ?? 0)}</b>
+          <b>{money(protectedCents || atStake)}</b>
           <span>
             {protectedCents > 0
               ? 'Truck standby avoided by waiting out the storm (illustrative)'
-              : job.stage === 'released'
-                ? 'Billed, priced by fixed rules'
-                : 'Price from fixed rules'}
+              : 'Truck standby at stake on one storm day, which the forecast check is there to avoid (illustrative)'}
           </span>
         </div>
       </div>
+      <label className="field ask">
+        How many office minutes does one job like this take today?
+        <input
+          type="number"
+          min="0"
+          inputMode="numeric"
+          placeholder="Your figure"
+          value={today}
+          onChange={(event) => useAssumptions.setState({ today: event.target.value })}
+        />
+      </label>
+      {today && (
+        <p className="advice" role="status">
+          <strong>{saved > 0 ? `${saved} minutes saved per job` : 'No time saved against that figure'}</strong>
+          <span>
+            Your figure of {today} minutes against {total} assumed here. A pilot would need to confirm both.
+          </span>
+        </p>
+      )}
       <Facts
         items={[
+          ['Price', job.estimate ? money(job.estimate.totalCents) : 'Not priced'],
           ['Office steps done', `${done} of ${OFFICE_STEPS.length}`],
           ['Current step', `${STAGE_INFO[job.stage].label} (${stageIndex(job.stage) + 1} of ${STAGES.length})`],
           [

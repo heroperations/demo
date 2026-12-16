@@ -60,3 +60,9 @@ test('a second tab cannot overwrite newer work', async ({ page, context }) => {
   await page.reload();
   await expect(page.getByTestId('guide')).toContainText('Dispatch crew');
 });
+
+test('every navigation icon is drawn on a directly loaded page', async ({ page }) => {
+  await page.goto('app/dashboard');
+  await expect(page.locator('.ops-nav svg')).toHaveCount(5);
+  await expect(page.locator('.side-inner svg')).not.toHaveCount(0);
+});

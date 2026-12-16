@@ -1,4 +1,4 @@
-import { IonContent, IonIcon, IonPage } from '@ionic/react';
+import { IonContent, IonPage } from '@ionic/react';
 import { arrowForward, closeOutline, menuOutline } from 'ionicons/icons';
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -8,6 +8,7 @@ import { SCENARIO_JOB_ID } from '../../data/requests';
 import { STAGE_INFO, stageIndex } from '../../domain/stages';
 import { useHerOpsStore } from '../../stores/useHerOpsStore';
 import { ROADMAP } from '../resources/roadmap';
+import Icon from '../shell/Icon';
 import { MODULES } from '../shell/modules';
 import { notify } from '../shell/ui';
 import './home.css';
@@ -116,7 +117,7 @@ const HomePage: React.FC = () => {
 
   const launchButton = (
     <button type="button" className="hp-button gold" onClick={launch}>
-      Launch Interactive Demo <IonIcon icon={arrowForward} aria-hidden="true" />
+      Launch Interactive Demo <Icon icon={arrowForward} />
     </button>
   );
 
@@ -147,7 +148,7 @@ const HomePage: React.FC = () => {
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen(!menuOpen)}
               >
-                <IonIcon icon={menuOpen ? closeOutline : menuOutline} aria-hidden="true" />
+                <Icon icon={menuOpen ? closeOutline : menuOutline} />
               </button>
             </div>
           </header>
@@ -203,7 +204,7 @@ const HomePage: React.FC = () => {
                           setRole('owner');
                         }}
                       >
-                        <IonIcon icon={item.icon} aria-hidden="true" />
+                        <Icon icon={item.icon} />
                         <h3>{item.label}</h3>
                         <p>{item.blurb}</p>
                       </Link>

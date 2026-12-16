@@ -282,7 +282,7 @@
   box-shadow: inset 0 -4px 0 var(--gold);
 }
 
-.hp-grid ion-icon {
+.hp-grid .app-icon {
   font-size: 1.6rem;
   margin-bottom: 14px;
 }

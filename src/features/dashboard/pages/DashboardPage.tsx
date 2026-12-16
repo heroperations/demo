@@ -1,16 +1,19 @@
 import { Link } from 'react-router-dom';
 
+import { SCENARIO_JOB_ID } from '../../../data/requests';
 import { dateTime, money } from '../../../domain/format';
 import { visibleJobs } from '../../../domain/permissions';
 import { alerts, summary } from '../../../domain/reports';
 import { STAGE_INFO } from '../../../domain/stages';
 import { useActorId, useHerOpsStore } from '../../../stores/useHerOpsStore';
+import ValueSummary from '../../jobs/ValueSummary';
 import { Bars, JobRows, Page, Panel, Stat } from '../../shell/Common';
 import { userName } from '../../shell/names';
 
 const OwnerDashboard: React.FC = () => {
   const data = useHerOpsStore((state) => state.data);
   const totals = summary(data);
+  const story = data.jobs.find((job) => job.id === SCENARIO_JOB_ID);
   const notices = alerts(data);
   const scheduled = data.jobs.filter((job) => ['scheduled', 'dispatched', 'in_progress'].includes(job.stage));
   const mine = data.jobs.filter((job) => STAGE_INFO[job.stage].role === 'owner' && job.stage !== 'received');
@@ -49,6 +52,7 @@ const OwnerDashboard: React.FC = () => {
           <Bars items={money4.map((item) => ({ ...item, text: money(item.value) }))} />
         </Panel>
       </div>
+      {story?.estimate && <ValueSummary job={story} />}
       <div className="stats compact">
         <Stat label="Incoming requests" value={totals.incoming} />
         <Stat label="Pending approvals" value={totals.pendingApprovals} />

@@ -80,7 +80,7 @@ const GuideBar: React.FC = () => {
       <strong>
         {job.number} · step {stageIndex(job.stage) + 1} of {STAGES.length}
       </strong>
-      <span>
+      <span className="guide-next">
         {info.next}
         {info.role ? ` (${ROLE_LABEL[info.role]})` : ''}
       </span>
