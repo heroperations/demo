@@ -1,5 +1,4 @@
 import { IonButton } from '@ionic/react';
-import { useState } from 'react';
 
 import SampleImage from '../../../components/SampleImage';
 import { SAMPLE_IMAGES } from '../../../components/sampleImages';
@@ -8,6 +7,8 @@ import type { Difficulty, Job } from '../../../domain/types';
 import { useHerOpsStore } from '../../../stores/useHerOpsStore';
 import { NeedsRole, Panel } from '../../shell/Common';
 import { act } from '../../shell/ui';
+
+import { useInspectionForm } from './forms';
 
 export const EvidenceList: React.FC<{ job: Job }> = ({ job }) => (
   <div className="evidence">
@@ -39,16 +40,7 @@ export const InspectionPanel: React.FC<{ job: Job; primary: boolean }> = ({ job,
   const role = useHerOpsStore((state) => state.role);
   const equipment = useHerOpsStore((state) => state.data.equipment);
   const saved = job.inspection;
-  const [form, setForm] = useState({
-    lengthFt: String(saved?.lengthFt ?? job.request.lengthFt),
-    widthFt: String(saved?.widthFt ?? job.request.widthFt),
-    depthFt: String(saved?.depthFt ?? job.request.depthFt),
-    difficulty: (saved?.difficulty ?? 'standard') as Difficulty,
-    conditions: saved?.conditions ?? '',
-    equipmentIds: saved?.equipmentIds ?? ['exc-320', 'skid-259'],
-    notes: saved?.notes ?? '',
-  });
-  const set = (changes: Partial<typeof form>) => setForm({ ...form, ...changes });
+  const { form, set, save } = useInspectionForm(job);
 
   if (role !== 'foreman') {
     if (!primary) return null;
@@ -79,19 +71,7 @@ export const InspectionPanel: React.FC<{ job: Job; primary: boolean }> = ({ job,
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          act(
-            {
-              type: 'saveInspection',
-              jobId: job.id,
-              inspection: {
-                ...form,
-                lengthFt: Number(form.lengthFt),
-                widthFt: Number(form.widthFt),
-                depthFt: Number(form.depthFt),
-              },
-            },
-            'Inspection saved and estimate calculated.',
-          );
+          save();
         }}
       >
         <div className="fields">

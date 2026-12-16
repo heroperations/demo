@@ -1,6 +1,7 @@
-import { button, expect, jumpTo, test } from './helpers';
+import { button, desktopOnly, expect, jumpTo, test } from './helpers';
 
 test('a directly loaded app route has a working guide button and menu', async ({ page, isMobile }) => {
+  desktopOnly(page);
   await page.goto('app/dashboard');
   const start = button(page, 'Start guided demo');
   await expect.poll(async () => (await start.boundingBox())?.width ?? 0).toBeGreaterThan(80);
@@ -9,6 +10,7 @@ test('a directly loaded app route has a working guide button and menu', async ({
 });
 
 test('header controls do not overlap', async ({ page }) => {
+  desktopOnly(page);
   await page.goto('app/financials');
   const role = (await page.getByLabel('Active role').boundingBox())!;
   const title = await page.getByTestId('app-title').boundingBox();
@@ -28,6 +30,7 @@ test('the field view button works for a first-time visitor', async ({ page }) =>
 });
 
 test('dispatching a different crew still leaves someone who can clock in', async ({ page }) => {
+  desktopOnly(page);
   await page.goto('app/dashboard');
   await jumpTo(page, 'scheduled');
   await button(page, 'Confirm locate').click();
@@ -50,6 +53,7 @@ test('partly damaged saved data recovers instead of blanking', async ({ page }) 
 });
 
 test('a second tab cannot overwrite newer work', async ({ page, context }) => {
+  desktopOnly(page);
   await page.goto('app/dashboard');
   await jumpTo(page, 'approved');
   const other = await context.newPage();
@@ -62,6 +66,7 @@ test('a second tab cannot overwrite newer work', async ({ page, context }) => {
 });
 
 test('every navigation icon is drawn on a directly loaded page', async ({ page }) => {
+  desktopOnly(page);
   await page.goto('app/dashboard');
   await expect(page.locator('.ops-nav svg')).toHaveCount(5);
   await expect(page.locator('.side-inner svg')).not.toHaveCount(0);

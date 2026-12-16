@@ -9,7 +9,7 @@ import { useHerOpsStore } from '../../stores/useHerOpsStore';
 import { clearNotice, notify } from './ui';
 
 /** Demonstration controls that stand in for days passing on site. No worker has these. */
-const ShiftControls: React.FC<{ job: Job }> = ({ job }) => {
+export const ShiftControls: React.FC<{ job: Job }> = ({ job }) => {
   const { data, advance, finishShifts } = useHerOpsStore();
   if (!job.schedule || (job.stage !== 'dispatched' && job.stage !== 'in_progress')) return null;
   const start = `${job.schedule.date}T13:00:00.000Z`;

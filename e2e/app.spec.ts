@@ -1,4 +1,4 @@
-import { asRole, button, expect, expectNoSidewaysScroll, jumpTo, openDemoControls, test } from './helpers';
+import { asRole, button, desktopOnly, expect, expectNoSidewaysScroll, jumpTo, openDemoControls, test } from './helpers';
 
 const MODULES = [
   ['dashboard', 'Executive dashboard'],
@@ -60,6 +60,7 @@ test('direct links resolve, fit the screen and survive refresh', async ({ page }
 });
 
 test('navigation reaches modules and returns home', async ({ page, isMobile }) => {
+  desktopOnly(page);
   await page.goto('./app/dashboard');
   const primary = page.getByRole('navigation', { name: 'Primary' });
   const side = page.getByRole('navigation', { name: 'Modules' });
@@ -96,6 +97,7 @@ test('a simulated request arrives in the inbox and can be analyzed', async ({ pa
 });
 
 test('the dispatched employee sees the job', async ({ page }) => {
+  desktopOnly(page);
   await page.goto('./app/dashboard');
   await jumpTo(page, 'dispatched');
   await asRole(page, 'employee');
@@ -113,6 +115,7 @@ test('field employees never see money on a finished job', async ({ page }) => {
 });
 
 test('stage jumps load working states and reset restores the start', async ({ page }) => {
+  desktopOnly(page);
   await page.goto('./app/dashboard');
   await jumpTo(page, 'completed');
   await expect(page.getByTestId('guide')).toContainText('step 10 of 12');

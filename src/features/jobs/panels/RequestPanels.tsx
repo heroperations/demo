@@ -41,7 +41,7 @@ export const AnalyzePanel: React.FC<{ job: Job }> = ({ job }) => {
 };
 
 /** Scope nobody has priced is called out and blocks approval until it has a number. */
-const Unpriced: React.FC<{ job: Job; editable: boolean }> = ({ job, editable }) => {
+export const Unpriced: React.FC<{ job: Job; editable: boolean }> = ({ job, editable }) => {
   const [prices, setPrices] = useState<Record<string, string>>({});
   const lines = unpricedLines(job);
   if (lines.length === 0) return null;

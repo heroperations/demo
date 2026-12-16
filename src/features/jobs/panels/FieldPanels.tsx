@@ -38,6 +38,57 @@ export const TimeEntries: React.FC<{ job: Job; userId?: string }> = ({ job, user
   );
 };
 
+/** Progress, loads and photos for the day. The note also travels with the submitted work. */
+export const ProgressForm: React.FC<{ job: Job; note: string; setNote: (note: string) => void }> = ({
+  job,
+  note,
+  setNote,
+}) => {
+  const today = useHerOpsStore((state) => state.data.now.slice(0, 10));
+  const [percent, setPercent] = useState(String(job.progress));
+  const [loads, setLoads] = useState(String(job.loadLog?.[today] ?? ''));
+  return (
+    <>
+      <div className="fields" style={{ marginTop: 12 }}>
+        <label className="field">
+          Progress (%)
+          <input type="number" min="0" max="100" value={percent} onChange={(e) => setPercent(e.target.value)} />
+        </label>
+        <label className="field">
+          Loads hauled today
+          <input type="number" min="0" value={loads} onChange={(e) => setLoads(e.target.value)} />
+        </label>
+        <label className="field wide">
+          Progress note
+          <input type="text" value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+      </div>
+      <div className="buttons">
+        <IonButton
+          fill="outline"
+          onClick={() => {
+            const saved = act(
+              { type: 'updateProgress', jobId: job.id, percent: Number(percent), note },
+              'Progress saved.',
+            );
+            if (saved && loads.trim()) {
+              act({ type: 'recordLoads', jobId: job.id, loads: Number(loads) }, 'Progress and loads saved.');
+            }
+          }}
+        >
+          Save progress
+        </IonButton>
+      </div>
+      <h3 style={{ fontSize: '0.95rem' }}>Photo evidence (sample illustrations)</h3>
+      <EvidenceList job={job} />
+      <EvidencePicker job={job} />
+      <p className="muted">
+        Progress saved: {job.progress}%. Loads so far: {job.actualLoads ?? 0} of {job.estimate?.loads} planned.
+      </p>
+    </>
+  );
+};
+
 const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
   const data = useHerOpsStore((state) => state.data);
   const me = useActorId();
@@ -46,9 +97,7 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
   const open = data.timeEntries.find((e) => e.jobId === job.id && e.userId === me && !e.clockOut);
   const workDay = job.schedule?.date ?? '';
   const early = !open && data.now.slice(0, 10) < workDay;
-  const [percent, setPercent] = useState(String(job.progress));
   const [note, setNote] = useState('');
-  const [loads, setLoads] = useState(String(job.loadLog?.[data.now.slice(0, 10)] ?? ''));
 
   return (
     <>
@@ -98,42 +147,7 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
       <TimeEntries job={job} userId={me} />
       {job.stage === 'in_progress' && (
         <>
-          <div className="fields" style={{ marginTop: 12 }}>
-            <label className="field">
-              Progress (%)
-              <input type="number" min="0" max="100" value={percent} onChange={(e) => setPercent(e.target.value)} />
-            </label>
-            <label className="field">
-              Loads hauled today
-              <input type="number" min="0" value={loads} onChange={(e) => setLoads(e.target.value)} />
-            </label>
-            <label className="field wide">
-              Progress note
-              <input type="text" value={note} onChange={(e) => setNote(e.target.value)} />
-            </label>
-          </div>
-          <div className="buttons">
-            <IonButton
-              fill="outline"
-              onClick={() => {
-                const saved = act(
-                  { type: 'updateProgress', jobId: job.id, percent: Number(percent), note },
-                  'Progress saved.',
-                );
-                if (saved && loads.trim()) {
-                  act({ type: 'recordLoads', jobId: job.id, loads: Number(loads) }, 'Progress and loads saved.');
-                }
-              }}
-            >
-              Save progress
-            </IonButton>
-          </div>
-          <h3 style={{ fontSize: '0.95rem' }}>Photo evidence (sample illustrations)</h3>
-          <EvidenceList job={job} />
-          <EvidencePicker job={job} />
-          <p className="muted">
-            Progress saved: {job.progress}%. Loads so far: {job.actualLoads ?? 0} of {job.estimate?.loads} planned.
-          </p>
+          <ProgressForm job={job} note={note} setNote={setNote} />
           <IonButton
             className="pinned"
             onClick={() => act({ type: 'submitWork', jobId: job.id, note }, 'Submitted for review.')}
@@ -146,7 +160,7 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
   );
 };
 
-const ForemanCrewTime: React.FC<{ job: Job }> = ({ job }) => {
+export const ForemanCrewTime: React.FC<{ job: Job }> = ({ job }) => {
   const data = useHerOpsStore((state) => state.data);
   const crew = job.dispatch?.employeeIds ?? [];
   const [userId, setUserId] = useState(crew.find((id) => id !== PERSONA.employee) ?? crew[0] ?? '');

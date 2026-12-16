@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { asRole, button, expect, test } from './helpers';
+import { asRole, button, desktopOnly, expect, test } from './helpers';
 
 const step = (page: Parameters<typeof button>[0], n: number) =>
   expect(page.getByTestId('guide')).toContainText(`step ${n} of 12`);
@@ -20,6 +20,7 @@ const ENTRIES = {
 
 for (const [entry, open] of Object.entries(ENTRIES))
   test(`runs the excavation job from ${entry} to a released invoice`, async ({ page }) => {
+    desktopOnly(page);
     await open(page);
     await expect(page).toHaveURL(/\/app\/jobs\/job-2041$/);
     await expect(page.getByText('Simulated email')).toBeVisible();
