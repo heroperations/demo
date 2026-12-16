@@ -228,3 +228,114 @@ ion-modal .field input[type='time'] {
 .m-module > .page {
   padding-top: 12px;
 }
+
+.m-list.page {
+  padding-top: 8px;
+}
+
+.m-group {
+  margin-bottom: 14px;
+}
+
+.m-group h2 {
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.m-group ion-list {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.m-group ion-label h3 {
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.m-group ion-label p {
+  font-size: 0.82rem;
+}
+
+.m-figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.m-figures div {
+  padding: 8px 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.m-figures dt {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.m-figures dd {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.m-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.m-filters input,
+.m-filters select {
+  box-sizing: border-box;
+  min-width: 0;
+  height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 16px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.m-expand {
+  margin-bottom: 8px;
+  padding: 0 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.m-expand summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  color: var(--ion-text-color, #14212b);
+  text-align: left;
+}
+
+.m-expand summary > span:first-child {
+  flex: 1;
+}
+
+.m-expand small {
+  display: block;
+  color: var(--muted);
+}
+
+.m-jump {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--blue);
+}

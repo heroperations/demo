@@ -2,6 +2,7 @@ import { IonButton, IonPage, useIonRouter } from '@ionic/react';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 
+import { dateTime, money } from '../../domain/format';
 import { stageIndex } from '../../domain/stages';
 import type { Job } from '../../domain/types';
 import InvoiceView from '../../features/invoicing/InvoiceView';
@@ -14,6 +15,7 @@ import Reader from '../../features/jobs/panels/Reader';
 import { AnalysisPanel, RequestEmail } from '../../features/jobs/panels/RequestPanels';
 import { SchedulePanel } from '../../features/jobs/panels/SchedulePanels';
 import { Panel } from '../../features/shell/Common';
+import { userName } from '../../features/shell/names';
 import { act } from '../../features/shell/ui';
 import { useActorId, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { MobileScreen } from '../MobileScreen';
@@ -70,6 +72,25 @@ const Body: React.FC<{ job: Job; section: SectionKey }> = ({ job, section }) => 
             </IonButton>
           )}
           <AnalysisPanel job={job} editable={planner && index <= stageIndex('scheduled')} />
+          {role !== 'employee' && job.revisions.length > 0 && (
+            <Panel title="Revision history">
+              <ul className="rows">
+                {job.revisions.map((item) => (
+                  <li key={item.revision}>
+                    <div className="row">
+                      <div>
+                        Revision {item.revision} · {item.reason}
+                        <small>
+                          {userName(data, item.byId)} · {dateTime(item.at)}
+                        </small>
+                      </div>
+                      <strong>{money(item.totalCents)}</strong>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
         </>
       );
     case 'schedule':

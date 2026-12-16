@@ -281,3 +281,32 @@ test('tabs, More and back move between screens', async ({ page }) => {
   await screen(page).locator('ion-item').filter({ hasText: 'Product homepage' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('From request to revenue.');
 });
+
+test('list screens are short, fit the width and lead to the job', async ({ page }) => {
+  await page.goto('./app/dashboard');
+  await jumpTo(page, 'owner_review');
+  const lists = ['dashboard', 'inbox', 'jobs', 'estimates', 'approvals', 'schedule', 'workforce', 'equipment'];
+  for (const path of [...lists, 'suppliers', 'invoices', 'financials']) {
+    await page.goto(`./app/${path}`);
+    await expect(screen(page).getByRole('heading', { level: 1 })).toBeAttached();
+    await expectNoSidewaysScroll(page);
+    expect(await screens(page)).toBeLessThanOrEqual(path === 'workforce' || path === 'approvals' ? 2.5 : 2);
+  }
+
+  await page.goto('./app/estimates');
+  await screen(page).locator('ion-item').filter({ hasText: 'Northfield' }).click();
+  await settled(page, 'Scope and estimate');
+  await expect(screen(page)).toContainText('Revision history');
+
+  await page.goto('./app/invoices');
+  await screen(page).locator('ion-item').filter({ hasText: 'Maple Ridge' }).click();
+  await settled(page, 'Invoice');
+  await expect(screen(page).getByTestId('invoice')).toContainText('Released');
+
+  await page.goto('./app/workforce');
+  await screen(page).locator('summary').filter({ hasText: 'Jordan Hale' }).click();
+  await screen(page)
+    .getByRole('link', { name: /REQ-2038/ })
+    .click();
+  await settled(page, 'REQ-2038');
+});

@@ -4,12 +4,12 @@ import { SCENARIO_JOB_ID } from '../data/requests';
 import { day } from '../domain/format';
 import { visibleJobs } from '../domain/permissions';
 import { STAGE_INFO, stageIndex } from '../domain/stages';
-import DashboardPage from '../features/dashboard/pages/DashboardPage';
 import { customerName } from '../features/shell/names';
 import { act } from '../features/shell/ui';
 import { useActorId, useHerOpsStore } from '../stores/useHerOpsStore';
 
 import { MobileScreen } from './MobileScreen';
+import OfficeHome from './lists/OfficeHome';
 import { jobPath } from './ui';
 
 /** One line that says where the guided job stands. */
@@ -119,7 +119,7 @@ const HomeScreen: React.FC = () => {
           <>
             <Guide />
             <div className="m-module">
-              <DashboardPage />
+              <OfficeHome />
             </div>
           </>
         )}

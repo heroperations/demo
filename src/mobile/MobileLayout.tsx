@@ -21,6 +21,7 @@ import { MobileScreen } from './MobileScreen';
 import InspectScreen from './job/InspectScreen';
 import JobScreen from './job/JobScreen';
 import SectionScreen from './job/SectionScreen';
+import { PHONE_PAGES } from './lists';
 import { closeDemoSheet, useDemoSheet } from './ui';
 
 import './mobile.css';
@@ -134,7 +135,11 @@ const MobileLayout: React.FC<{ pages: Record<ModuleKey, React.FC> }> = ({ pages 
           <Route path="jobs/:jobId/inspect" element={<InspectScreen />} />
           <Route path="jobs/:jobId/:section" element={<SectionScreen />} />
           {MODULES.filter((item) => item.key !== 'dashboard').map((item) => (
-            <Route key={item.key} path={item.key} element={<ModuleScreen module={item.key} page={pages[item.key]} />} />
+            <Route
+              key={item.key}
+              path={item.key}
+              element={<ModuleScreen module={item.key} page={PHONE_PAGES[item.key] ?? pages[item.key]} />}
+            />
           ))}
           <Route index element={<Navigate to="/app/dashboard" replace />} />
           <Route path="*" element={<Navigate to="/app/dashboard" replace />} />
