@@ -1,4 +1,3 @@
-import legacy from '@vitejs/plugin-legacy';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
@@ -6,7 +5,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   // Set by the GitHub Pages workflow (e.g. /demo/); defaults to / locally.
   base: process.env.BASE_PATH ?? '/',
-  plugins: [react(), legacy()],
+  plugins: [react()],
   test: {
     environment: 'jsdom',
     setupFiles: './src/setupTests.ts',
