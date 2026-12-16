@@ -321,10 +321,14 @@ test('a thin record needs the Owner and a reason before it can be billed', async
   await thinSubmission(page);
   await asRole(page, 'foreman');
   await expect(screen(page).getByTestId('shortfalls')).toContainText('truck loads recorded');
-  await action(page, 'Approve completion').click();
-  await expect(screen(page).getByRole('alert')).toContainText('falls short');
+  await expect(action(page, 'Return for correction')).toBeVisible();
+  await expect(action(page, 'Approve completion')).toBeHidden();
   await asRole(page, 'owner');
-  await screen(page).getByLabel('Reason for accepting the shortfall').fill('Customer signed off on site');
-  await action(page, 'Approve completion').click();
+  await action(page, 'Accept shortfall…').click();
+  const sheet = page.locator('ion-modal.show-modal');
+  await sheet.getByRole('button', { name: 'Accept and approve' }).click();
+  await expect(sheet.getByRole('alert')).toContainText('falls short');
+  await sheet.getByLabel('Reason for accepting the shortfall').fill('Customer signed off on site');
+  await sheet.getByRole('button', { name: 'Accept and approve' }).click();
   await expect(screen(page)).toContainText('Shortfall accepted by the Owner');
 });
