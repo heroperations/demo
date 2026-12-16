@@ -959,3 +959,70 @@ ion-button.clock {
   min-height: 56px;
   font-size: 1.1rem;
 }
+
+/* Every control is at least 44px. Safari ignores min-height on a native select, so it is restyled. */
+.role-select,
+.field select,
+.field input,
+.checks label {
+  min-height: 44px;
+}
+
+.role-select,
+.field select {
+  appearance: none;
+  height: 44px;
+  padding-right: 30px;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2314212b' stroke-width='2'/%3E%3C/svg%3E")
+    no-repeat right 10px center;
+}
+
+.checks input {
+  min-height: 20px;
+}
+
+.page li > a:not(.row),
+.page a.badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.page summary {
+  min-height: 44px !important;
+}
+
+.board th small {
+  font-size: 0.85rem;
+}
+
+.cards {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  align-items: start;
+}
+
+.cards > .panel {
+  margin: 0;
+}
+
+@media (max-width: 359px) {
+  .progress ol {
+    gap: 4px;
+    font-size: 0.82rem;
+  }
+}
+
+@media (max-width: 399px) {
+  .page {
+    padding-inline: 12px;
+  }
+
+  .progress ol {
+    gap: 4px;
+    font-size: 0.82rem;
+    letter-spacing: -0.01em;
+  }
+}

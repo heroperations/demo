@@ -18,16 +18,24 @@ interface JobSeed {
   body?: string;
 }
 
+const feet = (value: number): string => (value === 1 ? 'foot' : 'feet');
+const SUBJECTS = [
+  (title: string) => `Quote for ${title}?`,
+  (title: string) => `${title}: pricing and availability`,
+  (title: string) => `Excavation needed, ${title}`,
+  (title: string) => `Can you take on ${title}?`,
+];
+
 type Voice = (seed: JobSeed) => string;
 
 /** Customers write differently. Each voice states the same facts in its own words. */
 const VOICES: Voice[] = [
   ({ size: [l, w, d], address, requestedBy, instructions }) =>
-    `We have a pad to dig at ${address}, around ${l} by ${w} feet, ${d} feet deep. Can you have it done by ${requestedBy}? ${instructions}`,
+    `We have a pad to dig at ${address}, around ${l} by ${w} feet, ${d} ${feet(d)} deep. Can you have it done by ${requestedBy}? ${instructions}`,
   ({ size: [l, w, d], address, requestedBy, instructions }) =>
     `Looking for a price on excavation at ${address}. Footprint is ${l} ft x ${w} ft and we need to cut ${d} ft. ${instructions} Our schedule has this wrapping up ${requestedBy}.`,
   ({ size: [l, w, d], address, requestedBy, instructions }) =>
-    `${instructions} The work is at ${address}: roughly ${l}' by ${w}', ${d} feet down. The soil report is on file with our office. We are aiming for ${requestedBy}.`,
+    `${instructions} The work is at ${address}: roughly ${l}' by ${w}', ${d} ${feet(d)} down. The soil report is on file with our office. We are aiming for ${requestedBy}.`,
   ({ size: [l, w, d], address, requestedBy, instructions }) =>
     `Could your crew take on ${address}? Area is ${l} by ${w} ft with a depth of ${d} ft, needed before ${requestedBy}. We already called 811 for the locate. ${instructions}`,
 ];
@@ -44,7 +52,7 @@ export function jobFrom(seed: JobSeed): Job {
     ].join('\n\n');
   const request: IncomingRequest = {
     from: `${customer.contact} <${customer.email}>`,
-    subject: seed.subject ?? `${seed.title}: excavation quote`,
+    subject: seed.subject ?? SUBJECTS[Number(seed.number.slice(-1)) % SUBJECTS.length](seed.title),
     body,
     receivedAt: seed.receivedAt,
     lengthFt,

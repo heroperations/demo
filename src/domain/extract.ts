@@ -11,7 +11,7 @@ export interface Finding {
 
 const AREA = /(\d+)\s*(?:ft|feet|')?\s*(?:by|x)\s*(\d+)\s*(?:ft|feet|')?/i;
 const DEPTH =
-  /(\d+)\s*(?:ft|feet|')\s*(?:deep|down|of cut)|(?:cut|depth of|down)\s*(?:about\s*)?(\d+)\s*(?:ft|feet|')/i;
+  /(\d+)\s*(?:ft|feet|foot|')\s*(?:deep|down|of cut)|(?:cut|depth of|down)\s*(?:about\s*)?(\d+)\s*(?:ft|feet|foot|')/i;
 const DATE = /\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})\b/;
 const INSTRUCTION = /^(please\s+)?(keep|call|coordinate|haul|avoid|do not|protect|stay)\b/i;
 

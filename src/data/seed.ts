@@ -254,7 +254,11 @@ export function finishShifts(data: AppData, jobId: string): AppData {
   const worked = open
     ? Object.keys(job.loadLog ?? {}).filter((d) => d < open.clockIn.slice(0, 10)).length
     : Object.keys(job.loadLog ?? {}).length;
-  const steps = shiftSteps({ jobId, employeeIds, date, truckCount, loads }, worked, Boolean(open));
+  const steps = shiftSteps(
+    { jobId, employeeIds, date, truckCount, loads, laborHours: job.estimate.laborHours },
+    worked,
+    Boolean(open),
+  );
   return run(data, [
     ...steps,
     { actorId: lead, command: { type: 'updateProgress', jobId, percent: 100, note: 'Grade complete.' } },

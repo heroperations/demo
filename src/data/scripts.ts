@@ -32,10 +32,11 @@ export interface ShiftPlan {
   date: string;
   truckCount: number;
   loads: number;
+  laborHours: number;
 }
 
 /**
- * Eight-hour shifts on the work days from `fromDay` on. The lead clocks in and out, the Foreman
+ * Shifts of up to eight hours, sized to the estimated labor, on the work days from `fromDay` on. The lead clocks in and out, the Foreman
  * enters the rest of the crew, and each day's loads are what the trucks can carry.
  */
 export function shiftSteps(plan: ShiftPlan, fromDay = 0, leadClockedIn = false): Step[] {
@@ -43,14 +44,20 @@ export function shiftSteps(plan: ShiftPlan, fromDay = 0, leadClockedIn = false):
   const [lead, ...others] = employeeIds;
   const dates = workDates(plan.date, workDaysFor(loads, truckCount));
   const perDay = truckCount * TRIPS_PER_TRUCK_PER_DAY;
+  // Rounded to the half hour, so recorded time lands close to the estimate.
+  const hours = Math.min(8, Math.max(1, Math.round((2 * plan.laborHours) / (dates.length * employeeIds.length)) / 2));
   return dates.slice(fromDay).flatMap((date, index): Step[] => [
     ...(index === 0 && leadClockedIn
       ? []
       : [{ actorId: lead, command: { type: 'clockIn', jobId } as Command, at: `${date}T13:00:00.000Z` }]),
-    { actorId: lead, command: { type: 'clockOut', jobId }, at: `${date}T21:00:00.000Z` },
+    {
+      actorId: lead,
+      command: { type: 'clockOut', jobId },
+      at: new Date(Date.parse(`${date}T13:00:00.000Z`) + hours * 3_600_000).toISOString(),
+    },
     ...others.map<Step>((userId) => ({
       actorId: PERSONA.foreman,
-      command: { type: 'addCrewTime', jobId, userId, hours: 8 },
+      command: { type: 'addCrewTime', jobId, userId, hours },
     })),
     {
       actorId: lead,
@@ -119,6 +126,7 @@ export function stepsThrough(jobId: string, plan: Plan, target: Stage): Step[] {
             date: plan.date,
             truckCount: plan.truckIds.length,
             loads: estimate.loads,
+            laborHours: estimate.laborHours,
           },
           0,
           true,

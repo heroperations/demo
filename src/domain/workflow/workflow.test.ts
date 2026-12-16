@@ -189,7 +189,7 @@ describe('operational guards', () => {
 
   it('records a believable job: multiple days, capped loads, no overlapping time', () => {
     const done = buildStage('completed');
-    expect(actualHours(done, ID)).toBe(48);
+    expect(actualHours(done, ID)).toBe(45);
     expect(jobOf(done)).toMatchObject({ actualLoads: 84 });
     expect(Object.values(jobOf(done).loadLog!)).toEqual([36, 36, 12]);
     const working = buildStage('in_progress');
@@ -208,7 +208,7 @@ describe('operational guards', () => {
   it('finishes the remaining shifts with real commands', () => {
     const data = finishShifts(buildStage('in_progress'), ID);
     expect(jobOf(data)).toMatchObject({ stage: 'submitted', actualLoads: 84 });
-    expect(actualHours(data, ID)).toBe(48);
+    expect(actualHours(data, ID)).toBe(45);
   });
 
   it('rejects a truck already committed on that date', () => {
@@ -270,7 +270,7 @@ describe('operational guards', () => {
 
   it('computes actual hours from time entries', () => {
     const data = buildStage('completed');
-    expect(actualHours(data, ID)).toBeGreaterThanOrEqual(46);
+    expect(actualHours(data, ID)).toBeGreaterThanOrEqual(45);
     expect(jobCosts(data, jobOf(data))!.profitCents).toBeGreaterThan(0);
   });
 
