@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 
 import App from './App';
 
-test('renders the dashboard', async () => {
+test('renders the product homepage at the root', async () => {
   render(<App />);
-  expect(await screen.findByTestId('app-title')).toHaveTextContent('prototype');
+  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('From request to revenue.');
 });

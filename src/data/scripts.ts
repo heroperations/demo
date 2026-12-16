@@ -1,0 +1,152 @@
+import { computeEstimate } from '../domain/estimate';
+import type { Command, Inspection, Stage } from '../domain/types';
+import { recommend, TRIPS_PER_TRUCK_PER_DAY, workDates, workDaysFor } from '../domain/weather';
+
+import { EQUIPMENT, PERSONA } from './catalog';
+
+export interface Step {
+  actorId: string;
+  command: Command;
+  /** Demo minutes that pass before this step. */
+  waitMinutes?: number;
+  /** Moves the demo clock forward to this moment before the step. */
+  at?: string;
+}
+
+export interface Plan {
+  inspection: Inspection;
+  date: string;
+  truckIds: string[];
+  employeeIds: string[];
+  equipmentIds: string[];
+}
+
+export const trucks = (...numbers: number[]): string[] => numbers.map((n) => `truck-${n}`);
+
+/** One driver per truck: driver N takes truck N. */
+export const driversFor = (truckIds: string[]): string[] => truckIds.map((id) => id.replace('truck', 'driver'));
+
+export interface ShiftPlan {
+  jobId: string;
+  employeeIds: string[];
+  date: string;
+  truckCount: number;
+  loads: number;
+  laborHours: number;
+}
+
+/**
+ * Shifts of up to eight hours, sized to the estimated labor, on the work days from `fromDay` on. The lead clocks in and out, the Foreman
+ * enters the rest of the crew, and each day's loads are what the trucks can carry.
+ */
+export function shiftSteps(plan: ShiftPlan, fromDay = 0, leadClockedIn = false): Step[] {
+  const { jobId, employeeIds, truckCount, loads } = plan;
+  const [lead, ...others] = employeeIds;
+  const dates = workDates(plan.date, workDaysFor(loads, truckCount));
+  const perDay = truckCount * TRIPS_PER_TRUCK_PER_DAY;
+  // Rounded to the half hour, so recorded time lands close to the estimate.
+  const hours = Math.min(8, Math.max(1, Math.round((2 * plan.laborHours) / (dates.length * employeeIds.length)) / 2));
+  return dates.slice(fromDay).flatMap((date, index): Step[] => [
+    ...(index === 0 && leadClockedIn
+      ? []
+      : [{ actorId: lead, command: { type: 'clockIn', jobId } as Command, at: `${date}T13:00:00.000Z` }]),
+    {
+      actorId: lead,
+      command: { type: 'clockOut', jobId },
+      at: new Date(Date.parse(`${date}T13:00:00.000Z`) + hours * 3_600_000).toISOString(),
+    },
+    ...others.map<Step>((userId) => ({
+      actorId: PERSONA.foreman,
+      command: { type: 'addCrewTime', jobId, userId, hours },
+    })),
+    {
+      actorId: lead,
+      command: { type: 'recordLoads', jobId, loads: Math.min(perDay, loads - (fromDay + index) * perDay) },
+    },
+  ]);
+}
+
+/** The steps that take a job from a new request to a released invoice, using real commands. */
+export function stepsThrough(jobId: string, plan: Plan, target: Stage): Step[] {
+  const { owner, foreman, accounting } = PERSONA;
+  const employee = plan.employeeIds[0];
+  const estimate = computeEstimate(plan.inspection, EQUIPMENT);
+  const stages: [Stage, Step[]][] = [
+    ['analyzed', [{ actorId: owner, command: { type: 'analyze', jobId }, waitMinutes: 6 }]],
+    [
+      'estimated',
+      [{ actorId: foreman, command: { type: 'saveInspection', jobId, inspection: plan.inspection }, waitMinutes: 45 }],
+    ],
+    [
+      'owner_review',
+      [{ actorId: foreman, command: { type: 'foremanApprove', jobId, comment: 'Quantities match the site.' } }],
+    ],
+    ['approved', [{ actorId: owner, command: { type: 'ownerApprove', jobId, comment: 'Approved to proceed.' } }]],
+    [
+      'scheduled',
+      [
+        {
+          actorId: owner,
+          command: {
+            type: 'schedule',
+            jobId,
+            date: plan.date,
+            startTime: '07:00',
+            truckCount: plan.truckIds.length,
+          },
+        },
+      ],
+    ],
+    [
+      'dispatched',
+      [
+        { actorId: foreman, command: { type: 'confirmLocate', jobId, ticket: `TX811-${jobId.slice(4)}` } },
+        {
+          actorId: owner,
+          command: {
+            type: 'dispatch',
+            jobId,
+            foremanId: foreman,
+            employeeIds: plan.employeeIds,
+            truckIds: plan.truckIds,
+            driverIds: driversFor(plan.truckIds),
+            equipmentIds: plan.equipmentIds,
+          },
+        },
+      ],
+    ],
+    ['in_progress', [{ actorId: employee, command: { type: 'clockIn', jobId }, at: `${plan.date}T13:00:00.000Z` }]],
+    [
+      'submitted',
+      [
+        ...shiftSteps(
+          {
+            jobId,
+            employeeIds: plan.employeeIds,
+            date: plan.date,
+            truckCount: plan.truckIds.length,
+            loads: estimate.loads,
+            laborHours: estimate.laborHours,
+          },
+          0,
+          true,
+        ),
+        { actorId: employee, command: { type: 'updateProgress', jobId, percent: 100, note: 'Grade complete.' } },
+        { actorId: employee, command: { type: 'submitWork', jobId, note: 'Ready for review.' } },
+      ],
+    ],
+    [
+      'completed',
+      [{ actorId: owner, command: { type: 'approveCompletion', jobId, comment: 'Scope complete.' }, waitMinutes: 20 }],
+    ],
+    ['invoiced', [{ actorId: accounting, command: { type: 'prepareInvoice', jobId }, waitMinutes: 15 }]],
+    ['released', []],
+  ];
+  const end = stages.findIndex(([stage]) => stage === target);
+  return stages.slice(0, end + 1).flatMap(([, steps]) => steps);
+}
+
+export const defaultTruckIds = (inspection: Inspection, risk = false): string[] =>
+  trucks(
+    ...Array.from({ length: recommend(computeEstimate(inspection, EQUIPMENT), risk).truckCount }, (_, i) => i + 1),
+  );

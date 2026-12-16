@@ -1,18 +1,20 @@
-import { IonRouterOutlet } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
-import { Navigate, Route } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 
-import DashboardPage from '../features/dashboard/pages/DashboardPage';
+import HomePage from '../features/home/HomePage';
+import OperationsLayout from '../features/shell/OperationsLayout';
 
 // BASE_URL is "/<repo>/" on GitHub Pages and "/" locally.
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 const AppRoutes: React.FC = () => (
   <IonReactRouter basename={basename}>
-    <IonRouterOutlet>
-      <Route path="/dashboard" element={<DashboardPage />} />
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
-    </IonRouterOutlet>
+    <Routes>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/dashboard" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/app/*" element={<OperationsLayout />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   </IonReactRouter>
 );
 

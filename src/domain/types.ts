@@ -1,0 +1,266 @@
+export type Role = 'owner' | 'foreman' | 'employee' | 'accounting';
+
+export type Stage =
+  | 'received'
+  | 'analyzed'
+  | 'estimated'
+  | 'owner_review'
+  | 'approved'
+  | 'scheduled'
+  | 'dispatched'
+  | 'in_progress'
+  | 'submitted'
+  | 'completed'
+  | 'invoiced'
+  | 'released';
+
+export type Difficulty = 'standard' | 'moderate' | 'steep';
+
+export interface User {
+  id: string;
+  name: string;
+  role: Role;
+  title: string;
+  available: boolean;
+  /** Drives a dump truck. Drivers are dispatched with trucks, not as field crew. */
+  driver?: boolean;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  contact: string;
+  email: string;
+}
+
+export interface Truck {
+  id: string;
+  name: string;
+  capacityYd3: number;
+}
+
+export interface Equipment {
+  id: string;
+  name: string;
+  type: string;
+  hourlyRateCents: number;
+  maintenance: { date: string; note: string }[];
+}
+
+export interface Supplier {
+  id: string;
+  name: string;
+  category: string;
+  leadDays: number;
+}
+
+export interface Material {
+  id: string;
+  supplierId: string;
+  name: string;
+  unit: string;
+  priceCents: number;
+}
+
+export interface IncomingRequest {
+  from: string;
+  subject: string;
+  body: string;
+  receivedAt: string;
+  lengthFt: number;
+  widthFt: number;
+  depthFt: number;
+  requestedBy: string;
+  instructions: string;
+  missing: string[];
+}
+
+export interface Analysis {
+  requirements: string[];
+  scope: string[];
+  known: string[];
+  missing: string[];
+  assumptions: string[];
+  nextSteps: string[];
+}
+
+export interface Evidence {
+  id: string;
+  label: string;
+  image: string;
+  byId: string;
+  at: string;
+}
+
+export interface Inspection {
+  lengthFt: number;
+  widthFt: number;
+  depthFt: number;
+  difficulty: Difficulty;
+  conditions: string;
+  equipmentIds: string[];
+  notes: string;
+}
+
+export interface EstimateLine {
+  key: 'labor' | 'equipment' | 'haul' | 'materials' | 'mobilization' | 'extra' | 'contingency' | 'margin';
+  label: string;
+  detail: string;
+  amountCents: number;
+}
+
+export interface Estimate {
+  areaSqFt: number;
+  bankYd3: number;
+  looseYd3: number;
+  loads: number;
+  truckCapacityYd3: number;
+  laborHours: number;
+  equipmentHours: number;
+  lines: EstimateLine[];
+  totalCents: number;
+}
+
+export interface Approval {
+  byId: string;
+  at: string;
+  revision: number;
+  comment: string;
+}
+
+export interface Schedule {
+  date: string;
+  startTime: string;
+  truckCount: number;
+  weatherRisk: boolean;
+}
+
+export interface Dispatch {
+  foremanId: string;
+  employeeIds: string[];
+  truckIds: string[];
+  driverIds: string[];
+  equipmentIds: string[];
+  at: string;
+}
+
+export interface ScopeExtra {
+  line: string;
+  amountCents: number;
+}
+
+export interface Job {
+  id: string;
+  number: string;
+  title: string;
+  customerId: string;
+  project: string;
+  address: string;
+  stage: Stage;
+  request: IncomingRequest;
+  analysis?: Analysis;
+  scope: string[];
+  inspection?: Inspection;
+  estimate?: Estimate;
+  revision: number;
+  revisions: { revision: number; totalCents: number; at: string; byId: string; reason: string }[];
+  foremanApproval?: Approval;
+  ownerApproval?: Approval;
+  returnNote?: string;
+  schedule?: Schedule;
+  dispatch?: Dispatch;
+  progress: number;
+  progressNotes: { at: string; byId: string; note: string; percent: number }[];
+  evidence: Evidence[];
+  actualLoads?: number;
+  /** Loads hauled per work day. `actualLoads` is their sum. */
+  loadLog?: Record<string, number>;
+  /** Priced additions to the scope. */
+  extras?: ScopeExtra[];
+  locate?: { ticket: string; byId: string; at: string };
+  /** The clarification a person approved. Sending is simulated. */
+  reply?: { text: string; byId: string; at: string };
+  submission?: { byId: string; at: string; note: string };
+  completion?: Approval;
+}
+
+export interface TimeEntry {
+  id: string;
+  jobId: string;
+  userId: string;
+  clockIn: string;
+  clockOut?: string;
+  enteredById: string;
+}
+
+export interface Invoice {
+  id: string;
+  number: string;
+  jobId: string;
+  status: 'draft' | 'released';
+  lines: { label: string; amountCents: number }[];
+  totalCents: number;
+  preparedById: string;
+  preparedAt: string;
+  releasedById?: string;
+  releasedAt?: string;
+}
+
+export interface AuditEvent {
+  id: string;
+  at: string;
+  userId: string;
+  jobId?: string;
+  summary: string;
+}
+
+export interface AppData {
+  now: string;
+  seq: number;
+  weatherRisk: boolean;
+  users: User[];
+  customers: Customer[];
+  trucks: Truck[];
+  equipment: Equipment[];
+  suppliers: Supplier[];
+  materials: Material[];
+  jobs: Job[];
+  timeEntries: TimeEntry[];
+  invoices: Invoice[];
+  audit: AuditEvent[];
+}
+
+export type Command =
+  | { type: 'analyze'; jobId: string }
+  | { type: 'updateScope'; jobId: string; scope: string[] }
+  | { type: 'saveInspection'; jobId: string; inspection: Inspection }
+  | { type: 'addEvidence'; jobId: string; label: string; image: string }
+  | { type: 'foremanApprove'; jobId: string; comment: string }
+  | { type: 'ownerApprove'; jobId: string; comment: string }
+  | { type: 'returnForRevision'; jobId: string; comment: string }
+  | { type: 'schedule'; jobId: string; date: string; startTime: string; truckCount: number }
+  | { type: 'priceScopeLine'; jobId: string; line: string; amountCents: number }
+  | { type: 'confirmLocate'; jobId: string; ticket: string }
+  | { type: 'approveReply'; jobId: string; text: string }
+  | {
+      type: 'dispatch';
+      jobId: string;
+      foremanId: string;
+      employeeIds: string[];
+      truckIds: string[];
+      driverIds: string[];
+      equipmentIds: string[];
+    }
+  | { type: 'openRevision'; jobId: string; reason: string }
+  | { type: 'clockIn'; jobId: string }
+  | { type: 'clockOut'; jobId: string }
+  | { type: 'updateProgress'; jobId: string; percent: number; note: string }
+  | { type: 'recordLoads'; jobId: string; loads: number }
+  | { type: 'addCrewTime'; jobId: string; userId: string; hours: number }
+  | { type: 'submitWork'; jobId: string; note: string }
+  | { type: 'approveCompletion'; jobId: string; comment: string }
+  | { type: 'returnWork'; jobId: string; comment: string }
+  | { type: 'prepareInvoice'; jobId: string }
+  | { type: 'releaseInvoice'; invoiceId: string };
+
+export type Result = { ok: true; data: AppData } | { ok: false; reason: string };
