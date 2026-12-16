@@ -1,0 +1,188 @@
+import {
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonFooter,
+  IonHeader,
+  IonIcon,
+  IonMenu,
+  IonMenuButton,
+  IonMenuToggle,
+  IonSplitPane,
+  IonTitle,
+  IonToolbar,
+  menuController,
+} from '@ionic/react';
+import { ellipsisHorizontal, optionsOutline } from 'ionicons/icons';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+
+import { COMPANY } from '../../data/catalog';
+import { canSee, type ModuleKey, MODULE_ROLES, ROLE_LABEL } from '../../domain/permissions';
+import { useStorageStatus } from '../../stores/persistence';
+import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import ApprovalsPage from '../approvals/ApprovalsPage';
+import DashboardPage from '../dashboard/pages/DashboardPage';
+import EstimatesPage from '../estimates/EstimatesPage';
+import InvoicesPage from '../invoicing/InvoicesPage';
+import JobPage from '../jobs/JobPage';
+import JobsPage from '../jobs/JobsPage';
+import InboxPage from '../requests/InboxPage';
+import EquipmentPage from '../resources/EquipmentPage';
+import FinancialsPage from '../resources/FinancialsPage';
+import OpportunitiesPage from '../resources/OpportunitiesPage';
+import RoadmapPage from '../resources/RoadmapPage';
+import SuppliersPage from '../resources/SuppliersPage';
+import WorkforcePage from '../resources/WorkforcePage';
+import SchedulePage from '../scheduling/SchedulePage';
+
+import { NeedsRole, Page, Panel } from './Common';
+import DemoPanel, { RoleSelect } from './DemoPanel';
+import GuideBar from './GuideBar';
+import { MODULES } from './modules';
+import { clearNotice, useNotice } from './ui';
+
+const PAGES: Record<ModuleKey, React.FC> = {
+  dashboard: DashboardPage,
+  inbox: InboxPage,
+  jobs: JobsPage,
+  estimates: EstimatesPage,
+  approvals: ApprovalsPage,
+  schedule: SchedulePage,
+  invoices: InvoicesPage,
+  workforce: WorkforcePage,
+  equipment: EquipmentPage,
+  suppliers: SuppliersPage,
+  financials: FinancialsPage,
+  opportunities: OpportunitiesPage,
+  roadmap: RoadmapPage,
+};
+
+const Gate: React.FC<{ module: ModuleKey }> = ({ module }) => {
+  const role = useHerOpsStore((state) => state.role);
+  const Content = PAGES[module];
+  if (canSee(role, module)) return <Content />;
+  const label = MODULES.find((item) => item.key === module)!.label;
+  return (
+    <Page title={label}>
+      <Panel>
+        <p>The {ROLE_LABEL[role]} role does not include this area.</p>
+        <NeedsRole roles={MODULE_ROLES[module]} what={label} />
+      </Panel>
+    </Page>
+  );
+};
+
+const OperationsLayout: React.FC = () => {
+  const role = useHerOpsStore((state) => state.role);
+  const { saveFailed, recovered } = useStorageStatus();
+  const notice = useNotice((state) => state.notice);
+  const { pathname } = useLocation();
+  const [demoOpen, setDemoOpen] = useState(false);
+
+  useEffect(() => clearNotice, []);
+
+  const visible = MODULES.filter((item) => canSee(role, item.key));
+  // Home, then up to three daily destinations for the role. Everything else sits under More.
+  const preferred: ModuleKey[] =
+    role === 'accounting'
+      ? ['dashboard', 'jobs', 'invoices', 'financials']
+      : ['dashboard', 'inbox', 'jobs', 'schedule'];
+  const primary = visible.filter((item) => preferred.includes(item.key));
+  const current = MODULES.find((item) => pathname.startsWith(`/app/${item.key}`));
+
+  return (
+    <IonSplitPane contentId="ops-main" when="lg">
+      <IonMenu contentId="ops-main" menuId="ops-menu" type="overlay">
+        <IonContent className="side">
+          <nav className="side-inner" aria-label="Modules">
+            <Link to="/" className="brand">
+              HerOps<span>.</span>
+            </Link>
+            <div className="side-company">{COMPANY} (fictional)</div>
+            {visible.map((item) => (
+              <IonMenuToggle key={item.key} menu="ops-menu" autoHide={false}>
+                <NavLink to={`/app/${item.key}`} className="side-link">
+                  <IonIcon icon={item.icon} aria-hidden="true" />
+                  {item.label}
+                </NavLink>
+              </IonMenuToggle>
+            ))}
+            <IonMenuToggle menu="ops-menu" autoHide={false}>
+              <Link to="/" className="side-link">
+                ← Product homepage
+              </Link>
+            </IonMenuToggle>
+          </nav>
+        </IonContent>
+      </IonMenu>
+
+      <div className="ion-page" id="ops-main">
+        <IonHeader className="ops-header">
+          <IonToolbar>
+            <IonButtons slot="start" className="menu-toggle">
+              <IonMenuButton menu="ops-menu" autoHide={false} />
+            </IonButtons>
+            <IonTitle data-testid="app-title">{current?.short ?? 'HerOps'}</IonTitle>
+            <div slot="end" className="header-tools">
+              <RoleSelect label="Active role" />
+              <IonButton fill="outline" aria-label="Demo controls" onClick={() => setDemoOpen(true)}>
+                <IonIcon icon={optionsOutline} slot="icon-only" aria-hidden="true" />
+                <span className="demo-label">&nbsp;Demo controls</span>
+              </IonButton>
+            </div>
+          </IonToolbar>
+          <GuideBar />
+          {notice && (
+            <div className={`notice ${notice.tone}`} role={notice.tone === 'error' ? 'alert' : 'status'}>
+              <span>{notice.text}</span>
+              <button type="button" onClick={clearNotice}>
+                Dismiss
+              </button>
+            </div>
+          )}
+          {saveFailed && (
+            <div className="notice error" role="alert">
+              This browser is not saving progress. Changes will be lost on refresh.
+            </div>
+          )}
+          {recovered && (
+            <div className="notice error" role="status">
+              Saved demo data could not be read, so the starting data was restored.
+            </div>
+          )}
+        </IonHeader>
+
+        <IonContent key={pathname}>
+          <Routes>
+            <Route index element={<Navigate to="dashboard" replace />} />
+            {MODULES.map((item) => (
+              <Route key={item.key} path={item.key} element={<Gate module={item.key} />} />
+            ))}
+            <Route path="jobs/:jobId" element={<JobPage />} />
+            <Route path="*" element={<Navigate to="/app/dashboard" replace />} />
+          </Routes>
+        </IonContent>
+
+        <IonFooter className="ops-footer">
+          <nav className="ops-nav" aria-label="Primary">
+            {primary.map((item) => (
+              <NavLink key={item.key} to={`/app/${item.key}`}>
+                <IonIcon icon={item.icon} aria-hidden="true" />
+                {item.short}
+              </NavLink>
+            ))}
+            <button type="button" onClick={() => void menuController.open('ops-menu')}>
+              <IonIcon icon={ellipsisHorizontal} aria-hidden="true" />
+              More
+            </button>
+          </nav>
+        </IonFooter>
+      </div>
+
+      <DemoPanel open={demoOpen} onClose={() => setDemoOpen(false)} />
+    </IonSplitPane>
+  );
+};
+
+export default OperationsLayout;
