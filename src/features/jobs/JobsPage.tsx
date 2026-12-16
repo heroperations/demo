@@ -1,9 +1,8 @@
 import { useState } from 'react';
 
-import { PERSONA } from '../../data/catalog';
 import { visibleJobs } from '../../domain/permissions';
 import { STAGE_INFO, STAGES } from '../../domain/stages';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useActorId, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { JobRows, Page, Panel } from '../shell/Common';
 import { customerName } from '../shell/names';
 
@@ -13,7 +12,8 @@ const JobsPage: React.FC = () => {
   const [stage, setStage] = useState('all');
   const [search, setSearch] = useState('');
   const query = search.trim().toLowerCase();
-  const jobs = visibleJobs(data.jobs, PERSONA[role], role).filter(
+  const me = useActorId();
+  const jobs = visibleJobs(data.jobs, me, role).filter(
     (job) =>
       (stage === 'all' || job.stage === stage) &&
       `${job.number} ${job.title} ${customerName(data, job)}`.toLowerCase().includes(query),

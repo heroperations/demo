@@ -1,16 +1,16 @@
 import { Link } from 'react-router-dom';
 
-import { PERSONA } from '../../data/catalog';
 import { dateTime, money } from '../../domain/format';
 import { visibleJobs } from '../../domain/permissions';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useActorId, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { Page, Panel, StageBadge } from '../shell/Common';
 import { customerName, userName } from '../shell/names';
 
 const EstimatesPage: React.FC = () => {
   const data = useHerOpsStore((state) => state.data);
   const role = useHerOpsStore((state) => state.role);
-  const jobs = visibleJobs(data.jobs, PERSONA[role], role).filter((job) => job.estimate);
+  const me = useActorId();
+  const jobs = visibleJobs(data.jobs, me, role).filter((job) => job.estimate);
   return (
     <Page title="Estimates" lede="Current price, cost breakdown and every revision.">
       {jobs.length === 0 && <p className="muted">No estimates yet.</p>}

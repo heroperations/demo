@@ -1,7 +1,7 @@
 import { IonButton } from '@ionic/react';
 import { useState } from 'react';
 
-import { day, money } from '../../../domain/format';
+import { day, money, plural } from '../../../domain/format';
 import type { Job } from '../../../domain/types';
 import { forecast, recommend } from '../../../domain/weather';
 import { useHerOpsStore } from '../../../stores/useHerOpsStore';
@@ -46,7 +46,7 @@ export const SchedulePanel: React.FC<{ job: Job; primary: boolean }> = ({ job, p
       <Forecast />
       <div className={`notice ${weatherRisk ? 'error' : 'ok'}`} data-testid="recommendation">
         <span>
-          Recommended: {advice.truckCount} trucks on {day(advice.date)}. {advice.reasoning}
+          Recommended: {plural(advice.truckCount, 'truck')} on {day(advice.date)}. {advice.reasoning}
           {weatherRisk ? ` Illustrative standby cost avoided: ${money(advice.avoidedStandbyCents)}.` : ''}
         </span>
       </div>
@@ -98,7 +98,7 @@ export const SchedulePanel: React.FC<{ job: Job; primary: boolean }> = ({ job, p
       )}
       {job.schedule && (
         <p className="hint">
-          Booked: {day(job.schedule.date)} at {job.schedule.startTime}, {job.schedule.truckCount} trucks
+          Booked: {day(job.schedule.date)} at {job.schedule.startTime}, {plural(job.schedule.truckCount, 'truck')}
           {job.dispatch ? `, Foreman ${userName(data, job.dispatch.foremanId)}` : ''}.
         </p>
       )}

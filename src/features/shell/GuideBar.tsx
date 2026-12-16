@@ -1,4 +1,3 @@
-import { IonButton } from '@ionic/react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { SCENARIO_JOB_ID } from '../../data/requests';
@@ -6,9 +5,11 @@ import { ROLE_LABEL } from '../../domain/permissions';
 import { STAGE_INFO, STAGES, stageIndex } from '../../domain/stages';
 import { useHerOpsStore } from '../../stores/useHerOpsStore';
 
+import { clearNotice } from './ui';
+
 /** Always shows where the guided scenario stands. It never acts or grants approval by itself. */
 const GuideBar: React.FC = () => {
-  const { data, role, setRole, simulateRequest } = useHerOpsStore();
+  const { data, role, setRole, simulateRequest, reset } = useHerOpsStore();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const job = data.jobs.find((item) => item.id === SCENARIO_JOB_ID);
@@ -20,16 +21,16 @@ const GuideBar: React.FC = () => {
         <strong>Demo mode</strong>
         <span>Follow one excavation job from email to invoice.</span>
         <span className="spacer" />
-        <IonButton
-          className="small"
-          color="secondary"
+        <button
+          type="button"
+          className="guide-button primary"
           onClick={() => {
             simulateRequest();
             navigate(path);
           }}
         >
           Start guided demo
-        </IonButton>
+        </button>
       </div>
     );
   }
@@ -45,15 +46,35 @@ const GuideBar: React.FC = () => {
         {info.role ? ` (${ROLE_LABEL[info.role]})` : ''}
       </span>
       <span className="spacer" />
+      {job.stage === 'released' && (
+        <button
+          type="button"
+          className="guide-button"
+          onClick={() => {
+            reset();
+            simulateRequest();
+            navigate(path);
+          }}
+        >
+          Start again
+        </button>
+      )}
       {info.role && info.role !== role && (
-        <IonButton fill="outline" className="small" onClick={() => setRole(info.role!)}>
+        <button
+          type="button"
+          className="guide-button"
+          onClick={() => {
+            clearNotice();
+            setRole(info.role!);
+          }}
+        >
           Switch to {ROLE_LABEL[info.role]}
-        </IonButton>
+        </button>
       )}
       {pathname !== path && (
-        <IonButton className="small" color="secondary" onClick={() => navigate(path)}>
+        <button type="button" className="guide-button primary" onClick={() => navigate(path)}>
           Go to job
-        </IonButton>
+        </button>
       )}
     </div>
   );

@@ -25,3 +25,5 @@ export const day = (isoDate: string): string =>
 
 export const hoursBetween = (from: string, to: string): number =>
   Math.round(((Date.parse(to) - Date.parse(from)) / 3_600_000) * 100) / 100;
+
+export const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;

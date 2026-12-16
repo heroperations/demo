@@ -1,13 +1,12 @@
 import { IonButton } from '@ionic/react';
 import { Link, useParams } from 'react-router-dom';
 
-import { PERSONA } from '../../data/catalog';
 import { SCENARIO_JOB_ID } from '../../data/requests';
 import { dateTime, day } from '../../domain/format';
 import { canSee, visibleJobs } from '../../domain/permissions';
 import { STAGE_INFO, STAGES, stageIndex } from '../../domain/stages';
 import type { Job } from '../../domain/types';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useActorId, useHerOpsStore } from '../../stores/useHerOpsStore';
 import InvoiceView from '../invoicing/InvoiceView';
 import { NeedsRole, Page, Panel, StageBadge } from '../shell/Common';
 import { customerName, userName } from '../shell/names';
@@ -40,6 +39,7 @@ const PrepareInvoice: React.FC<{ job: Job }> = ({ job }) => {
 const StagePanel: React.FC<{ job: Job }> = ({ job }) => {
   const invoice = useHerOpsStore((state) => state.data.invoices.find((item) => item.jobId === job.id));
   const role = useHerOpsStore((state) => state.role);
+  const me = useActorId();
   const officeOnly =
     (role === 'employee' && stageIndex(job.stage) >= stageIndex('submitted')) ||
     (role === 'foreman' && stageIndex(job.stage) >= stageIndex('completed'));
@@ -47,7 +47,7 @@ const StagePanel: React.FC<{ job: Job }> = ({ job }) => {
     return (
       <Panel title={STAGE_INFO[job.stage].label} action testId="office">
         <p>The field work is in. Review and invoicing continue in the office.</p>
-        {role === 'employee' && <TimeEntries job={job} userId={PERSONA.employee} />}
+        {role === 'employee' && <TimeEntries job={job} userId={me} />}
         {STAGE_INFO[job.stage].role && <NeedsRole roles={[STAGE_INFO[job.stage].role!]} what="The next step" />}
       </Panel>
     );
@@ -107,6 +107,7 @@ const JobPage: React.FC = () => {
   const { jobId = '' } = useParams();
   const data = useHerOpsStore((state) => state.data);
   const role = useHerOpsStore((state) => state.role);
+  const me = useActorId();
   const simulateRequest = useHerOpsStore((state) => state.simulateRequest);
   const job = data.jobs.find((item) => item.id === jobId);
 
@@ -128,7 +129,7 @@ const JobPage: React.FC = () => {
     );
   }
 
-  if (visibleJobs([job], PERSONA[role], role).length === 0 || !canSee(role, 'jobs')) {
+  if (visibleJobs([job], me, role).length === 0 || !canSee(role, 'jobs')) {
     return (
       <Page title={job.number}>
         <Panel>

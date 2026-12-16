@@ -40,7 +40,7 @@ import { NeedsRole, Page, Panel } from './Common';
 import DemoPanel, { RoleSelect } from './DemoPanel';
 import GuideBar from './GuideBar';
 import { MODULES } from './modules';
-import { clearNotice, useNotice } from './ui';
+import { clearNotice, clearOldNotice, useNotice } from './ui';
 
 const PAGES: Record<ModuleKey, React.FC> = {
   dashboard: DashboardPage,
@@ -81,6 +81,7 @@ const OperationsLayout: React.FC = () => {
   const [demoOpen, setDemoOpen] = useState(false);
 
   useEffect(() => clearNotice, []);
+  useEffect(clearOldNotice, [pathname]);
 
   const visible = MODULES.filter((item) => canSee(role, item.key));
   // Home, then up to three daily destinations for the role. Everything else sits under More.
@@ -92,31 +93,7 @@ const OperationsLayout: React.FC = () => {
   const current = MODULES.find((item) => pathname.startsWith(`/app/${item.key}`));
 
   return (
-    <IonSplitPane contentId="ops-main" when="lg">
-      <IonMenu contentId="ops-main" menuId="ops-menu" type="overlay">
-        <IonContent className="side">
-          <nav className="side-inner" aria-label="Modules">
-            <Link to="/" className="brand">
-              HerOps<span>.</span>
-            </Link>
-            <div className="side-company">{COMPANY} (fictional)</div>
-            {visible.map((item) => (
-              <IonMenuToggle key={item.key} menu="ops-menu" autoHide={false}>
-                <NavLink to={`/app/${item.key}`} className="side-link">
-                  <IonIcon icon={item.icon} aria-hidden="true" />
-                  {item.label}
-                </NavLink>
-              </IonMenuToggle>
-            ))}
-            <IonMenuToggle menu="ops-menu" autoHide={false}>
-              <Link to="/" className="side-link">
-                ← Product homepage
-              </Link>
-            </IonMenuToggle>
-          </nav>
-        </IonContent>
-      </IonMenu>
-
+    <IonSplitPane contentId="ops-main" when="lg" {...{ 'content-id': 'ops-main' }}>
       <div className="ion-page" id="ops-main">
         <IonHeader className="ops-header">
           <IonToolbar>
@@ -179,6 +156,31 @@ const OperationsLayout: React.FC = () => {
           </nav>
         </IonFooter>
       </div>
+
+      {/* After the content in the DOM so it can find it. The split pane still draws it on the left. */}
+      <IonMenu contentId="ops-main" menuId="ops-menu" type="overlay" {...{ 'content-id': 'ops-main' }}>
+        <IonContent className="side">
+          <nav className="side-inner" aria-label="Modules">
+            <Link to="/" className="brand">
+              HerOps<span>.</span>
+            </Link>
+            <div className="side-company">{COMPANY} (fictional)</div>
+            {visible.map((item) => (
+              <IonMenuToggle key={item.key} menu="ops-menu" autoHide={false}>
+                <NavLink to={`/app/${item.key}`} className="side-link">
+                  <IonIcon icon={item.icon} aria-hidden="true" />
+                  {item.label}
+                </NavLink>
+              </IonMenuToggle>
+            ))}
+            <IonMenuToggle menu="ops-menu" autoHide={false}>
+              <Link to="/" className="side-link">
+                ← Product homepage
+              </Link>
+            </IonMenuToggle>
+          </nav>
+        </IonContent>
+      </IonMenu>
 
       <DemoPanel open={demoOpen} onClose={() => setDemoOpen(false)} />
     </IonSplitPane>

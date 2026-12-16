@@ -5,7 +5,7 @@ import { PERSONA } from '../../../data/catalog';
 import { dateTime, hoursBetween, money } from '../../../domain/format';
 import { actualHours, jobCosts } from '../../../domain/reports';
 import type { Job } from '../../../domain/types';
-import { useHerOpsStore } from '../../../stores/useHerOpsStore';
+import { useActorId, useHerOpsStore } from '../../../stores/useHerOpsStore';
 import { Facts, NeedsRole, Panel } from '../../shell/Common';
 import { userName } from '../../shell/names';
 import { act } from '../../shell/ui';
@@ -41,7 +41,9 @@ export const TimeEntries: React.FC<{ job: Job; userId?: string }> = ({ job, user
 const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
   const data = useHerOpsStore((state) => state.data);
   const advance = useHerOpsStore((state) => state.advance);
-  const me = PERSONA.employee;
+  const me = useActorId();
+  const setEmployee = useHerOpsStore((state) => state.setEmployee);
+  const crew = job.dispatch?.employeeIds ?? [];
   const open = data.timeEntries.find((e) => e.jobId === job.id && e.userId === me && !e.clockOut);
   const workDay = job.schedule?.date ?? '';
   const early = !open && data.now.slice(0, 10) < workDay;
@@ -52,6 +54,18 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
 
   return (
     <>
+      {crew.length > 1 && (
+        <label className="field">
+          Demo: viewing as
+          <select value={me} onChange={(e) => setEmployee(e.target.value)}>
+            {crew.map((id) => (
+              <option key={id} value={id}>
+                {userName(data, id)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <h3 style={{ fontSize: '0.95rem' }}>Today&rsquo;s instructions</h3>
       <ul style={{ paddingLeft: 18 }}>
         {job.scope.map((line) => (

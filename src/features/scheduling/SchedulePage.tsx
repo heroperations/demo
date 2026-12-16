@@ -1,7 +1,6 @@
-import { PERSONA } from '../../data/catalog';
-import { day } from '../../domain/format';
+import { day, plural } from '../../domain/format';
 import { visibleJobs } from '../../domain/permissions';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useActorId, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { Forecast } from '../jobs/panels/SchedulePanels';
 import { JobRows, Page, Panel } from '../shell/Common';
 import { userName } from '../shell/names';
@@ -9,7 +8,8 @@ import { userName } from '../shell/names';
 const SchedulePage: React.FC = () => {
   const data = useHerOpsStore((state) => state.data);
   const role = useHerOpsStore((state) => state.role);
-  const jobs = visibleJobs(data.jobs, PERSONA[role], role);
+  const me = useActorId();
+  const jobs = visibleJobs(data.jobs, me, role);
   const booked = jobs.filter((job) => job.schedule && !['completed', 'invoiced', 'released'].includes(job.stage));
   const dates = [...new Set(booked.map((job) => job.schedule!.date))].sort();
   const toSchedule = jobs.filter((job) => job.stage === 'approved');
@@ -32,7 +32,7 @@ const SchedulePage: React.FC = () => {
               <div key={job.id}>
                 <JobRows jobs={[job]} empty="" />
                 <p className="muted">
-                  {job.schedule!.startTime} · {job.schedule!.truckCount} trucks
+                  {job.schedule!.startTime} · {plural(job.schedule!.truckCount, 'truck')}
                   {job.dispatch
                     ? ` · ${job.dispatch.employeeIds.map((id) => userName(data, id)).join(', ')} · ${job.dispatch.equipmentIds
                         .map((id) => data.equipment.find((e) => e.id === id)?.name)

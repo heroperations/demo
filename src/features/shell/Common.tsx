@@ -9,6 +9,7 @@ import type { Job, Role, Stage } from '../../domain/types';
 import { useHerOpsStore } from '../../stores/useHerOpsStore';
 
 import { customerName } from './names';
+import { clearNotice } from './ui';
 
 const TONE: Record<Stage, string> = {
   received: 'info',
@@ -104,7 +105,15 @@ export const NeedsRole: React.FC<{ roles: Role[]; what: string }> = ({ roles, wh
       </p>
       <div className="buttons">
         {roles.map((role) => (
-          <IonButton key={role} fill="outline" className="small" onClick={() => setRole(role)}>
+          <IonButton
+            key={role}
+            fill="outline"
+            className="small"
+            onClick={() => {
+              clearNotice();
+              setRole(role);
+            }}
+          >
             Switch to {ROLE_LABEL[role]}
           </IonButton>
         ))}

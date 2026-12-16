@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom';
 
-import { PERSONA } from '../../../data/catalog';
 import { dateTime, money } from '../../../domain/format';
 import { visibleJobs } from '../../../domain/permissions';
 import { alerts, summary } from '../../../domain/reports';
-import { useHerOpsStore } from '../../../stores/useHerOpsStore';
+import { useActorId, useHerOpsStore } from '../../../stores/useHerOpsStore';
 import { JobRows, Page, Panel, Stat } from '../../shell/Common';
 import { userName } from '../../shell/names';
 
@@ -67,6 +66,7 @@ const OwnerDashboard: React.FC = () => {
 
 const DashboardPage: React.FC = () => {
   const data = useHerOpsStore((state) => state.data);
+  const me = useActorId();
   const role = useHerOpsStore((state) => state.role);
   if (role === 'owner') return <OwnerDashboard />;
 
@@ -90,7 +90,7 @@ const DashboardPage: React.FC = () => {
   }
 
   if (role === 'employee') {
-    const mine = visibleJobs(data.jobs, PERSONA.employee, role);
+    const mine = visibleJobs(data.jobs, me, role);
     return (
       <Page title="Today" lede="Your assignments and time.">
         <Panel title="Current assignments">

@@ -35,7 +35,7 @@ const WorkforcePage: React.FC = () => {
             <p className="muted">
               {user.title}
               {hours > 0
-                ? ` · ${hours} hours logged · ${money(hours * RATES.laborCentsPerHour)} labor (illustrative)`
+                ? ` · ${Math.round(hours * 100) / 100} hours logged · ${money(hours * RATES.laborCentsPerHour)} labor (illustrative)`
                 : ''}
             </p>
             {assigned.length > 0 && (

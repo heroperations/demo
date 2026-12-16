@@ -5,9 +5,11 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { COMPANY } from '../../data/catalog';
 import { SCENARIO_JOB_ID } from '../../data/requests';
+import { STAGE_INFO, stageIndex } from '../../domain/stages';
 import { useHerOpsStore } from '../../stores/useHerOpsStore';
 import { ROADMAP } from '../resources/roadmap';
 import { MODULES } from '../shell/modules';
+import { notify } from '../shell/ui';
 import './home.css';
 
 const SECTIONS = [
@@ -96,6 +98,7 @@ const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const simulateRequest = useHerOpsStore((state) => state.simulateRequest);
   const setRole = useHerOpsStore((state) => state.setRole);
+  const jumpTo = useHerOpsStore((state) => state.jumpTo);
   const content = useRef<HTMLIonContentElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -105,8 +108,30 @@ const HomePage: React.FC = () => {
     if (target) void content.current?.scrollToPoint(0, target.offsetTop - 64, 400);
   };
 
+  const scenarioStage = () => useHerOpsStore.getState().data.jobs.find((job) => job.id === SCENARIO_JOB_ID)?.stage;
+
+  // Opens the demonstration job as whoever has the next step, so the first click always works.
+  const openScenario = () => {
+    const stage = scenarioStage();
+    if (stage) setRole(STAGE_INFO[stage].role ?? 'owner');
+    navigate(`/app/jobs/${SCENARIO_JOB_ID}`);
+  };
+
   const launch = () => {
     simulateRequest();
+    openScenario();
+  };
+
+  const openFieldView = () => {
+    // A fresh visitor has nothing assigned yet, so start them at a dispatched job.
+    if (!scenarioStage()) jumpTo('dispatched');
+    const stage = scenarioStage()!;
+    if (stageIndex(stage) < stageIndex('dispatched')) {
+      notify('The crew view opens once this job is dispatched. Here is the next step toward it.');
+      openScenario();
+      return;
+    }
+    setRole('employee');
     navigate(`/app/jobs/${SCENARIO_JOB_ID}`);
   };
 
@@ -254,14 +279,7 @@ const HomePage: React.FC = () => {
                     <li>Progress, loads and photo evidence</li>
                     <li>Submit work for review</li>
                   </ul>
-                  <button
-                    type="button"
-                    className="hp-button navy"
-                    onClick={() => {
-                      setRole('employee');
-                      navigate('/app/dashboard');
-                    }}
-                  >
+                  <button type="button" className="hp-button navy" onClick={openFieldView}>
                     Open the field employee view
                   </button>
                 </div>

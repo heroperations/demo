@@ -574,3 +574,38 @@ button.row {
     font-size: 1rem;
   }
 }
+
+.crash {
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.crash button {
+  min-height: 44px;
+  padding: 0 20px;
+}
+
+/* Phones have no room for a title beside the role picker, and each page has its own heading. */
+@media (max-width: 599px) {
+  .ops-header ion-title {
+    display: none;
+  }
+}
+
+/* Native buttons: these must work on the very first paint in every browser. */
+.guide-button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--ion-color-primary);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ion-color-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.guide-button.primary {
+  background: var(--ion-color-primary);
+  color: #fff;
+}

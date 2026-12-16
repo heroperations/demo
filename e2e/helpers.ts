@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, test as base } from '@playwright/test'
 /** Fails any test that raises a page error, logs a console error, or calls an outside host. */
 export const test = base.extend<{ guard: void }>({
   guard: [
-    async ({ page, baseURL }, use) => {
+    async ({ page, baseURL, browserName }, use) => {
       const problems: string[] = [];
       const origin = new URL(baseURL!).origin;
       await page.route('**/*', (route) => {
@@ -12,7 +12,11 @@ export const test = base.extend<{ guard: void }>({
         problems.push(`external request: ${url}`);
         return route.abort();
       });
-      page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
+      page.on('pageerror', (error) => {
+        // WebKit reports this when a test leaves a page while a lazy chunk is still loading.
+        if (browserName === 'webkit' && error.message.includes('Importing a module script failed')) return;
+        problems.push(`page error: ${error.message}`);
+      });
       page.on('console', (message) => {
         // The Pages fallback answers deep links with status 404 by design.
         if (message.type() === 'error' && !message.text().includes('status of 404')) {

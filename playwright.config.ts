@@ -2,7 +2,9 @@ import { defineConfig, devices } from '@playwright/test';
 
 // PAGES=1 builds for the GitHub Pages base path and serves dist/ the way Pages does.
 const pages = !!process.env.PAGES;
-const baseURL = pages ? 'http://localhost:4173/demo/' : 'http://localhost:5173/';
+// E2E_PORT lets the tests run beside a dev server that is already open.
+const port = process.env.E2E_PORT ?? '5173';
+const baseURL = pages ? 'http://localhost:4173/demo/' : `http://localhost:${port}/`;
 
 export default defineConfig({
   testDir: './e2e',
@@ -19,11 +21,13 @@ export default defineConfig({
   projects: [
     { name: 'Mobile Chrome', use: { ...devices['Pixel 7'] } },
     { name: 'Desktop Chrome', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 850 } } },
+    { name: 'Mobile Safari', use: { ...devices['iPhone 14'] } },
+    { name: 'Desktop Safari', use: { ...devices['Desktop Safari'], viewport: { width: 1366, height: 850 } } },
   ],
   webServer: {
     command: pages
       ? 'BASE_PATH=/demo/ npm run build && cp dist/index.html dist/404.html && node e2e/pages-server.mjs'
-      : 'npm run dev -- --port 5173 --strictPort',
+      : `npm run dev -- --port ${port} --strictPort${process.env.E2E_PORT ? ' --bypass-lock' : ''}`,
     url: baseURL,
     reuseExistingServer: false,
     timeout: 120_000,

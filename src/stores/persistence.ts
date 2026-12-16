@@ -11,9 +11,30 @@ export const STORAGE_VERSION = 1;
 export interface Persisted {
   data: AppData;
   role: Role;
+  employeeId: string;
 }
 
 const approval = z.looseObject({ byId: z.string(), at: z.string(), revision: z.number() });
+
+const texts = z.array(z.string());
+const analysis = z.looseObject({
+  requirements: texts,
+  scope: texts,
+  known: texts,
+  missing: texts,
+  assumptions: texts,
+  nextSteps: texts,
+});
+const inspection = z.looseObject({
+  lengthFt: z.number(),
+  widthFt: z.number(),
+  depthFt: z.number(),
+  difficulty: z.string(),
+  conditions: z.string(),
+  equipmentIds: texts,
+});
+const schedule = z.looseObject({ date: z.string(), startTime: z.string(), truckCount: z.number() });
+const dispatch = z.looseObject({ foremanId: z.string(), employeeIds: texts, truckIds: texts, equipmentIds: texts });
 
 const jobSchema = z.looseObject({
   id: z.string(),
@@ -21,6 +42,13 @@ const jobSchema = z.looseObject({
   title: z.string(),
   customerId: z.string(),
   stage: z.enum(STAGES),
+  address: z.string(),
+  analysis: analysis.optional(),
+  inspection: inspection.optional(),
+  schedule: schedule.optional(),
+  dispatch: dispatch.optional(),
+  submission: z.looseObject({ byId: z.string(), at: z.string() }).optional(),
+  completion: approval.optional(),
   revision: z.number(),
   revisions: z.array(z.looseObject({ revision: z.number(), totalCents: z.number() })),
   scope: z.array(z.string()),
@@ -37,6 +65,7 @@ const jobSchema = z.looseObject({
 
 const persistedSchema = z.object({
   role: z.enum(['owner', 'foreman', 'employee', 'accounting']),
+  employeeId: z.string(),
   data: z.looseObject({
     now: z.iso.datetime(),
     seq: z.number(),
