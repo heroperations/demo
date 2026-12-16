@@ -3,7 +3,7 @@ import { advanceClock, apply } from '../domain/workflow/apply';
 
 import { CUSTOMERS, EQUIPMENT, MATERIALS, PERSONA, SUPPLIERS, TRUCKS, USERS } from './catalog';
 import { jobFrom, SCENARIO_JOB_ID, scenarioJob } from './requests';
-import { defaultTruckIds, type Plan, type Step, stepsThrough, trucks } from './scripts';
+import { defaultTruckIds, type Plan, shiftSteps, type Step, stepsThrough, trucks } from './scripts';
 
 /** The demonstration's "today": Tuesday, 15 December 2026, 9:15 in Frisco, Texas. */
 export const DEMO_NOW = '2026-12-15T15:15:00.000Z';
@@ -233,3 +233,25 @@ export function buildStage(target: Stage): AppData {
 }
 
 export { defaultTruckIds };
+
+/** Demo only: completes the remaining shifts of a job in progress, using the same commands a crew would. */
+export function finishShifts(data: AppData, jobId: string): AppData {
+  const job = data.jobs.find((item) => item.id === jobId);
+  if (job?.stage !== 'in_progress' || !job.dispatch || !job.schedule || !job.estimate) return data;
+  const entries = data.timeEntries.filter((entry) => entry.jobId === jobId);
+  const open = entries.find((entry) => !entry.clockOut);
+  const lead = open?.userId ?? job.dispatch.employeeIds[0];
+  const employeeIds = [lead, ...job.dispatch.employeeIds.filter((id) => id !== lead)];
+  const { date, truckCount } = job.schedule;
+  const loads = job.estimate.loads;
+  // A day counts as worked once its loads are in and nobody is still on the clock.
+  const worked = open
+    ? Object.keys(job.loadLog ?? {}).filter((d) => d < open.clockIn.slice(0, 10)).length
+    : Object.keys(job.loadLog ?? {}).length;
+  const steps = shiftSteps({ jobId, employeeIds, date, truckCount, loads }, worked, Boolean(open));
+  return run(data, [
+    ...steps,
+    { actorId: lead, command: { type: 'updateProgress', jobId, percent: 100, note: 'Grade complete.' } },
+    { actorId: lead, command: { type: 'submitWork', jobId, note: 'Ready for review.' } },
+  ]);
+}

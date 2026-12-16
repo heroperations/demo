@@ -2,6 +2,7 @@ import { IonButton } from '@ionic/react';
 import { useState } from 'react';
 
 import { dateTime } from '../../../domain/format';
+import { unpricedLines } from '../../../domain/scope';
 import type { Job } from '../../../domain/types';
 import { useHerOpsStore } from '../../../stores/useHerOpsStore';
 import { NeedsRole, Panel } from '../../shell/Common';
@@ -50,6 +51,49 @@ const List: React.FC<{ title: string; items: string[] }> = ({ title, items }) =>
   </>
 );
 
+/** Scope nobody has priced is called out and blocks approval until it has a number. */
+const Unpriced: React.FC<{ job: Job; editable: boolean }> = ({ job, editable }) => {
+  const [prices, setPrices] = useState<Record<string, string>>({});
+  const lines = unpricedLines(job);
+  if (lines.length === 0) return null;
+  return (
+    <div className="warning" data-testid="unpriced">
+      <strong>Not in the price yet. Approval is blocked.</strong>
+      {lines.map((line) => (
+        <div className="inline-form" key={line}>
+          <label className="field">
+            {line}: price in dollars (0 if no charge)
+            <input
+              type="number"
+              min="0"
+              inputMode="decimal"
+              value={prices[line] ?? ''}
+              onChange={(event) => setPrices({ ...prices, [line]: event.target.value })}
+            />
+          </label>
+          {editable && (
+            <IonButton
+              onClick={() =>
+                act(
+                  {
+                    type: 'priceScopeLine',
+                    jobId: job.id,
+                    line,
+                    amountCents: prices[line]?.trim() ? Math.round(Number(prices[line]) * 100) : -1,
+                  },
+                  'Added scope priced. The estimate has a new revision.',
+                )
+              }
+            >
+              Add to price
+            </IonButton>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+};
+
 export const AnalysisPanel: React.FC<{ job: Job; editable: boolean }> = ({ job, editable }) => {
   const [draft, setDraft] = useState<string | null>(null);
   if (!job.analysis) return null;
@@ -92,6 +136,7 @@ export const AnalysisPanel: React.FC<{ job: Job; editable: boolean }> = ({ job, 
           </div>
         </div>
       )}
+      <Unpriced job={job} editable={editable} />
       <details>
         <summary style={{ minHeight: 36, cursor: 'pointer', paddingTop: 10 }}>Extraction details and gaps</summary>
         <List title="Requirements" items={requirements} />

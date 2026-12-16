@@ -609,3 +609,30 @@ button.row {
   background: var(--ion-color-primary);
   color: #fff;
 }
+
+.advice,
+.warning {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-left: 4px solid #268567;
+  border-radius: 8px;
+  background: #e9f4ef;
+}
+
+.warning {
+  border-left-color: #b4521f;
+  background: #fdf0e7;
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+
+.inline-form .field {
+  flex: 1 1 220px;
+}

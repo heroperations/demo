@@ -35,7 +35,11 @@ const AUTOMATION = [
   ['Missing-information detection', 'Flags gaps such as utility locates before anyone commits.', 'Simulated'],
   ['Fixed-rule estimating', 'The same inputs always give the same price.', 'Working'],
   ['Human-controlled approvals', 'Nothing is scheduled or billed without sign-off.', 'Working'],
-  ['Weather-aware scheduling', 'Suggests a smaller first truck allocation when rain threatens.', 'Simulated forecast'],
+  [
+    'Weather-aware scheduling',
+    'Moves the start to a dry day before trucks and crews are committed.',
+    'Simulated forecast',
+  ],
   ['Resource allocation', 'Blocks double-booking a person, truck or machine.', 'Working'],
 ];
 

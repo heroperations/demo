@@ -1,5 +1,6 @@
 import { computeEstimate, validateDimensions } from '../estimate';
 import { money } from '../format';
+import { unpricedLines } from '../scope';
 import { stageIndex } from '../stages';
 import type { AppData, Command, Inspection, Job, User } from '../types';
 
@@ -21,7 +22,11 @@ function requireEditable(job: Job): void {
 
 /** A material change produces a new revision and withdraws every approval and the schedule. */
 function reviseEstimate(data: AppData, job: Job, actor: User, reason: string): void {
-  if (job.inspection) job.estimate = computeEstimate(job.inspection, data.equipment);
+  if (job.inspection) {
+    // A priced line that was removed from the scope is no longer charged.
+    job.extras = job.extras?.filter((item) => job.scope.includes(item.line));
+    job.estimate = computeEstimate(job.inspection, data.equipment, job.extras);
+  }
   const hadApproval = Boolean(job.foremanApproval || job.ownerApproval || job.schedule);
   job.revision += 1;
   job.foremanApproval = undefined;
@@ -100,6 +105,8 @@ export function foremanApprove(data: AppData, actor: User, command: Of<'foremanA
   const job = findJob(data, command.jobId);
   requireStage(job, 'estimated');
   ensure(job.estimate, 'There is no estimate to approve.');
+  const unpriced = unpricedLines(job);
+  ensure(unpriced.length === 0, `Price or remove the added scope first: ${unpriced.join('; ')}`);
   job.foremanApproval = { byId: actor.id, at: data.now, revision: job.revision, comment: command.comment.trim() };
   job.stage = 'owner_review';
   log(data, actor, `Foreman approved revision ${job.revision} of ${job.number}`, job.id);
@@ -141,4 +148,25 @@ export function openRevision(data: AppData, actor: User, command: Of<'openRevisi
   job.dispatch = undefined;
   job.stage = 'analyzed';
   log(data, actor, `Opened a revision of ${job.number} and released its crew: ${job.returnNote}`, job.id);
+}
+
+export function priceScopeLine(data: AppData, actor: User, command: Of<'priceScopeLine'>): void {
+  const job = findJob(data, command.jobId);
+  requireEditable(job);
+  ensure(unpricedLines(job).includes(command.line), 'That scope line already has a price.');
+  ensure(
+    Number.isInteger(command.amountCents) && command.amountCents >= 0 && command.amountCents <= 100_000_000,
+    'Enter a price of zero or more.',
+  );
+  job.extras = [...(job.extras ?? []), { line: command.line, amountCents: command.amountCents }];
+  log(data, actor, `Priced added scope on ${job.number}: ${command.line} (${money(command.amountCents)})`, job.id);
+  if (job.inspection) reviseEstimate(data, job, actor, 'Added scope was priced');
+}
+
+export function confirmLocate(data: AppData, actor: User, command: Of<'confirmLocate'>): void {
+  const job = findJob(data, command.jobId);
+  requireStage(job, 'analyzed', 'estimated', 'owner_review', 'approved', 'scheduled');
+  const ticket = requireText(command.ticket, 'the locate ticket number');
+  job.locate = { ticket, byId: actor.id, at: data.now };
+  log(data, actor, `Confirmed utility locate ${ticket} for ${job.number}`, job.id);
 }

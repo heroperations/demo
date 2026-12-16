@@ -11,6 +11,8 @@ export const ROLE_LABEL: Record<Role, string> = {
 export const COMMAND_ROLES: Record<Command['type'], Role[]> = {
   analyze: ['owner', 'foreman'],
   updateScope: ['owner', 'foreman'],
+  priceScopeLine: ['owner', 'foreman'],
+  confirmLocate: ['owner', 'foreman'],
   saveInspection: ['foreman'],
   addEvidence: ['foreman', 'employee'],
   foremanApprove: ['foreman'],

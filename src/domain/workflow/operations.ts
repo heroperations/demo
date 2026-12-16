@@ -1,11 +1,13 @@
 import { day, hoursBetween, money } from '../format';
 import type { AppData, Command, Job, User } from '../types';
+import { TRIPS_PER_TRUCK_PER_DAY, workDates, workDaysFor } from '../weather';
 
 import { ensure, findJob, log, nextId, requireAssigned, requireStage, requireText } from './context';
 
 type Of<T extends Command['type']> = Extract<Command, { type: T }>;
 
 const MIN_SHIFT_HOURS = 0.25;
+const MAX_SHIFT_HOURS = 14;
 const ACTIVE = ['scheduled', 'dispatched', 'in_progress', 'submitted'];
 
 export function schedule(data: AppData, actor: User, command: Of<'schedule'>): void {
@@ -14,7 +16,9 @@ export function schedule(data: AppData, actor: User, command: Of<'schedule'>): v
     job.ownerApproval?.revision === job.revision && job.foremanApproval?.revision === job.revision,
     'Scheduling needs both approvals on the current estimate revision.',
   );
-  requireStage(job, 'approved', 'scheduled');
+  // Weather or availability can move dispatched work, as long as nobody has started. Prices stay approved.
+  requireStage(job, 'approved', 'scheduled', 'dispatched');
+  ensure(!data.timeEntries.some((entry) => entry.jobId === job.id), 'Work has started, so the date is fixed.');
   ensure(/^\d{4}-\d{2}-\d{2}$/.test(command.date), 'Choose a work date.');
   ensure(command.date >= data.now.slice(0, 10), 'The work date cannot be in the past.');
   ensure(/^\d{2}:\d{2}$/.test(command.startTime), 'Choose a start time.');
@@ -22,6 +26,10 @@ export function schedule(data: AppData, actor: User, command: Of<'schedule'>): v
     Number.isInteger(command.truckCount) && command.truckCount >= 1 && command.truckCount <= data.trucks.length,
     `Choose between 1 and ${data.trucks.length} trucks.`,
   );
+  if (job.dispatch) {
+    job.dispatch = undefined;
+    log(data, actor, `Released the crew of ${job.number} to reschedule`, job.id);
+  }
   job.schedule = {
     date: command.date,
     startTime: command.startTime,
@@ -32,17 +40,22 @@ export function schedule(data: AppData, actor: User, command: Of<'schedule'>): v
   log(data, actor, `Scheduled ${job.number} for ${day(command.date)} with ${command.truckCount} trucks`, job.id);
 }
 
-/** Jobs on the same date that already hold any of the requested people or assets. */
+const datesOf = (job: Job): string[] =>
+  job.schedule && job.estimate
+    ? workDates(job.schedule.date, workDaysFor(job.estimate.loads, job.schedule.truckCount))
+    : [];
+
+/** Jobs on overlapping work days that already hold any of the requested people or assets. */
 function conflictFor(data: AppData, job: Job, ids: string[]): string | null {
   for (const other of data.jobs) {
     if (other.id === job.id || !other.dispatch || !ACTIVE.includes(other.stage)) continue;
-    if (other.schedule?.date !== job.schedule?.date) continue;
-    const { foremanId, employeeIds, truckIds, equipmentIds } = other.dispatch;
-    const held = [...employeeIds, ...truckIds, ...equipmentIds];
+    if (!datesOf(other).some((date) => datesOf(job).includes(date))) continue;
+    const { foremanId, employeeIds, truckIds, driverIds, equipmentIds } = other.dispatch;
+    const held = [...employeeIds, ...truckIds, ...driverIds, ...equipmentIds];
     const clash = ids.find((id) => id !== foremanId && held.includes(id));
     if (clash) {
       const name = [...data.users, ...data.trucks, ...data.equipment].find((item) => item.id === clash)?.name;
-      return `${name ?? clash} is already assigned to ${other.number} on that date.`;
+      return `${name ?? clash} is already assigned to ${other.number} on those dates.`;
     }
   }
   return null;
@@ -53,10 +66,14 @@ export function dispatch(data: AppData, actor: User, command: Of<'dispatch'>): v
   requireStage(job, 'scheduled');
   ensure(job.schedule, 'Schedule the job first.');
   ensure(job.ownerApproval?.revision === job.revision, 'The approved estimate is out of date.');
+  ensure(job.locate, 'Confirm the utility locate before anyone is sent to dig.');
   ensure(data.users.find((u) => u.id === command.foremanId)?.role === 'foreman', 'Choose a Foreman.');
   ensure(command.employeeIds.length > 0, 'Assign at least one field employee.');
   ensure(
-    command.employeeIds.every((id) => data.users.find((u) => u.id === id)?.role === 'employee'),
+    command.employeeIds.every((id) => {
+      const user = data.users.find((u) => u.id === id);
+      return user?.role === 'employee' && !user.driver;
+    }),
     'Only field employees can be assigned to the crew.',
   );
   ensure(
@@ -65,20 +82,36 @@ export function dispatch(data: AppData, actor: User, command: Of<'dispatch'>): v
     `The schedule calls for exactly ${job.schedule.truckCount} trucks.`,
   );
   ensure(
+    new Set(command.driverIds).size === command.truckIds.length &&
+      command.driverIds.every((id) => data.users.find((u) => u.id === id)?.driver),
+    `Assign one driver to each of the ${command.truckIds.length} trucks.`,
+  );
+  ensure(
     command.equipmentIds.length > 0 && command.equipmentIds.every((id) => data.equipment.some((e) => e.id === id)),
     'Assign at least one piece of equipment.',
   );
-  const clash = conflictFor(data, job, [...command.employeeIds, ...command.truckIds, ...command.equipmentIds]);
+  const clash = conflictFor(data, job, [
+    ...command.employeeIds,
+    ...command.truckIds,
+    ...command.driverIds,
+    ...command.equipmentIds,
+  ]);
   ensure(!clash, clash ?? '');
   job.dispatch = {
     foremanId: command.foremanId,
     employeeIds: [...command.employeeIds],
     truckIds: [...command.truckIds],
+    driverIds: [...command.driverIds],
     equipmentIds: [...command.equipmentIds],
     at: data.now,
   };
   job.stage = 'dispatched';
-  log(data, actor, `Dispatched ${job.number} to ${command.employeeIds.length} crew member(s)`, job.id);
+  log(
+    data,
+    actor,
+    `Dispatched ${job.number}: ${command.employeeIds.length} crew, ${command.truckIds.length} trucks with drivers`,
+    job.id,
+  );
 }
 
 export function clockIn(data: AppData, actor: User, command: Of<'clockIn'>): void {
@@ -109,8 +142,16 @@ export function clockOut(data: AppData, actor: User, command: Of<'clockOut'>): v
   ensure(entry, 'You are not clocked in on this job.');
   const hours = hoursBetween(entry.clockIn, data.now);
   ensure(hours >= MIN_SHIFT_HOURS, 'A shift must be at least 15 minutes. Advance the demo clock first.');
-  entry.clockOut = data.now;
-  log(data, actor, `${actor.name} clocked out of ${job.number} after ${hours} hours`, job.id);
+  const capped = hours > MAX_SHIFT_HOURS;
+  entry.clockOut = capped ? new Date(Date.parse(entry.clockIn) + MAX_SHIFT_HOURS * 3_600_000).toISOString() : data.now;
+  log(
+    data,
+    actor,
+    capped
+      ? `${actor.name} left a shift open on ${job.number}; recorded the ${MAX_SHIFT_HOURS}-hour limit`
+      : `${actor.name} clocked out of ${job.number} after ${hours} hours`,
+    job.id,
+  );
 }
 
 export function updateProgress(data: AppData, actor: User, command: Of<'updateProgress'>): void {
@@ -123,13 +164,17 @@ export function updateProgress(data: AppData, actor: User, command: Of<'updatePr
   log(data, actor, `${job.number} progress ${job.progress}%`, job.id);
 }
 
+/** Records one work day's loads. Saving again the same day replaces that day's count. */
 export function recordLoads(data: AppData, actor: User, command: Of<'recordLoads'>): void {
   const job = findJob(data, command.jobId);
   if (actor.role === 'employee') requireAssigned(job, actor);
   requireStage(job, 'in_progress', 'submitted');
   ensure(Number.isInteger(command.loads) && command.loads >= 0, 'Loads must be a whole number, zero or more.');
-  job.actualLoads = command.loads;
-  log(data, actor, `Recorded ${command.loads} hauled loads on ${job.number}`, job.id);
+  const limit = (job.schedule?.truckCount ?? 0) * TRIPS_PER_TRUCK_PER_DAY;
+  ensure(command.loads <= limit, `${job.schedule?.truckCount} trucks can haul at most ${limit} loads in a day.`);
+  job.loadLog = { ...job.loadLog, [data.now.slice(0, 10)]: command.loads };
+  job.actualLoads = Object.values(job.loadLog).reduce((sum, loads) => sum + loads, 0);
+  log(data, actor, `Recorded ${command.loads} loads for the day on ${job.number}`, job.id);
 }
 
 export function addCrewTime(data: AppData, actor: User, command: Of<'addCrewTime'>): void {
@@ -137,13 +182,23 @@ export function addCrewTime(data: AppData, actor: User, command: Of<'addCrewTime
   requireStage(job, 'in_progress', 'submitted');
   ensure(job.dispatch?.foremanId === actor.id, 'Only the assigned Foreman can enter crew time.');
   ensure(job.dispatch.employeeIds.includes(command.userId), 'That person is not assigned to this job.');
-  ensure(command.hours >= MIN_SHIFT_HOURS && command.hours <= 16, 'Enter between 0.25 and 16 hours.');
+  ensure(
+    command.hours >= MIN_SHIFT_HOURS && command.hours <= MAX_SHIFT_HOURS,
+    `Enter between ${MIN_SHIFT_HOURS} and ${MAX_SHIFT_HOURS} hours.`,
+  );
   const end = Date.parse(data.now);
+  const start = end - command.hours * 3_600_000;
+  ensure(
+    !data.timeEntries.some(
+      (e) => e.userId === command.userId && Date.parse(e.clockIn) < end && Date.parse(e.clockOut ?? data.now) > start,
+    ),
+    'That person already has time recorded for those hours.',
+  );
   data.timeEntries.push({
     id: nextId(data, 'time'),
     jobId: job.id,
     userId: command.userId,
-    clockIn: new Date(end - command.hours * 3_600_000).toISOString(),
+    clockIn: new Date(start).toISOString(),
     clockOut: data.now,
     enteredById: actor.id,
   });

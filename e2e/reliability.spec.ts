@@ -30,6 +30,7 @@ test('the field view button works for a first-time visitor', async ({ page }) =>
 test('dispatching a different crew still leaves someone who can clock in', async ({ page }) => {
   await page.goto('app/dashboard');
   await jumpTo(page, 'scheduled');
+  await button(page, 'Confirm locate').click();
   await page.getByLabel('Devon Brooks').uncheck();
   await button(page, 'Dispatch job').click();
   await page.getByLabel('Active role').selectOption('employee');

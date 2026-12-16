@@ -6,7 +6,7 @@ import { STAGES } from '../domain/stages';
 import type { AppData, Role } from '../domain/types';
 
 export const STORAGE_KEY = 'herops-demo';
-export const STORAGE_VERSION = 1;
+export const STORAGE_VERSION = 2;
 
 export interface Persisted {
   data: AppData;
@@ -34,7 +34,13 @@ const inspection = z.looseObject({
   equipmentIds: texts,
 });
 const schedule = z.looseObject({ date: z.string(), startTime: z.string(), truckCount: z.number() });
-const dispatch = z.looseObject({ foremanId: z.string(), employeeIds: texts, truckIds: texts, equipmentIds: texts });
+const dispatch = z.looseObject({
+  foremanId: z.string(),
+  employeeIds: texts,
+  truckIds: texts,
+  driverIds: texts,
+  equipmentIds: texts,
+});
 
 const jobSchema = z.looseObject({
   id: z.string(),

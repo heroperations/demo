@@ -52,37 +52,39 @@ test('runs the excavation job from email to released invoice', async ({ page }) 
 
   // Weather changes the recommendation before a person confirms.
   const advice = page.getByTestId('recommendation');
-  await expect(advice).toContainText('6 trucks');
+  await expect(advice).toContainText('start Thu, Dec 17 with 6 trucks');
   await button(page, 'Simulate weather risk').click();
-  await expect(advice).toContainText('3 trucks');
-  await expect(advice).toContainText('standby cost avoided');
+  await expect(advice).toContainText('start Fri, Dec 18');
+  await expect(advice).toContainText('avoids about $5,700.00');
   await button(page, 'Confirm schedule').click();
   await step(page, 6);
+  await button(page, 'Dispatch job').click();
+  await expect(page.getByRole('alert')).toContainText('utility locate');
+  await button(page, 'Confirm locate').click();
   await button(page, 'Dispatch job').click();
   await step(page, 7);
 
   // Field work.
   await asRole(page, 'employee');
   await expect(button(page, 'Clock in')).toBeDisabled();
-  await button(page, 'Demo time: go to the work day').click();
+  await button(page, 'Demo: go to work day').click();
   await button(page, 'Clock in').click();
   await expect(button(page, 'Clock in')).toHaveCount(0);
-  await button(page, 'Demo time: advance 4 hours').click();
-  await button(page, 'Demo time: advance 4 hours').click();
-  await page.getByLabel('Progress (%)').fill('100');
+  await button(page, 'Demo: advance 4 hours').click();
+  await page.getByLabel('Progress (%)').fill('40');
+  await page.getByLabel('Loads hauled today').fill('36');
   await button(page, 'Save progress').click();
   await button(page, 'Add photo: Finished grade').click();
   await button(page, 'Submit completed work').click();
   await expect(page.getByRole('alert')).toContainText('clock out');
-  await button(page, 'Clock out').click();
-  await button(page, 'Submit completed work').click();
+  await button(page, 'Demo: finish remaining shifts').click();
   await step(page, 9);
   // The crew never sees prices.
   await expect(page.getByTestId('office')).toBeVisible();
   await expect(page.getByText('$')).toHaveCount(0);
 
   await asRole(page, 'foreman');
-  await expect(page.getByTestId('completion')).toContainText('Recorded hours');
+  await expect(page.getByTestId('completion')).toContainText('105 of 105');
   await button(page, 'Approve completion').click();
   await step(page, 10);
 

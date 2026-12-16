@@ -13,7 +13,10 @@ const WorkforcePage: React.FC = () => {
     <Page title="Workforce" lede="Who is available, where they are assigned and the hours logged.">
       {data.users.map((user) => {
         const assigned = data.jobs.filter(
-          (job) => job.dispatch?.employeeIds.includes(user.id) || job.dispatch?.foremanId === user.id,
+          (job) =>
+            job.dispatch?.employeeIds.includes(user.id) ||
+            job.dispatch?.driverIds.includes(user.id) ||
+            job.dispatch?.foremanId === user.id,
         );
         const current = assigned.filter((job) => ['dispatched', 'in_progress'].includes(job.stage));
         const hours = data.timeEntries
@@ -30,7 +33,7 @@ const WorkforcePage: React.FC = () => {
           <Panel key={user.id} title={user.name}>
             <p>
               <span className={status === 'Available' ? 'badge ok' : 'badge warn'}>{status}</span>{' '}
-              <span className="badge">{ROLE_LABEL[user.role]}</span>
+              <span className="badge">{user.driver ? 'Driver' : ROLE_LABEL[user.role]}</span>
             </p>
             <p className="muted">
               {user.title}

@@ -40,17 +40,15 @@ export const TimeEntries: React.FC<{ job: Job; userId?: string }> = ({ job, user
 
 const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
   const data = useHerOpsStore((state) => state.data);
-  const advance = useHerOpsStore((state) => state.advance);
   const me = useActorId();
   const setEmployee = useHerOpsStore((state) => state.setEmployee);
   const crew = job.dispatch?.employeeIds ?? [];
   const open = data.timeEntries.find((e) => e.jobId === job.id && e.userId === me && !e.clockOut);
   const workDay = job.schedule?.date ?? '';
   const early = !open && data.now.slice(0, 10) < workDay;
-  const minutesToWorkDay = Math.ceil((Date.parse(`${workDay}T13:00:00.000Z`) - Date.parse(data.now)) / 60_000);
   const [percent, setPercent] = useState(String(job.progress));
   const [note, setNote] = useState('');
-  const [loads, setLoads] = useState(String(job.actualLoads ?? job.estimate?.loads ?? 0));
+  const [loads, setLoads] = useState(String(job.loadLog?.[data.now.slice(0, 10)] ?? ''));
 
   return (
     <>
@@ -74,7 +72,7 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
         <li>{job.request.instructions}</li>
         {job.inspection?.conditions && <li>Site: {job.inspection.conditions}</li>}
       </ul>
-      <p className="muted">Demo clock: {dateTime(data.now)}</p>
+      <p className="muted">Now: {dateTime(data.now)}</p>
       <div className="buttons">
         {open ? (
           <IonButton color="danger" onClick={() => act({ type: 'clockOut', jobId: job.id }, 'Clocked out.')}>
@@ -89,15 +87,6 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
             Clock in
           </IonButton>
         )}
-        {early ? (
-          <IonButton fill="outline" onClick={() => advance(minutesToWorkDay)}>
-            Demo time: go to the work day
-          </IonButton>
-        ) : (
-          <IonButton fill="outline" onClick={() => advance(240)}>
-            Demo time: advance 4 hours
-          </IonButton>
-        )}
       </div>
       {early && <p className="hint">Clock-in opens on the scheduled work day.</p>}
       <h3 style={{ fontSize: '0.95rem' }}>My time on this job</h3>
@@ -110,7 +99,7 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
               <input type="number" min="0" max="100" value={percent} onChange={(e) => setPercent(e.target.value)} />
             </label>
             <label className="field">
-              Loads hauled
+              Loads hauled today
               <input type="number" min="0" value={loads} onChange={(e) => setLoads(e.target.value)} />
             </label>
             <label className="field wide">
@@ -122,7 +111,11 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
             <IonButton
               fill="outline"
               onClick={() => {
-                if (act({ type: 'updateProgress', jobId: job.id, percent: Number(percent), note }, 'Progress saved.')) {
+                const saved = act(
+                  { type: 'updateProgress', jobId: job.id, percent: Number(percent), note },
+                  'Progress saved.',
+                );
+                if (saved && loads.trim()) {
                   act({ type: 'recordLoads', jobId: job.id, loads: Number(loads) }, 'Progress and loads saved.');
                 }
               }}
@@ -133,7 +126,9 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
           <h3 style={{ fontSize: '0.95rem' }}>Photo evidence (sample illustrations)</h3>
           <EvidenceList job={job} />
           <EvidencePicker job={job} />
-          <p className="muted">Progress saved: {job.progress}%.</p>
+          <p className="muted">
+            Progress saved: {job.progress}%. Loads so far: {job.actualLoads ?? 0} of {job.estimate?.loads} planned.
+          </p>
           <IonButton onClick={() => act({ type: 'submitWork', jobId: job.id, note }, 'Submitted for review.')}>
             Submit completed work
           </IonButton>
@@ -168,7 +163,7 @@ const ForemanCrewTime: React.FC<{ job: Job }> = ({ job }) => {
           <input
             type="number"
             min="0.25"
-            max="16"
+            max="14"
             step="0.25"
             value={hours}
             onChange={(e) => setHours(e.target.value)}
@@ -233,16 +228,21 @@ export const CostComparison: React.FC<{ job: Job }> = ({ job }) => {
   const costs = jobCosts(data, job);
   if (!costs) return null;
   return (
-    <Facts
-      items={[
-        ['Estimated hours', costs.estimatedHours],
-        ['Recorded hours', costs.actualHours],
-        ['Approved price', money(costs.estimatedCents)],
-        ['Actual cost (illustrative)', money(costs.actualCents)],
-        ['Margin and contingency left', money(costs.profitCents)],
-        ['Loads recorded', job.actualLoads ?? 'Not recorded'],
-      ]}
-    />
+    <>
+      <Facts
+        items={[
+          ['Estimated hours', costs.estimatedHours],
+          ['Recorded hours', costs.actualHours],
+          ['Approved price', money(costs.estimatedCents)],
+          ['Actual cost (illustrative)', money(costs.actualCents)],
+          ['Margin and contingency left', money(costs.profitCents)],
+          ['Loads recorded', `${job.actualLoads ?? 0} of ${job.estimate?.loads}`],
+        ]}
+      />
+      <p className="hint">
+        Hours and loads come from field records. Equipment, materials and mobilization are carried from the estimate.
+      </p>
+    </>
   );
 };
 

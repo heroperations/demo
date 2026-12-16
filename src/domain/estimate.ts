@@ -1,4 +1,4 @@
-import type { Difficulty, Equipment, Estimate, EstimateLine, Inspection } from './types';
+import type { Difficulty, Equipment, Estimate, EstimateLine, Inspection, ScopeExtra } from './types';
 
 /** Illustrative demonstration rates. None of these are verified production rates. */
 export const RATES = {
@@ -37,7 +37,7 @@ export function validateDimensions(inspection: Inspection): string | null {
 }
 
 /** Deterministic: identical inputs always produce identical output. Money is in integer cents. */
-export function computeEstimate(inspection: Inspection, equipment: Equipment[]): Estimate {
+export function computeEstimate(inspection: Inspection, equipment: Equipment[], extras: ScopeExtra[] = []): Estimate {
   const invalid = validateDimensions(inspection);
   if (invalid) throw new Error(invalid);
 
@@ -86,6 +86,14 @@ export function computeEstimate(inspection: Inspection, equipment: Equipment[]):
       detail: 'Delivery and setup',
       amountCents: RATES.mobilizationCents,
     },
+    ...extras
+      .filter((item) => item.amountCents > 0)
+      .map<EstimateLine>((item) => ({
+        key: 'extra',
+        label: 'Added scope',
+        detail: item.line,
+        amountCents: item.amountCents,
+      })),
   ];
   const directCents = direct.reduce((sum, line) => sum + line.amountCents, 0);
   const contingencyCents = Math.round(directCents * RATES.contingency);

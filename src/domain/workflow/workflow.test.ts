@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { EQUIPMENT, PERSONA } from '../../data/catalog';
 import { SCENARIO_JOB_ID as ID } from '../../data/requests';
-import { buildStage, createSeed, JUMP_TARGETS, SCENARIO_PLAN } from '../../data/seed';
+import { buildStage, createSeed, finishShifts, JUMP_TARGETS, SCENARIO_PLAN } from '../../data/seed';
 import { computeEstimate } from '../estimate';
 import { actualHours, jobCosts } from '../reports';
 import type { AppData, Command, Inspection } from '../types';
-import { recommend } from '../weather';
+import { dueDate, isStormDay, recommend } from '../weather';
 
-import { apply } from './apply';
+import { advanceClock, apply } from './apply';
 
 const { owner, foreman, employee, accounting } = PERSONA;
 const site = SCENARIO_PLAN.inspection;
@@ -57,11 +57,18 @@ describe('excavation estimate', () => {
     expect(blocked(buildStage('analyzed'), foreman, inspect({ lengthFt }))).toMatch(/length/);
   });
 
-  it('halves the truck allocation under weather risk', () => {
-    expect(recommend(estimate, false).truckCount).toBe(6);
-    const risky = recommend(estimate, true);
-    expect(risky.truckCount).toBe(3);
-    expect(risky.avoidedStandbyCents).toBeGreaterThan(0);
+  it('never recommends a storm day and keeps the customer date', () => {
+    const calm = recommend(estimate, false);
+    const stormy = recommend(estimate, true);
+    for (const [advice, risk] of [
+      [calm, false],
+      [stormy, true],
+    ] as const) {
+      expect(isStormDay(advice.date, risk)).toBe(false);
+      expect(advice.finish <= dueDate('December 22')).toBe(true);
+    }
+    expect(calm).toMatchObject({ date: '2026-12-17', truckCount: 6, workDays: 3, avoidedStandbyCents: 0 });
+    expect(stormy).toMatchObject({ date: '2026-12-18', delayDays: 1, avoidedStandbyCents: 570000 });
   });
 });
 
@@ -129,13 +136,83 @@ describe('operational guards', () => {
       foremanId: foreman,
       employeeIds: [employee],
       truckIds: ['truck-1'],
+      driverIds: ['driver-1'],
       equipmentIds: ['exc-320'],
     };
     expect(blocked(buildStage('approved'), owner, early)).toMatch(/Schedule the work/i);
   });
 
+  it('will not dispatch without a locate or a driver for every truck', () => {
+    const scheduled = buildStage('scheduled');
+    const send = (driverIds: string[]): Command => ({
+      type: 'dispatch',
+      jobId: ID,
+      foremanId: foreman,
+      employeeIds: [employee],
+      truckIds: ['truck-1', 'truck-2', 'truck-3', 'truck-4', 'truck-5', 'truck-6'],
+      driverIds,
+      equipmentIds: ['exc-320'],
+    });
+    const all = ['driver-1', 'driver-2', 'driver-3', 'driver-4', 'driver-5', 'driver-6'];
+    expect(blocked(scheduled, owner, send(all))).toMatch(/utility locate/);
+    const located = ok(scheduled, foreman, { type: 'confirmLocate', jobId: ID, ticket: 'TX811-1' });
+    expect(blocked(located, owner, send(all.slice(1)))).toMatch(/one driver/);
+    expect(jobOf(ok(located, owner, send(all))).stage).toBe('dispatched');
+  });
+
+  it('moves dispatched work for weather without reopening the price', () => {
+    const data = ok(buildStage('dispatched'), owner, {
+      type: 'schedule',
+      jobId: ID,
+      date: '2026-12-18',
+      startTime: '07:00',
+      truckCount: 6,
+    });
+    expect(jobOf(data)).toMatchObject({ stage: 'scheduled', dispatch: undefined });
+    expect(jobOf(data).ownerApproval?.revision).toBe(jobOf(data).revision);
+  });
+
+  it('blocks approval of added scope until it is priced', () => {
+    const before = jobOf(buildStage('estimated')).estimate!.totalCents;
+    const line = 'Demolish the old slab';
+    const added = ok(buildStage('estimated'), owner, {
+      type: 'updateScope',
+      jobId: ID,
+      scope: [...jobOf(buildStage('estimated')).scope, line],
+    });
+    expect(blocked(added, foreman, { type: 'foremanApprove', jobId: ID, comment: '' })).toMatch(/Price or remove/);
+    const priced = ok(added, owner, { type: 'priceScopeLine', jobId: ID, line, amountCents: 420000 });
+    expect(jobOf(priced).estimate!.totalCents).toBeGreaterThan(before + 420000);
+    ok(priced, foreman, { type: 'foremanApprove', jobId: ID, comment: '' });
+  });
+
+  it('records a believable job: multiple days, capped loads, no overlapping time', () => {
+    const done = buildStage('completed');
+    expect(actualHours(done, ID)).toBe(48);
+    expect(jobOf(done)).toMatchObject({ actualLoads: 84 });
+    expect(Object.values(jobOf(done).loadLog!)).toEqual([36, 36, 12]);
+    const working = buildStage('in_progress');
+    expect(blocked(working, employee, { type: 'recordLoads', jobId: ID, loads: 37 })).toMatch(/at most 36/);
+    const once = ok(advanceClock(working, 600), foreman, {
+      type: 'addCrewTime',
+      jobId: ID,
+      userId: 'user-hale',
+      hours: 8,
+    });
+    expect(blocked(once, foreman, { type: 'addCrewTime', jobId: ID, userId: 'user-hale', hours: 8 })).toMatch(
+      /already has time/,
+    );
+  });
+
+  it('finishes the remaining shifts with real commands', () => {
+    const data = finishShifts(buildStage('in_progress'), ID);
+    expect(jobOf(data)).toMatchObject({ stage: 'submitted', actualLoads: 84 });
+    expect(actualHours(data, ID)).toBe(48);
+  });
+
   it('rejects a truck already committed on that date', () => {
-    const data = ok(buildStage('approved'), owner, {
+    const located = ok(buildStage('approved'), foreman, { type: 'confirmLocate', jobId: ID, ticket: 'TX811-1' });
+    const data = ok(located, owner, {
       type: 'schedule',
       jobId: ID,
       date: '2026-12-15',
@@ -148,6 +225,7 @@ describe('operational guards', () => {
       foremanId: foreman,
       employeeIds: [employee],
       truckIds: ['truck-7'],
+      driverIds: ['driver-7'],
       equipmentIds: ['exc-320'],
     };
     expect(blocked(data, owner, clash)).toMatch(/already assigned to REQ-2038/);
@@ -191,7 +269,7 @@ describe('operational guards', () => {
 
   it('computes actual hours from time entries', () => {
     const data = buildStage('completed');
-    expect(actualHours(data, ID)).toBeGreaterThan(40);
+    expect(actualHours(data, ID)).toBeGreaterThanOrEqual(46);
     expect(jobCosts(data, jobOf(data))!.profitCents).toBeGreaterThan(0);
   });
 

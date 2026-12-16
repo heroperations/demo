@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 
 import { CUSTOMERS, EQUIPMENT, MATERIALS, PERSONA, SUPPLIERS, TRUCKS, USERS } from '../data/catalog';
 import { SCENARIO_JOB_ID } from '../data/requests';
-import { buildStage, createSeed, deliverScenario } from '../data/seed';
+import { buildStage, createSeed, deliverScenario, finishShifts } from '../data/seed';
 import type { AppData, Command, Role, Stage } from '../domain/types';
 import { advanceClock, apply, recordDemoEvent } from '../domain/workflow/apply';
 
@@ -17,6 +17,7 @@ export interface HerOpsState extends Persisted {
   advance: (minutes: number) => void;
   setWeatherRisk: (risk: boolean) => void;
   simulateRequest: () => void;
+  finishShifts: (jobId: string) => void;
   jumpTo: (stage: Stage) => void;
   reset: () => void;
 }
@@ -69,6 +70,7 @@ export const useHerOpsStore = create<HerOpsState>()(
         set({ data: recordDemoEvent({ ...data, weatherRisk }, actorId(get()), summary) });
       },
       simulateRequest: () => set({ data: deliverScenario(get().data) }),
+      finishShifts: (jobId) => set({ data: finishShifts(get().data, jobId) }),
       jumpTo: (stage) => set({ data: buildStage(stage) }),
       reset: () => set({ data: createSeed(), role: 'owner', employeeId: PERSONA.employee }),
     }),

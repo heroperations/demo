@@ -150,6 +150,7 @@ const JobPage: React.FC = () => {
   const index = stageIndex(job.stage);
   const seesPrices = role !== 'employee';
   const planner = role === 'owner' || role === 'foreman';
+  const started = data.timeEntries.some((entry) => entry.jobId === job.id);
 
   return (
     <Page title={job.title} lede={`${job.number} · ${customerName(data, job)} · ${job.address}`}>
@@ -179,7 +180,9 @@ const JobPage: React.FC = () => {
         {seesPrices ? <EstimateView job={job} /> : null}
       </div>
 
-      {planner && job.stage === 'scheduled' && <SchedulePanel job={job} primary={false} />}
+      {planner && (job.stage === 'scheduled' || (job.stage === 'dispatched' && !started)) && (
+        <SchedulePanel job={job} primary={false} />
+      )}
       {planner && index >= stageIndex('estimated') && index <= stageIndex('scheduled') && (
         <InspectionPanel key={job.revision} job={job} primary={false} />
       )}
@@ -197,7 +200,8 @@ const JobPage: React.FC = () => {
               <br />
               Crew: {job.dispatch.employeeIds.map((id) => userName(data, id)).join(', ')}
               <br />
-              Trucks: {job.dispatch.truckIds.length}
+              Trucks: {job.dispatch.truckIds.length}, driven by{' '}
+              {job.dispatch.driverIds.map((id) => userName(data, id)).join(', ')}
               <br />
               Equipment:{' '}
               {job.dispatch.equipmentIds.map((id) => data.equipment.find((e) => e.id === id)?.name).join(', ')}

@@ -27,6 +27,10 @@ export const USERS: User[] = [
   person('user-reyes', 'Marisol Reyes', 'employee', 'Grade checker'),
   person('user-okafor', 'Sam Okafor', 'employee', 'Laborer'),
   person('user-tran', 'Linh Tran', 'employee', 'Laborer', false),
+  // One driver per dump truck, in truck order.
+  ...['Ana Ruiz', 'Ben Carter', 'Chidi Eze', 'Dee Walsh', 'Eli Novak', 'Fran Ito', 'Gus Ortega', 'Hana Lee'].map(
+    (name, index) => ({ ...person(`driver-${index + 1}`, name, 'employee', 'Truck driver'), driver: true }),
+  ),
 ];
 
 const customer = (id: string, name: string, contact: string): Customer => ({

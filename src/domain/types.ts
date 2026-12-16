@@ -22,6 +22,8 @@ export interface User {
   role: Role;
   title: string;
   available: boolean;
+  /** Drives a dump truck. Drivers are dispatched with trucks, not as field crew. */
+  driver?: boolean;
 }
 
 export interface Customer {
@@ -101,7 +103,7 @@ export interface Inspection {
 }
 
 export interface EstimateLine {
-  key: 'labor' | 'equipment' | 'haul' | 'materials' | 'mobilization' | 'contingency' | 'margin';
+  key: 'labor' | 'equipment' | 'haul' | 'materials' | 'mobilization' | 'extra' | 'contingency' | 'margin';
   label: string;
   detail: string;
   amountCents: number;
@@ -137,8 +139,14 @@ export interface Dispatch {
   foremanId: string;
   employeeIds: string[];
   truckIds: string[];
+  driverIds: string[];
   equipmentIds: string[];
   at: string;
+}
+
+export interface ScopeExtra {
+  line: string;
+  amountCents: number;
 }
 
 export interface Job {
@@ -165,6 +173,11 @@ export interface Job {
   progressNotes: { at: string; byId: string; note: string; percent: number }[];
   evidence: Evidence[];
   actualLoads?: number;
+  /** Loads hauled per work day. `actualLoads` is their sum. */
+  loadLog?: Record<string, number>;
+  /** Priced additions to the scope. */
+  extras?: ScopeExtra[];
+  locate?: { ticket: string; byId: string; at: string };
   submission?: { byId: string; at: string; note: string };
   completion?: Approval;
 }
@@ -224,12 +237,15 @@ export type Command =
   | { type: 'ownerApprove'; jobId: string; comment: string }
   | { type: 'returnForRevision'; jobId: string; comment: string }
   | { type: 'schedule'; jobId: string; date: string; startTime: string; truckCount: number }
+  | { type: 'priceScopeLine'; jobId: string; line: string; amountCents: number }
+  | { type: 'confirmLocate'; jobId: string; ticket: string }
   | {
       type: 'dispatch';
       jobId: string;
       foremanId: string;
       employeeIds: string[];
       truckIds: string[];
+      driverIds: string[];
       equipmentIds: string[];
     }
   | { type: 'openRevision'; jobId: string; reason: string }

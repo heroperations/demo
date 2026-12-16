@@ -28,7 +28,7 @@ export function jobCosts(data: AppData, job: Job): JobCosts | null {
   const hours = actualHours(data, job.id);
   const loads = job.actualLoads ?? estimate.loads;
   const carried = estimate.lines
-    .filter((line) => ['equipment', 'materials', 'mobilization'].includes(line.key))
+    .filter((line) => ['equipment', 'materials', 'mobilization', 'extra'].includes(line.key))
     .reduce((sum, line) => sum + line.amountCents, 0);
   const actualCents = carried + Math.round(hours * RATES.laborCentsPerHour) + loads * RATES.haulCentsPerLoad;
   return {
@@ -65,7 +65,7 @@ export function summary(data: AppData): Summary {
       .filter((job) => ['dispatched', 'in_progress'].includes(job.stage))
       .flatMap((job) => job.dispatch?.employeeIds ?? []),
   );
-  const crew = data.users.filter((user) => user.role === 'employee');
+  const crew = data.users.filter((user) => user.role === 'employee' && !user.driver);
   return {
     incoming: count('received', 'analyzed'),
     pendingApprovals: count('estimated', 'owner_review'),
