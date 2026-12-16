@@ -1,0 +1,3824 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>HerOps</title>
+    
+    
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="viewport"
+      content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="msapplication-tap-highlight" content="no" />
+    
+    <link rel="manifest" href="/manifest.json" />
+    
+    <link rel="shortcut icon" type="image/png" href="/favicon.png" />
+    
+    <!-- add to homescreen for ios -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="HerOps" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="tool">
+  <meta name="design-style" content="carbon">
+  <title>HerOps — Field Operations Prototype</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&family=IBM+Plex+Mono:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Page and surfaces (Carbon) */
+      --background: #ffffff;
+      --surface-container-low: #f4f4f4;
+      --surface-container: #f4f4f4;
+      --surface-container-high: #e0e0e0;
+
+      /* Ink */
+      --on-surface: #161616;
+      --on-surface-variant: #525252;
+
+      /* Rules */
+      --outline: #8d8d8d;
+      --outline-variant: #e0e0e0;
+
+      /* Accents */
+      --primary: #0f62fe;
+      --on-primary: #ffffff;
+      --primary-container: #d0e2ff;
+      --on-primary-container: #161616;
+      --secondary: #6f6f6f;
+      --tertiary: #198038;
+      --error: #da1e28;
+      --on-error: #ffffff;
+
+      /* Data series */
+      --data-1: #0f62fe;
+      --data-2: #6929c4;
+      --data-3: #005d5d;
+      --data-4: #9f1853;
+      --data-context: #8d8d8d;
+
+      /* Fonts */
+      --font-headline: 'IBM Plex Sans', sans-serif;
+      --font-body: 'IBM Plex Sans', sans-serif;
+      --font-label: 'IBM Plex Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.125rem;
+      --rounded-lg: 0.25rem;
+      --rounded-full: 0.75rem;
+
+      /* Style effects */
+      --shadow-1: 0 2px 6px rgb(0 0 0 / 0.1);
+      --shadow-2: 0 4px 12px rgb(0 0 0 / 0.12);
+      --rule: 1px solid var(--outline-variant);
+      --field-rule: 1px solid var(--outline);
+      --indicator: 2px solid var(--primary);
+      --backdrop: rgb(22 22 22 / 0.56);
+      --primary-hover: color-mix(in srgb, var(--primary), var(--on-surface) 25%);
+
+      /* Shared Semantic Tokens */
+      --positive: #198038;
+      --positive-container: #defbe6;
+      --warning: #755c00;
+      --warning-container: #fcf4d6;
+      --error-container: #fff1f1;
+      --neutral-container: #e0e0e0;
+      --focus: var(--primary);
+
+      /* Type scale (Dashboard / Tool) */
+      --display-size: clamp(1.5rem, 1.3rem + 0.8vw, 2rem);
+      --headline-size: clamp(1.1875rem, 1.05rem + 0.4vw, 1.375rem);
+      --subhead-size: clamp(1rem, 0.95rem + 0.2vw, 1.125rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.1vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+    button, input, select, textarea { font-family: inherit; }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Desktop Presentation Layout */
+    .workspace-shell {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 440px 336px minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+      min-height: 100vh;
+      padding: var(--space-md) var(--space-lg);
+      background: var(--surface-container-low);
+    }
+    .workspace-shell * { min-width: 0; }
+
+    .device-column {
+      grid-column: 2;
+      display: flex;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .demo-rail {
+      grid-column: 3;
+      background: var(--background);
+      border: var(--rule);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+      max-height: calc(100vh - 2rem);
+      overflow-y: auto;
+    }
+
+    /* Centered Mobile Application Frame */
+    .mobile-frame {
+      width: 100%;
+      max-width: 440px;
+      height: min(860px, calc(100vh - 2rem));
+      background: var(--background);
+      border: 1px solid var(--outline-variant);
+      box-shadow: var(--shadow-2);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Top App Header inside mobile frame */
+    .app-header {
+      background: var(--background);
+      border-bottom: var(--rule);
+      padding: var(--space-sm) var(--space-md);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      min-height: 56px;
+      flex-shrink: 0;
+    }
+    .app-header-left {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      min-width: 0;
+    }
+    .app-header-titles {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .app-title {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      line-height: 1.2;
+      color: var(--on-surface);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .app-context-line {
+      font-family: var(--font-label);
+      font-size: 0.6875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .app-header-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 var(--space-sm);
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--on-surface);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      cursor: pointer;
+      border-radius: var(--rounded);
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .icon-btn:hover { background: var(--surface-container); }
+    .icon-btn-label {
+      font-family: var(--font-label);
+      font-size: 0.6875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    /* Scrollable App Content */
+    .app-content {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+      background: var(--background);
+    }
+
+    /* Mobile Bottom Tab Bar */
+    .bottom-nav {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      background: var(--background);
+      border-top: var(--rule);
+      flex-shrink: 0;
+    }
+    .bottom-nav.is-hidden { display: none; }
+    .nav-tab {
+      min-height: 56px;
+      background: transparent;
+      border: 0;
+      border-top: 2px solid transparent;
+      color: var(--on-surface-variant);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: var(--space-xs) 2px;
+      cursor: pointer;
+      transition: color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+    }
+    .nav-tab:hover { background: var(--surface-container-low); color: var(--on-surface); }
+    .nav-tab.is-active {
+      color: var(--primary);
+      border-top-color: var(--primary);
+      background: var(--surface-container-low);
+    }
+    .nav-tab-label {
+      font-family: var(--font-label);
+      font-size: 0.625rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 500;
+    }
+
+    /* Typography & Carbon Treatments */
+    .headline {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 300;
+      line-height: 1.2;
+      color: var(--on-surface);
+    }
+    .headline strong { font-weight: 600; }
+    .subhead {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      line-height: 1.25;
+      color: var(--on-surface);
+    }
+    .mono-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface-variant);
+      line-height: 1.3;
+    }
+    .mono-value {
+      font-family: var(--font-label);
+      font-weight: 400;
+      color: var(--on-surface);
+    }
+    .key-value {
+      font-family: var(--font-label);
+      font-weight: 300;
+      font-size: 1.625rem;
+      line-height: 1.15;
+      color: var(--on-surface);
+    }
+    .helper-text {
+      margin: 0;
+      font-size: 0.8125rem;
+      color: var(--on-surface-variant);
+      line-height: 1.45;
+    }
+
+    /* Carbon Layers & Sections */
+    .layer {
+      background: var(--surface-container);
+      border-radius: 0;
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .layer .layer {
+      background: var(--surface-container-high);
+    }
+    .layer-bordered {
+      background: var(--background);
+      border: var(--rule);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .section-head {
+      border-bottom: var(--rule);
+      padding-bottom: var(--space-sm);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+    .divider-list {
+      display: flex;
+      flex-direction: column;
+    }
+    .divider-list > * + * {
+      border-top: var(--rule);
+      padding-top: var(--space-sm);
+      margin-top: var(--space-sm);
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+    .kpi-tile {
+      background: var(--surface-container);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      border-bottom: 2px solid transparent;
+    }
+    .kpi-tile.is-primary {
+      border-bottom: var(--indicator);
+    }
+
+    /* Tags & Status Badges */
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 24px;
+      padding: 2px 10px;
+      border-radius: var(--rounded-full);
+      font-family: var(--font-label);
+      font-size: 0.6875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 500;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      white-space: nowrap;
+    }
+    .tag-positive { background: var(--positive-container); color: var(--on-surface); }
+    .tag-warning { background: var(--warning-container); color: var(--warning); }
+    .tag-error { background: var(--error-container); color: var(--error); }
+    .tag-neutral { background: var(--neutral-container); color: var(--on-surface); }
+
+    /* Notifications / Callout Strips */
+    .strip {
+      background: var(--surface-container);
+      border-left: 3px solid var(--primary);
+      padding: var(--space-sm) var(--space-md);
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-sm);
+      font-size: 0.875rem;
+    }
+    .strip-positive { border-left-color: var(--positive); }
+    .strip-warning { border-left-color: var(--warning); background: var(--warning-container); }
+    .strip-error { border-left-color: var(--error); background: var(--error-container); }
+
+    /* Buttons (Carbon sharp corners, 44px+ touch targets) */
+    .btn {
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: 0;
+      border: 1px solid transparent;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      cursor: pointer;
+      text-align: left;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .btn-compact {
+      min-height: 40px;
+      padding: var(--space-xs) var(--space-md);
+      font-size: 0.875rem;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-secondary {
+      background: var(--background);
+      color: var(--primary);
+      border-color: var(--primary);
+    }
+    .btn-secondary:hover:not(:disabled) { background: var(--surface-container-low); }
+    .btn-tertiary {
+      background: var(--surface-container);
+      color: var(--on-surface);
+      border-color: var(--outline-variant);
+    }
+    .btn-tertiary:hover:not(:disabled) { background: var(--surface-container-high); }
+    .btn-danger {
+      background: var(--error);
+      color: var(--on-error);
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--primary);
+      padding-left: var(--space-xs);
+      padding-right: var(--space-xs);
+    }
+    .btn-ghost:hover:not(:disabled) { background: var(--surface-container-low); }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn-full { width: 100%; }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+
+    /* Form Controls */
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .field-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+    }
+    .field-input, .field-select, .field-textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      background: var(--surface-container);
+      border: 0;
+      border-bottom: var(--field-rule);
+      border-radius: var(--rounded);
+      color: var(--on-surface);
+      font-size: 1rem;
+    }
+    .field-select {
+      padding-right: var(--space-xl);
+    }
+    .field-textarea {
+      min-height: 84px;
+      resize: vertical;
+    }
+    .field-input:focus, .field-select:focus, .field-textarea:focus {
+      outline: 2px solid var(--focus);
+      outline-offset: -2px;
+    }
+    .field-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+
+    /* Filter Chips & Tabs */
+    .chip-row {
+      display: flex;
+      gap: var(--space-xs);
+      overflow-x: auto;
+      padding-bottom: var(--space-xs);
+    }
+    .chip {
+      min-height: 36px;
+      padding: 4px 12px;
+      border-radius: var(--rounded-full);
+      border: 1px solid var(--outline-variant);
+      background: var(--background);
+      color: var(--on-surface-variant);
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip.is-active {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+
+    /* Interactive List Cards */
+    .record-card {
+      background: var(--surface-container);
+      padding: var(--space-md);
+      border-left: 3px solid transparent;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      border-top: 0;
+      border-right: 0;
+      border-bottom: 0;
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .record-card:hover { background: var(--surface-container-high); }
+    .record-card.is-highlighted { border-left-color: var(--primary); }
+    .record-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      width: 100%;
+    }
+    .record-card-title {
+      font-weight: 600;
+      font-size: 0.9375rem;
+      color: var(--on-surface);
+      margin: 0;
+    }
+    .record-card-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      font-size: 0.8125rem;
+      color: var(--on-surface-variant);
+    }
+
+    /* Tables */
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    .data-table th {
+      background: var(--surface-container-high);
+      font-family: var(--font-label);
+      font-size: 0.6875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface-variant);
+      text-align: left;
+      padding: var(--space-sm);
+      font-weight: 500;
+    }
+    .data-table th.num, .data-table td.num {
+      text-align: right;
+      font-family: var(--font-label);
+    }
+    .data-table td {
+      padding: var(--space-sm);
+      border-bottom: var(--rule);
+      vertical-align: top;
+    }
+    .data-table tr:nth-child(even) td {
+      background: var(--surface-container-low);
+    }
+
+    /* Checkboxes / Checklist */
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-sm);
+      background: var(--background);
+      border: var(--rule);
+      cursor: pointer;
+    }
+    .check-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Site Geometry SVG Canvas */
+    .geometry-box {
+      background: var(--background);
+      border: var(--rule);
+      padding: var(--space-sm);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .geometry-svg {
+      width: 100%;
+      height: 150px;
+      display: block;
+    }
+
+    /* Bottom Sheet / Modal inside Mobile Frame */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: var(--backdrop);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 40;
+    }
+    .sheet-backdrop.is-open { display: flex; }
+    .sheet-panel {
+      width: 100%;
+      max-height: 86%;
+      background: var(--background);
+      border-top: 2px solid var(--primary);
+      box-shadow: var(--shadow-2);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: sheetSlide var(--dur-short) var(--ease-out);
+    }
+    @keyframes sheetSlide {
+      from { transform: translateY(24px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .sheet-header {
+      padding: var(--space-md);
+      border-bottom: var(--rule);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+    .sheet-body {
+      padding: var(--space-md);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+
+    /* Inline Toast inside Mobile Frame */
+    .app-toast {
+      position: absolute;
+      top: 64px;
+      left: var(--space-md);
+      right: var(--space-md);
+      background: var(--on-surface);
+      color: var(--background);
+      padding: var(--space-sm) var(--space-md);
+      border-left: 3px solid var(--primary);
+      box-shadow: var(--shadow-2);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      font-size: 0.875rem;
+    }
+    .app-toast.is-visible { display: flex; }
+    .app-toast.is-positive { border-left-color: var(--positive); }
+    .app-toast.is-error { border-left-color: var(--error); }
+
+    /* Demo Rail Controls (Desktop Sidebar) */
+    .workflow-step-btn {
+      width: 100%;
+      min-height: 40px;
+      padding: var(--space-xs) var(--space-sm);
+      background: var(--surface-container-low);
+      border: 0;
+      border-left: 2px solid transparent;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      text-align: left;
+      cursor: pointer;
+      font-size: 0.8125rem;
+      color: var(--on-surface);
+    }
+    .workflow-step-btn:hover { background: var(--surface-container-high); }
+    .workflow-step-btn.is-active {
+      border-left-color: var(--primary);
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-weight: 600;
+    }
+    .workflow-step-num {
+      font-family: var(--font-label);
+      font-size: 0.6875rem;
+      color: var(--on-surface-variant);
+      min-width: 20px;
+    }
+
+    /* Screen Switcher Grid inside Demo Controls */
+    .screen-jump-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-xs);
+    }
+    .screen-jump-btn {
+      min-height: 36px;
+      padding: 4px 8px;
+      background: var(--surface-container);
+      border: var(--rule);
+      font-size: 0.75rem;
+      text-align: left;
+      color: var(--on-surface);
+      cursor: pointer;
+    }
+    .screen-jump-btn:hover { background: var(--surface-container-high); }
+    .screen-jump-btn.is-active {
+      border-color: var(--primary);
+      background: var(--primary-container);
+      font-weight: 600;
+    }
+
+    /* Toggle Switch */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-sm);
+      background: var(--surface-container);
+    }
+    .toggle-btn {
+      min-width: 72px;
+      min-height: 34px;
+      border: 1px solid var(--outline);
+      background: var(--background);
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      cursor: pointer;
+      color: var(--on-surface);
+    }
+    .toggle-btn.is-on {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+
+    /* Mobile & Tablet Responsive Collapse */
+    @media (max-width: 1024px) {
+      .workspace-shell {
+        grid-template-columns: minmax(0, 1fr) 440px minmax(0, 1fr);
+        padding: var(--space-md);
+      }
+      .demo-rail { display: none; }
+    }
+    @media (max-width: 640px) {
+      .workspace-shell {
+        display: block;
+        padding: 0;
+        background: var(--background);
+      }
+      .device-column { display: block; }
+      .mobile-frame {
+        max-width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        border: 0;
+        box-shadow: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="workspace-shell">
+    <!-- Centered Mobile Preview -->
+    <div class="device-column">
+      <div class="mobile-frame" id="mobile-frame">
+        <!-- Mobile Header -->
+        <header class="app-header">
+          <div class="app-header-left">
+            <button type="button" class="icon-btn" id="btn-back" onclick="goBack()" aria-label="Go back">
+              <i data-lucide="arrow-left" width="20" height="20"></i>
+            </button>
+            <div class="app-header-titles">
+              <h1 class="app-title" id="header-title">HerOps Sign-In</h1>
+              <span class="app-context-line" id="header-context">Select Company &amp; Persona</span>
+            </div>
+          </div>
+          <div class="app-header-actions">
+            <button type="button" class="icon-btn" id="btn-demo-sheet" onclick="openDemoSheet()" aria-label="Open Demo Controls">
+              <i data-lucide="sliders-horizontal" width="18" height="18"></i>
+              <span class="icon-btn-label">Demo</span>
+            </button>
+            <button type="button" class="icon-btn" id="btn-switch-login" onclick="navigateTo('login')" aria-label="Switch User or Company">
+              <i data-lucide="user-round-cog" width="18" height="18"></i>
+            </button>
+          </div>
+        </header>
+
+        <!-- Inline Toast Banner -->
+        <div class="app-toast" id="app-toast" role="status" aria-live="polite">
+          <span id="app-toast-text">Action saved.</span>
+          <button type="button" class="icon-btn" onclick="hideToast()" aria-label="Dismiss notification">
+            <i data-lucide="x" width="16" height="16"></i>
+          </button>
+        </div>
+
+        <!-- Scrollable Screen Viewport -->
+        <main class="app-content" id="app-content"></main>
+
+        <!-- Bottom Mobile Navigation -->
+        <nav class="bottom-nav" id="bottom-nav" aria-label="Primary app navigation">
+          <button type="button" class="nav-tab" id="tab-dashboard" onclick="navigateTo('dashboard')">
+            <i data-lucide="layout-dashboard" width="18" height="18"></i>
+            <span class="nav-tab-label">Home</span>
+          </button>
+          <button type="button" class="nav-tab" id="tab-requests" onclick="navigateTo('requests')">
+            <i data-lucide="clipboard-list" width="18" height="18"></i>
+            <span class="nav-tab-label">Requests</span>
+          </button>
+          <button type="button" class="nav-tab" id="tab-schedule" onclick="navigateTo('schedule')">
+            <i data-lucide="calendar-clock" width="18" height="18"></i>
+            <span class="nav-tab-label">Dispatch</span>
+          </button>
+          <button type="button" class="nav-tab" id="tab-invoice" onclick="navigateTo('invoice')">
+            <i data-lucide="receipt" width="18" height="18"></i>
+            <span class="nav-tab-label">Invoices</span>
+          </button>
+          <button type="button" class="nav-tab" id="tab-audit" onclick="navigateTo('audit')">
+            <i data-lucide="history" width="18" height="18"></i>
+            <span class="nav-tab-label">Activity</span>
+          </button>
+        </nav>
+
+        <!-- Bottom Sheet Modal Inside Mobile Frame -->
+        <div class="sheet-backdrop" id="sheet-backdrop" onclick="handleBackdropClick(event)">
+          <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+            <div class="sheet-header">
+              <div>
+                <div class="mono-label" id="sheet-kicker">Stakeholder Sheet</div>
+                <h2 class="subhead" id="sheet-title">Panel</h2>
+              </div>
+              <button type="button" class="icon-btn" onclick="closeSheet()" aria-label="Close panel">
+                <i data-lucide="x" width="20" height="20"></i>
+              </button>
+            </div>
+            <div class="sheet-body" id="sheet-body"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Desktop Stakeholder Walkthrough & Demo Controls -->
+    <aside class="demo-rail" aria-label="Stakeholder demo controls">
+      <div class="section-head">
+        <div>
+          <div class="mono-label">Stakeholder Prototype</div>
+          <h2 class="subhead">HerOps Walkthrough</h2>
+        </div>
+        <span class="tag">Fictional Data</span>
+      </div>
+
+      <p class="helper-text">
+        Interactive static prototype demonstrating single-company isolation, deterministic estimating rules, enforced approval gates, SMS check-in tokens, and audit history.
+      </p>
+
+      <div class="field-group">
+        <label class="field-label" for="rail-company-select">Active Company Scope (RULE-003)</label>
+        <select class="field-select" id="rail-company-select" onchange="switchCompanyFromControl(this.value)"></select>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="rail-user-select">Active Persona / Role</label>
+        <select class="field-select" id="rail-user-select" onchange="switchUserFromControl(this.value)"></select>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div class="mono-label">MVP 2 AI &amp; Geo Providers</div>
+          <div class="helper-text" id="rail-mvp2-status">Online (Advisory Scope Drafts)</div>
+        </div>
+        <button type="button" class="toggle-btn is-on" id="rail-mvp2-toggle" onclick="toggleMvp2Availability()">Online</button>
+      </div>
+
+      <div class="field-group">
+        <div class="mono-label">Primary 10-Step Workflow</div>
+        <div id="rail-workflow-steps"></div>
+      </div>
+
+      <div class="field-group">
+        <div class="mono-label">All 12 Prototype Screens</div>
+        <div class="screen-jump-grid" id="rail-screen-grid"></div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn btn-tertiary btn-compact btn-full" id="rail-reset-btn" onclick="handleResetDataset(this)">
+          <span>Reset Fictional Dataset</span>
+          <i data-lucide="rotate-ccw" width="16" height="16"></i>
+        </button>
+        <button type="button" class="btn btn-secondary btn-compact btn-full" onclick="exportAuditLog()">
+          <span>Export Audit Log (.csv)</span>
+          <i data-lucide="download" width="16" height="16"></i>
+        </button>
+      </div>
+
+      <div class="strip">
+        <i data-lucide="info" width="18" height="18"></i>
+        <div>
+          <strong>Prototype Scope:</strong> No live auth, payments, accounting sync, GPS, or external portals. Future Ionic React POC will use Zustand + TypeScript + replaceable service contracts.
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <api-shim></api-shim>
+  <script>
+    // =========================================================================
+    // 1. DETERMINISTIC RULES ENGINE (RULE-001, REQ-002)
+    //    All monetary values in integer cents. Same inputs always produce identical output.
+    // =========================================================================
+    const WORK_CATEGORIES = {
+      DRIVEWAY_GRAVEL: {
+        id: `DRIVEWAY_GRAVEL`,
+        label: `Driveway Excavation & Gravel`,
+        materialName: `Crushed #57 Limestone`,
+        materialUnit: `tons`,
+        tonsPerCuYd: 1.45,
+        materialCentsPerTon: 4800,
+        sqFtPerLaborHr: 55,
+        baseSetupHrs: 2.5,
+        laborCentsPerHr: 7800,
+        equipRatio: 0.65,
+        equipCentsPerHr: 12500,
+        haulCentsPerLoad: 18500
+      },
+      SITE_GRADING: {
+        id: `SITE_GRADING`,
+        label: `Site Clearing & Rough Grading`,
+        materialName: `Engineered Fill & Silt Fence`,
+        materialUnit: `cu yd`,
+        tonsPerCuYd: 1.0,
+        materialCentsPerTon: 3200,
+        sqFtPerLaborHr: 140,
+        baseSetupHrs: 3.0,
+        laborCentsPerHr: 8200,
+        equipRatio: 0.85,
+        equipCentsPerHr: 14500,
+        haulCentsPerLoad: 21000
+      },
+      DRAINAGE_SWALE: {
+        id: `DRAINAGE_SWALE`,
+        label: `Drainage Swale & Riprap`,
+        materialName: `Class A Riprap & Geotextile`,
+        materialUnit: `tons`,
+        tonsPerCuYd: 1.55,
+        materialCentsPerTon: 5600,
+        sqFtPerLaborHr: 42,
+        baseSetupHrs: 2.0,
+        laborCentsPerHr: 8000,
+        equipRatio: 0.55,
+        equipCentsPerHr: 11800,
+        haulCentsPerLoad: 19500
+      },
+      CONCRETE_PREP: {
+        id: `CONCRETE_PREP`,
+        label: `Slab Subbase & Form Prep`,
+        materialName: `Compacted Aggregate Base`,
+        materialUnit: `tons`,
+        tonsPerCuYd: 1.5,
+        materialCentsPerTon: 5100,
+        sqFtPerLaborHr: 48,
+        baseSetupHrs: 3.0,
+        laborCentsPerHr: 8400,
+        equipRatio: 0.5,
+        equipCentsPerHr: 11500,
+        haulCentsPerLoad: 18000
+      },
+      TURF_MULCH: {
+        id: `TURF_MULCH`,
+        label: `Commercial Mulch & Sod Bed`,
+        materialName: `Hardwood Mulch & Topsoil Blend`,
+        materialUnit: `cu yd`,
+        tonsPerCuYd: 1.0,
+        materialCentsPerTon: 4400,
+        sqFtPerLaborHr: 110,
+        baseSetupHrs: 1.5,
+        laborCentsPerHr: 6800,
+        equipRatio: 0.35,
+        equipCentsPerHr: 9200,
+        haulCentsPerLoad: 16500
+      },
+      SLAB_DEMO: {
+        id: `SLAB_DEMO`,
+        label: `Concrete Demolition & Recycling`,
+        materialName: `Recycled Concrete Crushing Credit/Fee`,
+        materialUnit: `tons`,
+        tonsPerCuYd: 1.85,
+        materialCentsPerTon: 2900,
+        sqFtPerLaborHr: 65,
+        baseSetupHrs: 3.5,
+        laborCentsPerHr: 8600,
+        equipRatio: 0.9,
+        equipCentsPerHr: 16500,
+        haulCentsPerLoad: 24000
+      }
+    };
+
+    const DIFFICULTY_FACTORS = {
+      STANDARD: { id: `STANDARD`, label: `Standard Access (1.00x)`, multiplier: 1.0 },
+      MODERATE: { id: `MODERATE`, label: `Moderate Slope / Tight Gate (1.15x)`, multiplier: 1.15 },
+      STEEP: { id: `STEEP`, label: `Steep Grade / Restricted Access (1.30x)`, multiplier: 1.3 }
+    };
+
+    function computeDeterministicEstimate(categoryId, lengthFt, widthFt, depthIn, difficultyId, haulLoads) {
+      const cat = WORK_CATEGORIES[categoryId] || WORK_CATEGORIES.DRIVEWAY_GRAVEL;
+      const diff = DIFFICULTY_FACTORS[difficultyId] || DIFFICULTY_FACTORS.STANDARD;
+
+      const safeLen = Math.max(1, Number(lengthFt) || 1);
+      const safeWid = Math.max(1, Number(widthFt) || 1);
+      const safeDepth = Math.max(1, Number(depthIn) || 1);
+      const safeHaul = Math.max(0, Math.round(Number(haulLoads) || 0));
+
+      const areaSqFt = Math.round(safeLen * safeWid);
+      const volumeCuYdRaw = (areaSqFt * (safeDepth / 12)) / 27;
+      const volumeCuYd = Math.round(volumeCuYdRaw * 10) / 10;
+      const materialQty = Math.round(volumeCuYdRaw * cat.tonsPerCuYd * 10) / 10;
+
+      const laborHrsRaw = (cat.baseSetupHrs + (areaSqFt / cat.sqFtPerLaborHr)) * diff.multiplier;
+      const laborHours = Math.round(laborHrsRaw * 10) / 10;
+      const equipHours = Math.round(laborHours * cat.equipRatio * 10) / 10;
+
+      const materialCents = Math.round(materialQty * cat.materialCentsPerTon);
+      const laborCents = Math.round(laborHours * cat.laborCentsPerHr);
+      const equipCents = Math.round(equipHours * cat.equipCentsPerHr);
+      const haulCents = safeHaul * cat.haulCentsPerLoad;
+
+      const subtotalCents = materialCents + laborCents + equipCents + haulCents;
+      const contingencyCents = Math.round(subtotalCents * 0.08);
+      const totalCents = subtotalCents + contingencyCents;
+
+      return {
+        ruleVersion: `FIXED-RULES-v1.2`,
+        categoryId: cat.id,
+        categoryLabel: cat.label,
+        lengthFt: safeLen,
+        widthFt: safeWid,
+        depthIn: safeDepth,
+        difficultyId: diff.id,
+        difficultyMultiplier: diff.multiplier,
+        haulLoads: safeHaul,
+        areaSqFt: areaSqFt,
+        volumeCuYd: volumeCuYd,
+        materialName: cat.materialName,
+        materialUnit: cat.materialUnit,
+        materialQty: materialQty,
+        laborHours: laborHours,
+        equipHours: equipHours,
+        materialCents: materialCents,
+        laborCents: laborCents,
+        equipCents: equipCents,
+        haulCents: haulCents,
+        contingencyCents: contingencyCents,
+        totalCents: totalCents
+      };
+    }
+
+    function formatCurrency(cents) {
+      return new Intl.NumberFormat(`en-US`, {
+        style: `currency`,
+        currency: `USD`
+      }).format((Number(cents) || 0) / 100);
+    }
+
+    function formatShortTime(isoStr) {
+      if (!isoStr) return `—`;
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return String(isoStr);
+      return d.toLocaleString(`en-US`, {
+        month: `short`,
+        day: `numeric`,
+        hour: `2-digit`,
+        minute: `2-digit`
+      });
+    }
+
+    // =========================================================================
+    // 2. SEED DATA FACTORY (100% FICTIONAL, MULTI-COMPANY ISOLATED)
+    // =========================================================================
+    function createInitialSeed() {
+      const now = new Date(`2026-12-15T09:15:00-06:00`).getTime();
+      const minsAgo = (m) => new Date(now - m * 60000).toISOString();
+
+      const est2040 = computeDeterministicEstimate(`SITE_GRADING`, 110, 75, 6, `MODERATE`, 3);
+      const est2039 = computeDeterministicEstimate(`DRAINAGE_SWALE`, 85, 14, 12, `STANDARD`, 2);
+      const est2038 = computeDeterministicEstimate(`CONCRETE_PREP`, 48, 36, 6, `STANDARD`, 2);
+      const est2037 = computeDeterministicEstimate(`DRIVEWAY_GRAVEL`, 92, 18, 8, `STANDARD`, 3);
+      const est3012 = computeDeterministicEstimate(`TURF_MULCH`, 120, 30, 4, `STANDARD`, 2);
+      const est3011 = computeDeterministicEstimate(`TURF_MULCH`, 95, 45, 3, `MODERATE`, 1);
+      const est4008 = computeDeterministicEstimate(`SLAB_DEMO`, 80, 50, 6, `STEEP`, 6);
+      const est4007 = computeDeterministicEstimate(`SLAB_DEMO`, 60, 40, 5, `STANDARD`, 4);
+
+      return {
+        companyId: `comp-ridgecrest`,
+        userId: `user-rc-ops`,
+        screen: `login`,
+        historyStack: [],
+        requestFilter: `ALL`,
+        requestSearch: ``,
+        auditFilter: `ALL`,
+        mvp2Available: true,
+        selectedRequestId: `req-rc-2041`,
+        selectedInvoiceId: `inv-rc-5011`,
+        companiesData: {
+          "comp-ridgecrest": {
+            id: `comp-ridgecrest`,
+            name: `Ridgecrest Grading & Sitework LLC`,
+            trade: `Civil Excavation, Driveways & Drainage`,
+            city: `Frisco, TX`,
+            baselineMinutes: 2160,
+            users: [
+              { id: `user-rc-ops`, name: `Maya Lin`, role: `OPS_MANAGER`, roleLabel: `Operations Manager`, email: `maya.lin@ridgecrest-demo.example`, phone: `(555) 210-4401` },
+              { id: `user-rc-foreman`, name: `Carlos Vega`, role: `FOREMAN`, roleLabel: `Lead Foreman`, email: `carlos.vega@ridgecrest-demo.example`, phone: `(555) 210-4402` },
+              { id: `user-rc-owner`, name: `Elena Vance`, role: `OWNER`, roleLabel: `Owner / Executive`, email: `elena.vance@ridgecrest-demo.example`, phone: `(555) 210-4400` },
+              { id: `user-rc-field`, name: `Devon Brooks`, role: `FIELD_WORKER`, roleLabel: `Field Crew Operator`, email: `devon.brooks@ridgecrest-demo.example`, phone: `(555) 210-4409` },
+              { id: `user-rc-acct`, name: `Priya Nair`, role: `ACCOUNTING`, roleLabel: `Admin & Accounting`, email: `priya.nair@ridgecrest-demo.example`, phone: `(555) 210-4405` }
+            ],
+            crews: [
+              { id: `crew-rc-1`, name: `Sitework Crew Alpha`, lead: `Carlos Vega`, member: `Devon Brooks`, equipment: `CAT 259D Skid Steer + Dump #4` },
+              { id: `crew-rc-2`, name: `Drainage & Prep Crew B`, lead: `Carlos Vega`, member: `Jordan Hale`, equipment: `Mini Excavator E35 + Compactor` }
+            ],
+            requests: [
+              {
+                id: `req-rc-2041`,
+                requestNumber: `REQ-2041`,
+                title: `Oakwood Estates Driveway & Culvert Prep`,
+                customerName: `Harborview Custom Homes`,
+                siteAddress: `418 Oakwood Trace, Frisco, TX`,
+                source: `EMAIL`,
+                categoryId: `DRIVEWAY_GRAVEL`,
+                status: `NEW`,
+                turnaroundMins: 28,
+                targetDate: `2026-12-17`,
+                notes: `Client needs 80 ft residential access drive excavated 8 in deep and compacted #57 limestone base prior to framing delivery.`,
+                inputs: { lengthFt: 80, widthFt: 16, depthIn: 8, difficultyId: `STANDARD`, haulLoads: 2 },
+                aiDraft: null,
+                estimate: null,
+                foremanApproval: { status: `PENDING`, by: null, at: null, notes: ``, checks: [false, false, false] },
+                managementApproval: { status: `PENDING`, by: null, at: null, notes: `` },
+                dispatch: null,
+                timeTracking: { clockInAt: null, clockOutAt: null, actualHours: 0, checklist: [false, false, false, false], fieldNotes: ``, photoTags: [] },
+                completion: { signedOffBy: null, signedOffAt: null, varianceNote: `` },
+                createdAt: minsAgo(22)
+              },
+              {
+                id: `req-rc-2040`,
+                requestNumber: `REQ-2040`,
+                title: `Holloway Commercial Pad Grading`,
+                customerName: `Holloway Logistics Group`,
+                siteAddress: `902 Industrial Pkwy, McKinney, TX`,
+                source: `PHONE`,
+                categoryId: `SITE_GRADING`,
+                status: `PENDING_FOREMAN`,
+                turnaroundMins: 35,
+                targetDate: `2026-12-16`,
+                notes: `Rough cut and laser grade 110x75 ft storage pad with moderate side-slope access around utility easement.`,
+                inputs: { lengthFt: 110, widthFt: 75, depthIn: 6, difficultyId: `MODERATE`, haulLoads: 3 },
+                aiDraft: {
+                  generatedAt: minsAgo(110),
+                  suggestedItems: [
+                    `Strip 6 in organic topsoil and stockpile at north berm`,
+                    `Verify 1.15x access multiplier for narrow 12 ft west gate`,
+                    `Install temporary silt fence along south drainage edge`
+                  ]
+                },
+                estimate: est2040,
+                foremanApproval: { status: `PENDING`, by: null, at: null, notes: ``, checks: [true, false, false] },
+                managementApproval: { status: `PENDING`, by: null, at: null, notes: `` },
+                dispatch: null,
+                timeTracking: { clockInAt: null, clockOutAt: null, actualHours: 0, checklist: [false, false, false, false], fieldNotes: ``, photoTags: [] },
+                completion: { signedOffBy: null, signedOffAt: null, varianceNote: `` },
+                createdAt: minsAgo(140)
+              },
+              {
+                id: `req-rc-2039`,
+                requestNumber: `REQ-2039`,
+                title: `Brampton Drainage Swale & Riprap`,
+                customerName: `Brampton Municipal HOA`,
+                siteAddress: `1220 Brampton Ln, Prosper, TX`,
+                source: `WEB_FORM`,
+                categoryId: `DRAINAGE_SWALE`,
+                status: `APPROVED`,
+                turnaroundMins: 42,
+                targetDate: `2026-12-16`,
+                notes: `Re-cut 85 ft storm swale, line with geotextile fabric and Class A riprap stone.`,
+                inputs: { lengthFt: 85, widthFt: 14, depthIn: 12, difficultyId: `STANDARD`, haulLoads: 2 },
+                aiDraft: null,
+                estimate: est2039,
+                foremanApproval: { status: `APPROVED`, by: `Carlos Vega`, at: minsAgo(220), notes: `Confirmed utility locates clear and 14 ft swale width accessible.`, checks: [true, true, true] },
+                managementApproval: { status: `APPROVED`, by: `Elena Vance`, at: minsAgo(195), notes: `Approved for Thursday dispatch window.`, },
+                dispatch: null,
+                timeTracking: { clockInAt: null, clockOutAt: null, actualHours: 0, checklist: [false, false, false, false], fieldNotes: ``, photoTags: [] },
+                completion: { signedOffBy: null, signedOffAt: null, varianceNote: `` },
+                createdAt: minsAgo(310)
+              },
+              {
+                id: `req-rc-2038`,
+                requestNumber: `REQ-2038`,
+                title: `Cedar Creek Slab Subbase Prep`,
+                customerName: `Sunbelt Builders Inc.`,
+                siteAddress: `77 Cedar Creek Rd, Celina, TX`,
+                source: `EMAIL`,
+                categoryId: `CONCRETE_PREP`,
+                status: `DISPATCHED`,
+                turnaroundMins: 38,
+                targetDate: `2026-12-15`,
+                notes: `48x36 ft shop slab subbase excavation, compact 6 in aggregate lift to 95% proctor.`,
+                inputs: { lengthFt: 48, widthFt: 36, depthIn: 6, difficultyId: `STANDARD`, haulLoads: 2 },
+                aiDraft: null,
+                estimate: est2038,
+                foremanApproval: { status: `APPROVED`, by: `Carlos Vega`, at: minsAgo(900), notes: `Standard access, clean grade.`, checks: [true, true, true] },
+                managementApproval: { status: `APPROVED`, by: `Elena Vance`, at: minsAgo(840), notes: `Committed quote.` },
+                dispatch: {
+                  assignmentId: `ASN-9014`,
+                  crewId: `crew-rc-1`,
+                  crewName: `Sitework Crew Alpha`,
+                  workerId: `user-rc-field`,
+                  workerName: `Devon Brooks`,
+                  equipment: `CAT 259D Skid Steer + Dump #4`,
+                  scheduledDate: `2026-12-15`,
+                  shiftWindow: `07:00 – 15:30`,
+                  dispatchedAt: minsAgo(125),
+                  smsToken: `tok_8f3a91c2`,
+                  smsExpiresAt: new Date(now + 180 * 60000).toISOString(),
+                  smsTokenUsed: false
+                },
+                timeTracking: {
+                  clockInAt: null,
+                  clockOutAt: null,
+                  actualHours: 0,
+                  checklist: [true, false, false, false],
+                  fieldNotes: `Rig loaded at yard, en route to Celina site.`,
+                  photoTags: [`site-entry-marker.meta`]
+                },
+                completion: { signedOffBy: null, signedOffAt: null, varianceNote: `` },
+                createdAt: minsAgo(1020)
+              },
+              {
+                id: `req-rc-2037`,
+                requestNumber: `REQ-2037`,
+                title: `Maple Ridge Access Drive & Subbase`,
+                customerName: `Maple Ridge Properties`,
+                siteAddress: `305 Maple Ridge Way, Frisco, TX`,
+                source: `PHONE`,
+                categoryId: `DRIVEWAY_GRAVEL`,
+                status: `COMPLETED`,
+                turnaroundMins: 44,
+                targetDate: `2026-12-14`,
+                notes: `Completed 92x18 ft gravel drive with 3 haul loads of spoil removed.`,
+                inputs: { lengthFt: 92, widthFt: 18, depthIn: 8, difficultyId: `STANDARD`, haulLoads: 3 },
+                aiDraft: null,
+                estimate: est2037,
+                foremanApproval: { status: `APPROVED`, by: `Carlos Vega`, at: minsAgo(2400), notes: `Verified haul distance.`, checks: [true, true, true] },
+                managementApproval: { status: `APPROVED`, by: `Elena Vance`, at: minsAgo(2350), notes: `Approved.` },
+                dispatch: {
+                  assignmentId: `ASN-9009`,
+                  crewId: `crew-rc-1`,
+                  crewName: `Sitework Crew Alpha`,
+                  workerId: `user-rc-field`,
+                  workerName: `Devon Brooks`,
+                  equipment: `CAT 259D Skid Steer + Dump #4`,
+                  scheduledDate: `2026-12-14`,
+                  shiftWindow: `07:00 – 15:30`,
+                  dispatchedAt: minsAgo(1600),
+                  smsToken: `tok_4d1b77e0`,
+                  smsExpiresAt: minsAgo(1300),
+                  smsTokenUsed: true
+                },
+                timeTracking: {
+                  clockInAt: minsAgo(1520),
+                  clockOutAt: minsAgo(1040),
+                  actualHours: 8.0,
+                  checklist: [true, true, true, true],
+                  fieldNotes: `Final plate compaction verified, customer signed delivery ticket.`,
+                  photoTags: [`subbase-compacted.meta`, `finished-driveway.meta`]
+                },
+                completion: {
+                  signedOffBy: `Carlos Vega`,
+                  signedOffAt: minsAgo(980),
+                  varianceNote: `Completed 24.6 hrs within estimated labor envelope.`
+                },
+                createdAt: minsAgo(2600)
+              }
+            ],
+            invoices: [
+              {
+                id: `inv-rc-5011`,
+                invoiceNumber: `INV-5011`,
+                requestId: `req-rc-2037`,
+                requestNumber: `REQ-2037`,
+                customerName: `Maple Ridge Properties`,
+                title: `Maple Ridge Access Drive & Subbase`,
+                status: `DRAFT`,
+                amountCents: est2037.totalCents,
+                preparedBy: `Priya Nair`,
+                preparedAt: minsAgo(480),
+                releasedBy: null,
+                releasedAt: null,
+                lineItems: [
+                  { label: est2037.materialName + ` (` + est2037.materialQty + ` ` + est2037.materialUnit + `)`, amountCents: est2037.materialCents },
+                  { label: `Field Labor (` + est2037.laborHours + ` hrs est / 8.0 crew hrs logged)`, amountCents: est2037.laborCents },
+                  { label: `Equipment Operation (` + est2037.equipHours + ` hrs)`, amountCents: est2037.equipCents },
+                  { label: `Spoil Haul-Away (` + est2037.haulLoads + ` loads)`, amountCents: est2037.haulCents },
+                  { label: `Standard Contingency (8%)`, amountCents: est2037.contingencyCents }
+                ]
+              }
+            ],
+            auditEvents: [
+              { id: `aud-101`, timestamp: minsAgo(22), actor: `Maya Lin`, role: `Operations Manager`, category: `REQUEST`, entityId: `REQ-2041`, rule: `REQ-002`, summary: `Intake created for Oakwood Estates Driveway & Culvert Prep.` },
+              { id: `aud-102`, timestamp: minsAgo(110), actor: `Maya Lin`, role: `Operations Manager`, category: `ESTIMATE`, entityId: `REQ-2040`, rule: `RULE-001`, summary: `Advisory AI scope draft attached; deterministic total computed at ` + formatCurrency(est2040.totalCents) + `.` },
+              { id: `aud-103`, timestamp: minsAgo(125), actor: `Maya Lin`, role: `Operations Manager`, category: `DISPATCH`, entityId: `REQ-2038`, rule: `REQ-005`, summary: `Dispatched ASN-9014 to Devon Brooks with single-use SMS token tok_8f3a91c2.` },
+              { id: `aud-104`, timestamp: minsAgo(195), actor: `Elena Vance`, role: `Owner / Executive`, category: `APPROVAL`, entityId: `REQ-2039`, rule: `RULE-002`, summary: `Management quote approval granted after Foreman review by Carlos Vega.` },
+              { id: `aud-105`, timestamp: minsAgo(480), actor: `Priya Nair`, role: `Admin & Accounting`, category: `INVOICE`, entityId: `INV-5011`, rule: `RULE-004`, summary: `Draft invoice INV-5011 generated for ` + formatCurrency(est2037.totalCents) + `; awaiting authorized release.` }
+            ]
+          },
+          "comp-oakline": {
+            id: `comp-oakline`,
+            name: `Oakline Landscaping & Turf Co.`,
+            trade: `Commercial Grounds, Turf & Hardscaping`,
+            city: `Plano, TX`,
+            baselineMinutes: 1800,
+            users: [
+              { id: `user-ol-ops`, name: `Hannah Reid`, role: `OPS_MANAGER`, roleLabel: `Operations Manager`, email: `hannah.reid@oakline-demo.example`, phone: `(555) 334-8102` },
+              { id: `user-ol-foreman`, name: `Mateo Cruz`, role: `FOREMAN`, roleLabel: `Grounds Foreman`, email: `mateo.cruz@oakline-demo.example`, phone: `(555) 334-8103` },
+              { id: `user-ol-owner`, name: `Grant Mercer`, role: `OWNER`, roleLabel: `Managing Owner`, email: `grant.mercer@oakline-demo.example`, phone: `(555) 334-8100` },
+              { id: `user-ol-field`, name: `Toby Park`, role: `FIELD_WORKER`, roleLabel: `Turf Specialist`, email: `toby.park@oakline-demo.example`, phone: `(555) 334-8108` },
+              { id: `user-ol-acct`, name: `Nora Patel`, role: `ACCOUNTING`, roleLabel: `Bookkeeper`, email: `nora.patel@oakline-demo.example`, phone: `(555) 334-8105` }
+            ],
+            crews: [
+              { id: `crew-ol-1`, name: `Turf Crew One`, lead: `Mateo Cruz`, member: `Toby Park`, equipment: `Kubota SCL1000 + Mulch Trailer` }
+            ],
+            requests: [
+              {
+                id: `req-ol-3012`,
+                requestNumber: `REQ-3012`,
+                title: `Silverlake HOA Mulch & Bed Edging`,
+                customerName: `Silverlake Community Assoc.`,
+                siteAddress: `1800 Silverlake Blvd, Plano, TX`,
+                source: `EMAIL`,
+                categoryId: `TURF_MULCH`,
+                status: `PENDING_FOREMAN`,
+                turnaroundMins: 24,
+                targetDate: `2026-12-17`,
+                notes: `Refresh 3,600 sq ft common-area beds with 4 in hardwood mulch.`,
+                inputs: { lengthFt: 120, widthFt: 30, depthIn: 4, difficultyId: `STANDARD`, haulLoads: 2 },
+                aiDraft: null,
+                estimate: est3012,
+                foremanApproval: { status: `PENDING`, by: null, at: null, notes: ``, checks: [false, false, false] },
+                managementApproval: { status: `PENDING`, by: null, at: null, notes: `` },
+                dispatch: null,
+                timeTracking: { clockInAt: null, clockOutAt: null, actualHours: 0, checklist: [false, false, false, false], fieldNotes: ``, photoTags: [] },
+                completion: { signedOffBy: null, signedOffAt: null, varianceNote: `` },
+                createdAt: minsAgo(65)
+              },
+              {
+                id: `req-ol-3011`,
+                requestNumber: `REQ-3011`,
+                title: `Westfield Park Sod Restoration`,
+                customerName: `Westfield Business Park`,
+                siteAddress: `450 Westfield Dr, Plano, TX`,
+                source: `PHONE`,
+                categoryId: `TURF_MULCH`,
+                status: `INVOICED`,
+                turnaroundMins: 32,
+                targetDate: `2026-12-13`,
+                notes: `Topsoil amendment and bed restoration along main entrance.`,
+                inputs: { lengthFt: 95, widthFt: 45, depthIn: 3, difficultyId: `MODERATE`, haulLoads: 1 },
+                aiDraft: null,
+                estimate: est3011,
+                foremanApproval: { status: `APPROVED`, by: `Mateo Cruz`, at: minsAgo(3200), notes: `Approved.`, checks: [true, true, true] },
+                managementApproval: { status: `APPROVED`, by: `Grant Mercer`, at: minsAgo(3100), notes: `Approved.` },
+                dispatch: {
+                  assignmentId: `ASN-7012`,
+                  crewId: `crew-ol-1`,
+                  crewName: `Turf Crew One`,
+                  workerId: `user-ol-field`,
+                  workerName: `Toby Park`,
+                  equipment: `Kubota SCL1000 + Mulch Trailer`,
+                  scheduledDate: `2026-12-13`,
+                  shiftWindow: `08:00 – 16:00`,
+                  dispatchedAt: minsAgo(2800),
+                  smsToken: `tok_2a9c41f1`,
+                  smsExpiresAt: minsAgo(2500),
+                  smsTokenUsed: true
+                },
+                timeTracking: {
+                  clockInAt: minsAgo(2750),
+                  clockOutAt: minsAgo(2280),
+                  actualHours: 7.8,
+                  checklist: [true, true, true, true],
+                  fieldNotes: `Edges cut and watered in.`,
+                  photoTags: [`westfield-entry.meta`]
+                },
+                completion: { signedOffBy: `Mateo Cruz`, signedOffAt: minsAgo(2200), varianceNote: `On target.` },
+                createdAt: minsAgo(3400)
+              }
+            ],
+            invoices: [
+              {
+                id: `inv-ol-7004`,
+                invoiceNumber: `INV-7004`,
+                requestId: `req-ol-3011`,
+                requestNumber: `REQ-3011`,
+                customerName: `Westfield Business Park`,
+                title: `Westfield Park Sod Restoration`,
+                status: `RELEASED`,
+                amountCents: est3011.totalCents,
+                preparedBy: `Nora Patel`,
+                preparedAt: minsAgo(2100),
+                releasedBy: `Grant Mercer`,
+                releasedAt: minsAgo(1900),
+                lineItems: [
+                  { label: est3011.materialName + ` (` + est3011.materialQty + ` ` + est3011.materialUnit + `)`, amountCents: est3011.materialCents },
+                  { label: `Field Labor (` + est3011.laborHours + ` hrs)`, amountCents: est3011.laborCents },
+                  { label: `Equipment Operation (` + est3011.equipHours + ` hrs)`, amountCents: est3011.equipCents },
+                  { label: `Haul-Away (` + est3011.haulLoads + ` load)`, amountCents: est3011.haulCents },
+                  { label: `Standard Contingency (8%)`, amountCents: est3011.contingencyCents }
+                ]
+              }
+            ],
+            auditEvents: [
+              { id: `aud-ol-1`, timestamp: minsAgo(65), actor: `Hannah Reid`, role: `Operations Manager`, category: `ESTIMATE`, entityId: `REQ-3012`, rule: `RULE-001`, summary: `Oakline isolated estimate computed for Silverlake HOA at ` + formatCurrency(est3012.totalCents) + `.` },
+              { id: `aud-ol-2`, timestamp: minsAgo(1900), actor: `Grant Mercer`, role: `Owner / Executive`, category: `INVOICE`, entityId: `INV-7004`, rule: `RULE-004`, summary: `Released invoice INV-7004 for Westfield Business Park (` + formatCurrency(est3011.totalCents) + `).` }
+            ]
+          },
+          "comp-clearhaul": {
+            id: `comp-clearhaul`,
+            name: `Clearhaul Demolition & Recycling`,
+            trade: `Concrete Breakup, Haul-Off & Crushing`,
+            city: `Denton, TX`,
+            baselineMinutes: 2880,
+            users: [
+              { id: `user-ch-ops`, name: `Tariq Owen`, role: `OPS_MANAGER`, roleLabel: `Dispatch Manager`, email: `tariq.owen@clearhaul-demo.example`, phone: `(555) 701-9201` },
+              { id: `user-ch-foreman`, name: `Renee Cho`, role: `FOREMAN`, roleLabel: `Demo Foreman`, email: `renee.cho@clearhaul-demo.example`, phone: `(555) 701-9202` },
+              { id: `user-ch-owner`, name: `Victor Hale`, role: `OWNER`, roleLabel: `Principal Owner`, email: `victor.hale@clearhaul-demo.example`, phone: `(555) 701-9200` },
+              { id: `user-ch-field`, name: `Samir Diaz`, role: `FIELD_WORKER`, roleLabel: `Breaker Operator`, email: `samir.diaz@clearhaul-demo.example`, phone: `(555) 701-9206` },
+              { id: `user-ch-acct`, name: `Claire Wu`, role: `ACCOUNTING`, roleLabel: `Finance Admin`, email: `claire.wu@clearhaul-demo.example`, phone: `(555) 701-9204` }
+            ],
+            crews: [
+              { id: `crew-ch-1`, name: `Breaker Crew West`, lead: `Renee Cho`, member: `Samir Diaz`, equipment: `CAT 315 Excavator + Hydraulic Hammer` }
+            ],
+            requests: [
+              {
+                id: `req-ch-4008`,
+                requestNumber: `REQ-4008`,
+                title: `Old Mill Warehouse Slab Removal`,
+                customerName: `Denton Redevelopment Corp`,
+                siteAddress: `211 Mill Yard Rd, Denton, TX`,
+                source: `EMAIL`,
+                categoryId: `SLAB_DEMO`,
+                status: `APPROVED`,
+                turnaroundMins: 49,
+                targetDate: `2026-12-16`,
+                notes: `Break and haul 80x50 ft reinforced slab; steep loading dock access.`,
+                inputs: { lengthFt: 80, widthFt: 50, depthIn: 6, difficultyId: `STEEP`, haulLoads: 6 },
+                aiDraft: null,
+                estimate: est4008,
+                foremanApproval: { status: `APPROVED`, by: `Renee Cho`, at: minsAgo(400), notes: `Confirmed rebar mesh weight and dock turn radius.`, checks: [true, true, true] },
+                managementApproval: { status: `APPROVED`, by: `Victor Hale`, at: minsAgo(360), notes: `Cleared for haul scheduling.` },
+                dispatch: null,
+                timeTracking: { clockInAt: null, clockOutAt: null, actualHours: 0, checklist: [false, false, false, false], fieldNotes: ``, photoTags: [] },
+                completion: { signedOffBy: null, signedOffAt: null, varianceNote: `` },
+                createdAt: minsAgo(520)
+              },
+              {
+                id: `req-ch-4007`,
+                requestNumber: `REQ-4007`,
+                title: `Riverbend Yard Concrete Recycling`,
+                customerName: `Riverbend Fleet Services`,
+                siteAddress: `880 Riverbend Loop, Denton, TX`,
+                source: `PHONE`,
+                categoryId: `SLAB_DEMO`,
+                status: `NEW`,
+                turnaroundMins: 19,
+                targetDate: `2026-12-18`,
+                notes: `Remove cracked apron slab and haul to crushing yard.`,
+                inputs: { lengthFt: 60, widthFt: 40, depthIn: 5, difficultyId: `STANDARD`, haulLoads: 4 },
+                aiDraft: null,
+                estimate: est4007,
+                foremanApproval: { status: `PENDING`, by: null, at: null, notes: ``, checks: [false, false, false] },
+                managementApproval: { status: `PENDING`, by: null, at: null, notes: `` },
+                dispatch: null,
+                timeTracking: { clockInAt: null, clockOutAt: null, actualHours: 0, checklist: [false, false, false, false], fieldNotes: ``, photoTags: [] },
+                completion: { signedOffBy: null, signedOffAt: null, varianceNote: `` },
+                createdAt: minsAgo(95)
+              }
+            ],
+            invoices: [],
+            auditEvents: [
+              { id: `aud-ch-1`, timestamp: minsAgo(360), actor: `Victor Hale`, role: `Owner / Executive`, category: `APPROVAL`, entityId: `REQ-4008`, rule: `RULE-002`, summary: `Approved Old Mill Warehouse Slab Removal (` + formatCurrency(est4008.totalCents) + `) following Renee Cho review.` }
+            ]
+          }
+        }
+      };
+    }
+
+    let appState = createInitialSeed();
+    let toastTimer = null;
+
+    // =========================================================================
+    // 3. STATE HELPERS & PERSISTENCE (notebookAppApi)
+    // =========================================================================
+    function getActiveCompany() {
+      return appState.companiesData[appState.companyId] || Object.values(appState.companiesData)[0];
+    }
+
+    function getActiveUser() {
+      const comp = getActiveCompany();
+      return comp.users.find((u) => u.id === appState.userId) || comp.users[0];
+    }
+
+    function getSelectedRequest() {
+      const comp = getActiveCompany();
+      return comp.requests.find((r) => r.id === appState.selectedRequestId) || comp.requests[0] || null;
+    }
+
+    function getSelectedInvoice() {
+      const comp = getActiveCompany();
+      return comp.invoices.find((inv) => inv.id === appState.selectedInvoiceId) || comp.invoices[0] || null;
+    }
+
+    function recordAudit(category, entityId, rule, summary) {
+      const comp = getActiveCompany();
+      const user = getActiveUser();
+      const evt = {
+        id: `aud-` + Date.now() + `-` + Math.floor(Math.random() * 1000),
+        timestamp: new Date().toISOString(),
+        actor: user.name,
+        role: user.roleLabel,
+        category: category,
+        entityId: entityId,
+        rule: rule,
+        summary: summary
+      };
+      comp.auditEvents.unshift(evt);
+    }
+
+    async function persistState() {
+      if (!window.notebookAppApi || typeof window.notebookAppApi.setAppState !== `function`) return;
+      try {
+        await window.notebookAppApi.setAppState({
+          version: 1,
+          companyId: appState.companyId,
+          userId: appState.userId,
+          screen: appState.screen,
+          selectedRequestId: appState.selectedRequestId,
+          selectedInvoiceId: appState.selectedInvoiceId,
+          mvp2Available: appState.mvp2Available,
+          companiesData: appState.companiesData
+        });
+      } catch (err) {
+        // Ignore persistence error when payload unavailable
+      }
+    }
+
+    function showToast(message, variant) {
+      const toast = document.getElementById(`app-toast`);
+      const text = document.getElementById(`app-toast-text`);
+      if (!toast || !text) return;
+      text.textContent = message;
+      toast.className = `app-toast is-visible` + (variant === `positive` ? ` is-positive` : variant === `error` ? ` is-error` : ``);
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        hideToast();
+      }, 3600);
+    }
+
+    function hideToast() {
+      const toast = document.getElementById(`app-toast`);
+      if (toast) toast.className = `app-toast`;
+    }
+
+    // =========================================================================
+    // 4. STATUS LABELS & NAVIGATION CONFIG
+    // =========================================================================
+    const STATUS_META = {
+      NEW: { label: `New Intake`, tagClass: `tag` },
+      ESTIMATED: { label: `Estimated`, tagClass: `tag` },
+      PENDING_FOREMAN: { label: `Foreman Review`, tagClass: `tag-warning` },
+      REVISION_NEEDED: { label: `Revision Needed`, tagClass: `tag-error` },
+      PENDING_MGMT: { label: `Mgmt Approval`, tagClass: `tag-warning` },
+      APPROVED: { label: `Quote Approved`, tagClass: `tag-positive` },
+      DISPATCHED: { label: `Dispatched (SMS)`, tagClass: `tag` },
+      IN_PROGRESS: { label: `On Site / Active`, tagClass: `tag-warning` },
+      READY_FOR_REVIEW: { label: `Ready for QA`, tagClass: `tag-warning` },
+      COMPLETED: { label: `Completed`, tagClass: `tag-positive` },
+      INVOICED: { label: `Invoiced`, tagClass: `tag-positive` }
+    };
+
+    const SCREEN_TITLES = {
+      login: `HerOps Sign-In`,
+      dashboard: `Operations Dashboard`,
+      requests: `Job Requests`,
+      "request-detail": `Request Details`,
+      estimate: `Scope & Estimate Review`,
+      approvals: `Approval Workflow`,
+      schedule: `Schedule & Dispatch`,
+      crews: `Crew Assignments`,
+      "time-entry": `Job Progress & Time`,
+      completion: `Completion Review`,
+      invoice: `Invoice Preview`,
+      audit: `Audit & Activity History`
+    };
+
+    const WORKFLOW_STEPS = [
+      { num: `01`, label: `Login & Company`, screen: `login` },
+      { num: `02`, label: `Operations Dashboard`, screen: `dashboard` },
+      { num: `03`, label: `Job Request Intake`, screen: `requests` },
+      { num: `04`, label: `Scope & Estimate`, screen: `estimate` },
+      { num: `05`, label: `Foreman & Mgmt Approval`, screen: `approvals` },
+      { num: `06`, label: `Schedule & Dispatch`, screen: `schedule` },
+      { num: `07`, label: `Crew & Time Entry`, screen: `time-entry` },
+      { num: `08`, label: `Completion Review`, screen: `completion` },
+      { num: `09`, label: `Invoice Preview`, screen: `invoice` },
+      { num: `10`, label: `Activity History`, screen: `audit` }
+    ];
+
+    const ALL_12_SCREENS = [
+      { id: `login`, label: `1. Login & Co.` },
+      { id: `dashboard`, label: `2. Dashboard` },
+      { id: `requests`, label: `3. Job Requests` },
+      { id: `request-detail`, label: `4. Request Detail` },
+      { id: `estimate`, label: `5. Scope & Est.` },
+      { id: `approvals`, label: `6. Approvals` },
+      { id: `schedule`, label: `7. Dispatch` },
+      { id: `crews`, label: `8. Crews` },
+      { id: `time-entry`, label: `9. Time & SMS` },
+      { id: `completion`, label: `10. Completion` },
+      { id: `invoice`, label: `11. Invoice` },
+      { id: `audit`, label: `12. Activity Log` }
+    ];
+
+    function navigateTo(screenId, reqId, invId) {
+      if (reqId) appState.selectedRequestId = reqId;
+      if (invId) appState.selectedInvoiceId = invId;
+      if (appState.screen !== screenId) {
+        appState.historyStack.push(appState.screen);
+        if (appState.historyStack.length > 20) appState.historyStack.shift();
+      }
+      appState.screen = screenId;
+      closeSheet();
+      renderApp();
+      persistState();
+      const content = document.getElementById(`app-content`);
+      if (content) content.scrollTop = 0;
+    }
+
+    function goBack() {
+      if (appState.historyStack.length > 0) {
+        appState.screen = appState.historyStack.pop();
+      } else {
+        appState.screen = `dashboard`;
+      }
+      renderApp();
+      persistState();
+    }
+
+    // =========================================================================
+    // 5. CONTEXT SWITCHING & DEMO CONTROLS
+    // =========================================================================
+    function switchCompany(companyId, preferredRole) {
+      if (!appState.companiesData[companyId]) return;
+      appState.companyId = companyId;
+      const comp = getActiveCompany();
+      const matched = preferredRole ? comp.users.find((u) => u.role === preferredRole) : comp.users[0];
+      appState.userId = matched ? matched.id : comp.users[0].id;
+      appState.selectedRequestId = comp.requests[0] ? comp.requests[0].id : null;
+      appState.selectedInvoiceId = comp.invoices[0] ? comp.invoices[0].id : null;
+      appState.requestFilter = `ALL`;
+      appState.auditFilter = `ALL`;
+      showToast(`Company scope switched: ` + comp.name, `positive`);
+      renderApp();
+      persistState();
+    }
+
+    function switchUser(userId, silent) {
+      const comp = getActiveCompany();
+      const u = comp.users.find((item) => item.id === userId);
+      if (!u) return;
+      appState.userId = u.id;
+      if (!silent) {
+        showToast(`Active persona: ` + u.name + ` (` + u.roleLabel + `)`, `positive`);
+      }
+      renderApp();
+      persistState();
+    }
+
+    function switchRoleQuick(roleCode) {
+      const comp = getActiveCompany();
+      const u = comp.users.find((item) => item.role === roleCode);
+      if (!u) return;
+      appState.userId = u.id;
+      showToast(`Switched to ` + u.name + ` (` + u.roleLabel + `)`, `positive`);
+      renderApp();
+      persistState();
+    }
+
+    function switchCompanyFromControl(val) {
+      switchCompany(val);
+    }
+
+    function switchUserFromControl(val) {
+      switchUser(val);
+    }
+
+    function toggleMvp2Availability() {
+      appState.mvp2Available = !appState.mvp2Available;
+      showToast(
+        appState.mvp2Available
+          ? `MVP 2 AI & Geospatial providers online (advisory only)`
+          : `MVP 2 providers offline — manual geometry fallback active (REQ-007)`,
+        appState.mvp2Available ? `positive` : ``
+      );
+      renderApp();
+      persistState();
+    }
+
+    function handleResetDataset(btn) {
+      if (btn && btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        const span = btn.querySelector(`span`);
+        if (span) span.textContent = `Tap again to confirm reset`;
+        setTimeout(function () {
+          if (btn && btn.dataset.armed === `true`) {
+            btn.dataset.armed = `false`;
+            const sp = btn.querySelector(`span`);
+            if (sp) sp.textContent = `Reset Fictional Dataset`;
+          }
+        }, 4000);
+        return;
+      }
+      if (btn) {
+        btn.dataset.armed = `false`;
+        const span = btn.querySelector(`span`);
+        if (span) span.textContent = `Reset Fictional Dataset`;
+      }
+      appState = createInitialSeed();
+      closeSheet();
+      showToast(`Fictional dataset restored to clean baseline.`, `positive`);
+      renderApp();
+      persistState();
+    }
+
+    function exportAuditLog() {
+      const comp = getActiveCompany();
+      const rows = [[`Timestamp`, `Actor`, `Role`, `Category`, `Entity`, `Rule`, `Summary`]];
+      comp.auditEvents.forEach(function (ev) {
+        rows.push([
+          ev.timestamp,
+          ev.actor,
+          ev.role,
+          ev.category,
+          ev.entityId,
+          ev.rule,
+          `"` + String(ev.summary).replace(/"/g, `""`) + `"`
+        ]);
+      });
+      const csv = rows.map((r) => r.join(`,`)).join(`\n`);
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+        window.notebookAppApi.triggerFileDownload({
+          content: csv,
+          contentType: `text/csv`,
+          encoding: `UTF-8`,
+          filename: comp.id + `-audit-log.csv`
+        });
+        showToast(`Audit CSV exported for ` + comp.name, `positive`);
+      } else {
+        const blob = new Blob([csv], { type: `text/csv;charset=utf-8;` });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement(`a`);
+        a.href = url;
+        a.download = comp.id + `-audit-log.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Audit CSV downloaded.`, `positive`);
+      }
+    }
+
+    // =========================================================================
+    // 6. BOTTOM SHEET MODAL HELPERS
+    // =========================================================================
+    function openSheet(kicker, title, bodyHtml) {
+      const backdrop = document.getElementById(`sheet-backdrop`);
+      const kickerEl = document.getElementById(`sheet-kicker`);
+      const titleEl = document.getElementById(`sheet-title`);
+      const bodyEl = document.getElementById(`sheet-body`);
+      if (!backdrop || !bodyEl) return;
+      if (kickerEl) kickerEl.textContent = kicker;
+      if (titleEl) titleEl.textContent = title;
+      bodyEl.innerHTML = bodyHtml;
+      backdrop.classList.add(`is-open`);
+      refreshIcons();
+    }
+
+    function closeSheet() {
+      const backdrop = document.getElementById(`sheet-backdrop`);
+      if (backdrop) backdrop.classList.remove(`is-open`);
+    }
+
+    function handleBackdropClick(e) {
+      const backdrop = document.getElementById(`sheet-backdrop`);
+      if (e.target === backdrop) closeSheet();
+    }
+
+    function openDemoSheet() {
+      const comp = getActiveCompany();
+      const user = getActiveUser();
+      const compOpts = Object.values(appState.companiesData).map((c) =>
+        `<option value="` + c.id + `" ` + (c.id === comp.id ? `selected` : ``) + `>` + escapeHtml(c.name) + `</option>`
+      ).join(``);
+      const userOpts = comp.users.map((u) =>
+        `<option value="` + u.id + `" ` + (u.id === user.id ? `selected` : ``) + `>` + escapeHtml(u.name + ` — ` + u.roleLabel) + `</option>`
+      ).join(``);
+      const screenBtns = ALL_12_SCREENS.map((s) =>
+        `<button type="button" class="screen-jump-btn ` + (appState.screen === s.id ? `is-active` : ``) + `" onclick="navigateTo('` + s.id + `')">` + s.label + `</button>`
+      ).join(``);
+
+      const html = `
+        <div class="field-group">
+          <label class="field-label" for="sheet-company-select">Company Scope (RULE-003)</label>
+          <select class="field-select" id="sheet-company-select" onchange="switchCompanyFromControl(this.value); openDemoSheet();">` + compOpts + `</select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="sheet-user-select">Active Persona / Role</label>
+          <select class="field-select" id="sheet-user-select" onchange="switchUserFromControl(this.value); openDemoSheet();">` + userOpts + `</select>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <div class="mono-label">MVP 2 AI &amp; Geo Providers</div>
+            <div class="helper-text">` + (appState.mvp2Available ? `Online (Advisory Only)` : `Offline — Manual Fallback (REQ-007)`) + `</div>
+          </div>
+          <button type="button" class="toggle-btn ` + (appState.mvp2Available ? `is-on` : ``) + `" onclick="toggleMvp2Availability(); openDemoSheet();">` + (appState.mvp2Available ? `Online` : `Offline`) + `</button>
+        </div>
+        <div class="field-group">
+          <div class="mono-label">Jump to Any Screen (12 Screens)</div>
+          <div class="screen-jump-grid">` + screenBtns + `</div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-tertiary btn-compact btn-full" onclick="handleResetDataset(this)">
+            <span>Reset Fictional Dataset</span>
+            <i data-lucide="rotate-ccw" width="16" height="16"></i>
+          </button>
+          <button type="button" class="btn btn-secondary btn-compact btn-full" onclick="exportAuditLog()">
+            <span>Export Audit Log (.csv)</span>
+            <i data-lucide="download" width="16" height="16"></i>
+          </button>
+        </div>
+      `;
+      openSheet(`Stakeholder Demo Layer`, `Simulation & Screen Switcher`, html);
+    }
+
+    function openNewRequestSheet() {
+      const user = getActiveUser();
+      if (user.role === `FIELD_WORKER`) {
+        showToast(`Field employees cannot create intake requests. Switch to Operations Manager.`, `error`);
+        return;
+      }
+      const catOpts = Object.values(WORK_CATEGORIES).map((c) =>
+        `<option value="` + c.id + `">` + escapeHtml(c.label) + `</option>`
+      ).join(``);
+
+      const html = `
+        <div class="field-group">
+          <label class="field-label" for="new-req-title">Project / Job Title *</label>
+          <input class="field-input" id="new-req-title" type="text" placeholder="e.g., Willow Bend Culvert & Driveway Prep">
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="new-req-customer">Customer / Account *</label>
+          <input class="field-input" id="new-req-customer" type="text" placeholder="e.g., Ridgeway Builders LLC">
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="new-req-address">Site Address &amp; City *</label>
+          <input class="field-input" id="new-req-address" type="text" placeholder="e.g., 512 Willow Bend Rd, Frisco, TX">
+        </div>
+        <div class="field-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="new-req-category">Work Category</label>
+            <select class="field-select" id="new-req-category">` + catOpts + `</select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="new-req-source">Intake Source</label>
+            <select class="field-select" id="new-req-source">
+              <option value="PHONE">Phone Call</option>
+              <option value="EMAIL">Email</option>
+              <option value="WEB_FORM">Web Intake</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="new-req-len">Length (ft)</label>
+            <input class="field-input" id="new-req-len" type="number" min="5" max="2000" value="75">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="new-req-wid">Width (ft)</label>
+            <input class="field-input" id="new-req-wid" type="number" min="4" max="500" value="18">
+          </div>
+        </div>
+        <div class="field-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="new-req-depth">Cut / Fill Depth (in)</label>
+            <input class="field-input" id="new-req-depth" type="number" min="1" max="48" value="8">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="new-req-haul">Haul Loads</label>
+            <input class="field-input" id="new-req-haul" type="number" min="0" max="30" value="2">
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="new-req-notes">Site Conditions &amp; Scope Notes</label>
+          <textarea class="field-textarea" id="new-req-notes" placeholder="Access width, gate clearance, grade notes..."></textarea>
+        </div>
+        <div id="new-req-error" class="helper-text" style="color: var(--error); display: none;"></div>
+        <button type="button" class="btn btn-primary btn-full" onclick="submitNewRequest()">
+          <span>Create Job Request</span>
+          <i data-lucide="plus" width="18" height="18"></i>
+        </button>
+      `;
+      openSheet(`Job Request Intake`, `New Field Request`, html);
+    }
+
+    function submitNewRequest() {
+      const titleEl = document.getElementById(`new-req-title`);
+      const custEl = document.getElementById(`new-req-customer`);
+      const addrEl = document.getElementById(`new-req-address`);
+      const catEl = document.getElementById(`new-req-category`);
+      const srcEl = document.getElementById(`new-req-source`);
+      const lenEl = document.getElementById(`new-req-len`);
+      const widEl = document.getElementById(`new-req-wid`);
+      const depEl = document.getElementById(`new-req-depth`);
+      const haulEl = document.getElementById(`new-req-haul`);
+      const notesEl = document.getElementById(`new-req-notes`);
+      const errEl = document.getElementById(`new-req-error`);
+
+      const title = titleEl ? titleEl.value.trim() : ``;
+      const customer = custEl ? custEl.value.trim() : ``;
+      const address = addrEl ? addrEl.value.trim() : ``;
+
+      if (title.length < 3 || customer.length < 2 || address.length < 4) {
+        if (errEl) {
+          errEl.style.display = `block`;
+          errEl.textContent = `Enter a job title (3+ chars), customer name, and site address.`;
+        }
+        return;
+      }
+
+      const comp = getActiveCompany();
+      const nextNum = 2042 + comp.requests.length;
+      const reqId = `req-` + Date.now();
+      const reqNum = `REQ-` + nextNum;
+
+      const newReq = {
+        id: reqId,
+        requestNumber: reqNum,
+        title: title,
+        customerName: customer,
+        siteAddress: address,
+        source: srcEl ? srcEl.value : `PHONE`,
+        categoryId: catEl ? catEl.value : `DRIVEWAY_GRAVEL`,
+        status: `NEW`,
+        turnaroundMins: 12,
+        targetDate: `2026-12-18`,
+        notes: (notesEl && notesEl.value.trim()) ? notesEl.value.trim() : `Manual site measurements captured during intake.`,
+        inputs: {
+          lengthFt: Math.max(1, Number(lenEl ? lenEl.value : 75) || 75),
+          widthFt: Math.max(1, Number(widEl ? widEl.value : 18) || 18),
+          depthIn: Math.max(1, Number(depEl ? depEl.value : 8) || 8),
+          difficultyId: `STANDARD`,
+          haulLoads: Math.max(0, Number(haulEl ? haulEl.value : 2) || 0)
+        },
+        aiDraft: null,
+        estimate: null,
+        foremanApproval: { status: `PENDING`, by: null, at: null, notes: ``, checks: [false, false, false] },
+        managementApproval: { status: `PENDING`, by: null, at: null, notes: `` },
+        dispatch: null,
+        timeTracking: { clockInAt: null, clockOutAt: null, actualHours: 0, checklist: [false, false, false, false], fieldNotes: ``, photoTags: [] },
+        completion: { signedOffBy: null, signedOffAt: null, varianceNote: `` },
+        createdAt: new Date().toISOString()
+      };
+
+      comp.requests.unshift(newReq);
+      appState.selectedRequestId = reqId;
+      recordAudit(`REQUEST`, reqNum, `REQ-002`, `Created manual job intake "` + title + `" for ` + customer + `.`);
+      closeSheet();
+      showToast(`Created ` + reqNum + ` — ready for scope & estimate.`, `positive`);
+      navigateTo(`request-detail`, reqId);
+    }
+
+    // =========================================================================
+    // 7. WORKFLOW MUTATIONS & ENFORCED BUSINESS RULES
+    // =========================================================================
+    function updateRequestManualInput(field, rawValue) {
+      const req = getSelectedRequest();
+      if (!req) return;
+      if (field === `categoryId`) {
+        req.categoryId = rawValue;
+      } else if (field === `difficultyId`) {
+        req.inputs.difficultyId = rawValue;
+      } else {
+        const val = Number(rawValue);
+        if (!isNaN(val)) {
+          req.inputs[field] = Math.max(field === `haulLoads` ? 0 : 1, val);
+        }
+      }
+      // Live deterministic recalculation if estimate already initialized
+      if (req.estimate) {
+        req.estimate = computeDeterministicEstimate(
+          req.categoryId,
+          req.inputs.lengthFt,
+          req.inputs.widthFt,
+          req.inputs.depthIn,
+          req.inputs.difficultyId,
+          req.inputs.haulLoads
+        );
+      }
+      renderApp();
+      persistState();
+    }
+
+    function runAiAssistedScope() {
+      const req = getSelectedRequest();
+      if (!req) return;
+      if (!appState.mvp2Available) {
+        showToast(`MVP 2 AI provider unavailable — manual site geometry fallback active (REQ-007).`, `error`);
+        recordAudit(`ESTIMATE`, req.requestNumber, `REQ-007`, `AI provider offline; user continued with manual site inputs.`);
+        renderApp();
+        persistState();
+        return;
+      }
+      const cat = WORK_CATEGORIES[req.categoryId] || WORK_CATEGORIES.DRIVEWAY_GRAVEL;
+      req.aiDraft = {
+        generatedAt: new Date().toISOString(),
+        suggestedItems: [
+          `Excavate & prep ` + (req.inputs.lengthFt * req.inputs.widthFt).toLocaleString() + ` sq ft footprint to ` + req.inputs.depthIn + ` in target depth`,
+          `Stage ` + cat.materialName + ` and verify haul staging clearance`,
+          `Advisory note: Confirm underground utility locate flags before mobilization`
+        ]
+      };
+      if (!req.estimate) {
+        req.estimate = computeDeterministicEstimate(
+          req.categoryId,
+          req.inputs.lengthFt,
+          req.inputs.widthFt,
+          req.inputs.depthIn,
+          req.inputs.difficultyId,
+          req.inputs.haulLoads
+        );
+        req.status = `ESTIMATED`;
+      }
+      recordAudit(`ESTIMATE`, req.requestNumber, `RULE-001`, `MVP 2 advisory AI scope draft generated; dollar amounts computed solely by fixed rules.`);
+      showToast(`Advisory AI scope drafted (RULE-001 enforced on amounts).`, `positive`);
+      renderApp();
+      persistState();
+    }
+
+    function calculateAndOpenEstimate() {
+      const req = getSelectedRequest();
+      if (!req) return;
+      req.estimate = computeDeterministicEstimate(
+        req.categoryId,
+        req.inputs.lengthFt,
+        req.inputs.widthFt,
+        req.inputs.depthIn,
+        req.inputs.difficultyId,
+        req.inputs.haulLoads
+      );
+      if (req.status === `NEW`) req.status = `ESTIMATED`;
+      recordAudit(`ESTIMATE`, req.requestNumber, `RULE-001`, `Deterministic estimate calculated: ` + formatCurrency(req.estimate.totalCents) + ` (` + req.estimate.ruleVersion + `).`);
+      navigateTo(`estimate`, req.id);
+    }
+
+    function submitEstimateForForeman() {
+      const req = getSelectedRequest();
+      if (!req) return;
+      if (!req.estimate) {
+        req.estimate = computeDeterministicEstimate(
+          req.categoryId,
+          req.inputs.lengthFt,
+          req.inputs.widthFt,
+          req.inputs.depthIn,
+          req.inputs.difficultyId,
+          req.inputs.haulLoads
+        );
+      }
+      req.status = `PENDING_FOREMAN`;
+      req.foremanApproval.status = `PENDING`;
+      req.managementApproval.status = `PENDING`;
+      recordAudit(`APPROVAL`, req.requestNumber, `REQ-003`, `Estimate (` + formatCurrency(req.estimate.totalCents) + `) submitted for Foreman review.`);
+      showToast(`Submitted ` + req.requestNumber + ` for Foreman review.`, `positive`);
+      navigateTo(`approvals`, req.id);
+    }
+
+    function toggleForemanCheck(idx) {
+      const req = getSelectedRequest();
+      if (!req) return;
+      req.foremanApproval.checks[idx] = !req.foremanApproval.checks[idx];
+      renderApp();
+      persistState();
+    }
+
+    function updateForemanNotes(val) {
+      const req = getSelectedRequest();
+      if (!req) return;
+      req.foremanApproval.notes = val;
+      persistState();
+    }
+
+    function approveAsForeman() {
+      const req = getSelectedRequest();
+      const user = getActiveUser();
+      if (!req) return;
+      if (user.role !== `FOREMAN`) {
+        showToast(`Only a Foreman can complete Step 1 review (RULE-002).`, `error`);
+        return;
+      }
+      req.foremanApproval.status = `APPROVED`;
+      req.foremanApproval.by = user.name;
+      req.foremanApproval.at = new Date().toISOString();
+      if (!req.foremanApproval.notes) req.foremanApproval.notes = `Site geometry and labor assumptions verified by field lead.`;
+      req.foremanApproval.checks = [true, true, true];
+      req.status = `PENDING_MGMT`;
+      recordAudit(`APPROVAL`, req.requestNumber, `RULE-002`, `Foreman review approved by ` + user.name + `; unlocked Management approval gate.`);
+      showToast(`Foreman review approved. Management gate unlocked.`, `positive`);
+      renderApp();
+      persistState();
+    }
+
+    function requestRevisionAsForeman() {
+      const req = getSelectedRequest();
+      const user = getActiveUser();
+      if (!req) return;
+      if (user.role !== `FOREMAN`) {
+        showToast(`Switch to Foreman role to request estimate revision.`, `error`);
+        return;
+      }
+      req.foremanApproval.status = `REVISION_NEEDED`;
+      req.foremanApproval.by = user.name;
+      req.foremanApproval.at = new Date().toISOString();
+      req.status = `REVISION_NEEDED`;
+      recordAudit(`APPROVAL`, req.requestNumber, `REQ-003`, `Foreman ` + user.name + ` requested estimate revision.`);
+      showToast(`Returned to Estimator for revision.`, ``);
+      renderApp();
+      persistState();
+    }
+
+    function approveAsManagement() {
+      const req = getSelectedRequest();
+      const user = getActiveUser();
+      if (!req) return;
+      if (req.foremanApproval.status !== `APPROVED`) {
+        recordAudit(`APPROVAL`, req.requestNumber, `RULE-002`, `Blocked Management approval attempt — Foreman review must precede Management approval.`);
+        showToast(`Blocked by RULE-002: Foreman review must complete before Management approval.`, `error`);
+        renderApp();
+        return;
+      }
+      if (user.role !== `OWNER`) {
+        showToast(`Only Owner / Executive may issue final Management quote approval.`, `error`);
+        return;
+      }
+      req.managementApproval.status = `APPROVED`;
+      req.managementApproval.by = user.name;
+      req.managementApproval.at = new Date().toISOString();
+      req.managementApproval.notes = `Quote committed at ` + formatCurrency(req.estimate ? req.estimate.totalCents : 0) + `.`;
+      req.status = `APPROVED`;
+      recordAudit(`APPROVAL`, req.requestNumber, `RULE-002`, `Management quote approval granted by ` + user.name + `; ready for Scheduling & Dispatch.`);
+      showToast(`Quote approved by Management! Ready to schedule.`, `positive`);
+      renderApp();
+      persistState();
+    }
+
+    function dispatchJobFromSchedule(reqId) {
+      const comp = getActiveCompany();
+      const req = comp.requests.find((r) => r.id === reqId);
+      const user = getActiveUser();
+      if (!req) return;
+
+      if (user.role === `FIELD_WORKER`) {
+        showToast(`Field employees cannot dispatch jobs. Switch to Operations Manager.`, `error`);
+        return;
+      }
+
+      // Idempotent retry check (RULE-005, REQ-009)
+      if (req.dispatch && req.status === `DISPATCHED`) {
+        recordAudit(`DISPATCH`, req.requestNumber, `RULE-005`, `Idempotent dispatch guard prevented duplicate assignment for ` + req.dispatch.assignmentId + `.`);
+        showToast(`Idempotent guard (RULE-005): Assignment ` + req.dispatch.assignmentId + ` already dispatched.`, ``);
+        openSmsPreviewSheet(req.id);
+        renderApp();
+        persistState();
+        return;
+      }
+
+      const crewSel = document.getElementById(`sched-crew-select`);
+      const dateInp = document.getElementById(`sched-date-input`);
+      const shiftSel = document.getElementById(`sched-shift-select`);
+      const crew = comp.crews.find((c) => c.id === (crewSel ? crewSel.value : ``)) || comp.crews[0];
+      const fieldWorker = comp.users.find((u) => u.role === `FIELD_WORKER`) || comp.users[0];
+
+      const token = `tok_` + Math.random().toString(16).slice(2, 10);
+      const asnId = `ASN-` + (9015 + comp.requests.length);
+      req.dispatch = {
+        assignmentId: asnId,
+        crewId: crew.id,
+        crewName: crew.name,
+        workerId: fieldWorker.id,
+        workerName: fieldWorker.name,
+        equipment: crew.equipment,
+        scheduledDate: (dateInp && dateInp.value) ? dateInp.value : req.targetDate,
+        shiftWindow: (shiftSel && shiftSel.value) ? shiftSel.value : `07:00 – 15:30`,
+        dispatchedAt: new Date().toISOString(),
+        smsToken: token,
+        smsExpiresAt: new Date(Date.now() + 4 * 3600000).toISOString(),
+        smsTokenUsed: false
+      };
+      req.status = `DISPATCHED`;
+      appState.selectedRequestId = req.id;
+
+      recordAudit(`DISPATCH`, req.requestNumber, `REQ-005`, `Dispatched ` + asnId + ` to ` + fieldWorker.name + ` with single-use SMS token ` + token + `.`);
+      showToast(`Job dispatched! Single-use SMS check-in link issued.`, `positive`);
+      renderApp();
+      persistState();
+      openSmsPreviewSheet(req.id);
+    }
+
+    function openSmsPreviewSheet(reqId) {
+      const comp = getActiveCompany();
+      const req = comp.requests.find((r) => r.id === reqId);
+      if (!req || !req.dispatch) return;
+      const d = req.dispatch;
+      const html = `
+        <div class="strip strip-positive">
+          <i data-lucide="message-square" width="18" height="18"></i>
+          <div>
+            <strong>Simulated SMS Dispatch (REQ-005)</strong><br>
+            Short-lived, single-use signed check-in token bound to worker, company, and assignment. No separate login required.
+          </div>
+        </div>
+        <div class="layer">
+          <div class="record-card-top">
+            <span class="mono-label">To: ` + escapeHtml(d.workerName) + `</span>
+            <span class="tag ` + (d.smsTokenUsed ? `tag-neutral` : `tag-positive`) + `">` + (d.smsTokenUsed ? `Token Consumed` : `Single-Use Active`) + `</span>
+          </div>
+          <p style="margin: 0; font-size: 0.9375rem;">
+            <strong>HerOps Dispatch (` + escapeHtml(comp.name) + `):</strong> You are assigned to <strong>` + escapeHtml(req.requestNumber) + ` — ` + escapeHtml(req.title) + `</strong> at ` + escapeHtml(req.siteAddress) + ` (` + escapeHtml(d.scheduledDate) + `, ` + escapeHtml(d.shiftWindow) + `).
+          </p>
+          <div class="layer-bordered" style="margin-top: var(--space-xs);">
+            <span class="mono-label">Signed Check-In Path</span>
+            <span class="mono-value">/check-in/` + escapeHtml(d.smsToken) + `</span>
+            <span class="helper-text">Assignment: ` + escapeHtml(d.assignmentId) + ` · Expires: ` + formatShortTime(d.smsExpiresAt) + `</span>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary btn-full" onclick="openCheckInFromSms('` + req.id + `')">
+          <span>Open Worker SMS Check-In</span>
+          <i data-lucide="arrow-right" width="18" height="18"></i>
+        </button>
+      `;
+      openSheet(`SMS Check-In Simulation`, `Worker Arrival Link`, html);
+    }
+
+    function openCheckInFromSms(reqId) {
+      appState.selectedRequestId = reqId;
+      closeSheet();
+      navigateTo(`time-entry`, reqId);
+    }
+
+    function workerClockIn(reqId) {
+      const comp = getActiveCompany();
+      const req = comp.requests.find((r) => r.id === reqId);
+      if (!req || !req.dispatch) return;
+      if (req.timeTracking.clockInAt) {
+        showToast(`Worker already clocked in for ` + req.requestNumber + `.`, ``);
+        return;
+      }
+      req.dispatch.smsTokenUsed = true;
+      req.timeTracking.clockInAt = new Date().toISOString();
+      req.status = `IN_PROGRESS`;
+      recordAudit(`TIME`, req.requestNumber, `REQ-005`, `SMS token ` + req.dispatch.smsToken + ` verified & consumed; ` + req.dispatch.workerName + ` clocked in on site.`);
+      showToast(`SMS token verified. Clocked in on site!`, `positive`);
+      renderApp();
+      persistState();
+    }
+
+    function toggleFieldChecklist(idx) {
+      const req = getSelectedRequest();
+      if (!req) return;
+      req.timeTracking.checklist[idx] = !req.timeTracking.checklist[idx];
+      renderApp();
+      persistState();
+    }
+
+    function updateFieldNotes(val) {
+      const req = getSelectedRequest();
+      if (!req) return;
+      req.timeTracking.fieldNotes = val;
+      persistState();
+    }
+
+    function addSimulatedPhotoTag() {
+      const req = getSelectedRequest();
+      if (!req) return;
+      const idx = req.timeTracking.photoTags.length + 1;
+      req.timeTracking.photoTags.push(`site-progress-0` + idx + `.meta`);
+      recordAudit(`TIME`, req.requestNumber, `REQ-004`, `Field progress photo metadata tag logged (site-progress-0` + idx + `.meta).`);
+      showToast(`Progress photo metadata attached.`, `positive`);
+      renderApp();
+      persistState();
+    }
+
+    function workerClockOut(reqId) {
+      const comp = getActiveCompany();
+      const req = comp.requests.find((r) => r.id === reqId);
+      if (!req) return;
+      if (!req.timeTracking.clockInAt) {
+        showToast(`Clock in via SMS link before clocking out.`, `error`);
+        return;
+      }
+      req.timeTracking.clockOutAt = new Date().toISOString();
+      const estHrs = req.estimate ? req.estimate.laborHours : 7.5;
+      req.timeTracking.actualHours = Math.max(1.5, Math.round((estHrs * 0.96) * 10) / 10);
+      req.status = `READY_FOR_REVIEW`;
+      recordAudit(`TIME`, req.requestNumber, `REQ-005`, `Clock-out recorded (` + req.timeTracking.actualHours + ` crew hrs logged). Ready for completion QA.`);
+      showToast(`Clock-out recorded. Ready for Completion Review.`, `positive`);
+      navigateTo(`completion`, req.id);
+    }
+
+    function completeJobAndGenerateInvoice(reqId) {
+      const comp = getActiveCompany();
+      const req = comp.requests.find((r) => r.id === reqId);
+      const user = getActiveUser();
+      if (!req) return;
+
+      if (user.role === `FIELD_WORKER`) {
+        showToast(`Foreman, Ops Manager, or Admin must sign off completion.`, `error`);
+        return;
+      }
+
+      // Idempotent invoice check (RULE-005)
+      const existingInv = comp.invoices.find((inv) => inv.requestId === req.id);
+      if (existingInv) {
+        recordAudit(`INVOICE`, existingInv.invoiceNumber, `RULE-005`, `Idempotent guard prevented duplicate invoice for ` + req.requestNumber + `.`);
+        navigateTo(`invoice`, req.id, existingInv.id);
+        return;
+      }
+
+      const est = req.estimate || computeDeterministicEstimate(
+        req.categoryId,
+        req.inputs.lengthFt,
+        req.inputs.widthFt,
+        req.inputs.depthIn,
+        req.inputs.difficultyId,
+        req.inputs.haulLoads
+      );
+      req.estimate = est;
+      req.completion.signedOffBy = user.name;
+      req.completion.signedOffAt = new Date().toISOString();
+      req.completion.varianceNote = `Actual logged hours (` + (req.timeTracking.actualHours || est.laborHours) + ` hrs) reconciled against deterministic estimate (` + est.laborHours + ` hrs).`;
+      req.status = `COMPLETED`;
+
+      const invNum = `INV-` + (5012 + comp.invoices.length);
+      const newInv = {
+        id: `inv-` + Date.now(),
+        invoiceNumber: invNum,
+        requestId: req.id,
+        requestNumber: req.requestNumber,
+        customerName: req.customerName,
+        title: req.title,
+        status: `DRAFT`,
+        amountCents: est.totalCents,
+        preparedBy: user.name,
+        preparedAt: new Date().toISOString(),
+        releasedBy: null,
+        releasedAt: null,
+        lineItems: [
+          { label: est.materialName + ` (` + est.materialQty + ` ` + est.materialUnit + `)`, amountCents: est.materialCents },
+          { label: `Field Labor (` + est.laborHours + ` hrs fixed-rule base)`, amountCents: est.laborCents },
+          { label: `Equipment Operation (` + est.equipHours + ` hrs)`, amountCents: est.equipCents },
+          { label: `Haul-Away (` + est.haulLoads + ` loads)`, amountCents: est.haulCents },
+          { label: `Standard Contingency (8%)`, amountCents: est.contingencyCents }
+        ]
+      };
+      comp.invoices.unshift(newInv);
+      appState.selectedInvoiceId = newInv.id;
+
+      recordAudit(`INVOICE`, invNum, `RULE-004`, `Completion signed off by ` + user.name + `; draft invoice ` + invNum + ` (` + formatCurrency(newInv.amountCents) + `) created awaiting authorized release.`);
+      showToast(`Generated draft ` + invNum + ` — authorized release required.`, `positive`);
+      navigateTo(`invoice`, req.id, newInv.id);
+    }
+
+    function releaseInvoice(invId) {
+      const comp = getActiveCompany();
+      const inv = comp.invoices.find((i) => i.id === invId);
+      const user = getActiveUser();
+      if (!inv) return;
+
+      if (inv.status === `RELEASED`) {
+        recordAudit(`INVOICE`, inv.invoiceNumber, `RULE-005`, `Idempotent guard prevented duplicate release of ` + inv.invoiceNumber + `.`);
+        showToast(`Invoice ` + inv.invoiceNumber + ` is already released.`, ``);
+        return;
+      }
+
+      // RULE-004: Authorized human approval required (Owner / Executive)
+      if (user.role !== `OWNER`) {
+        recordAudit(`INVOICE`, inv.invoiceNumber, `RULE-004`, `Blocked invoice release by ` + user.roleLabel + ` — requires Owner / Executive authorization.`);
+        showToast(`Blocked by RULE-004: Invoice release requires Owner / Executive approval.`, `error`);
+        renderApp();
+        return;
+      }
+
+      inv.status = `RELEASED`;
+      inv.releasedBy = user.name;
+      inv.releasedAt = new Date().toISOString();
+      const linkedReq = comp.requests.find((r) => r.id === inv.requestId);
+      if (linkedReq) linkedReq.status = `INVOICED`;
+
+      recordAudit(`INVOICE`, inv.invoiceNumber, `RULE-004`, `Invoice ` + inv.invoiceNumber + ` (` + formatCurrency(inv.amountCents) + `) released by authorized approver ` + user.name + `.`);
+      showToast(`Invoice ` + inv.invoiceNumber + ` authorized & released!`, `positive`);
+      renderApp();
+      persistState();
+    }
+
+    // =========================================================================
+    // 8. SCREEN RENDERERS (ALL 12 SCREENS)
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str || ``)
+        .replace(/&/g, `&amp;`)
+        .replace(/</g, `&lt;`)
+        .replace(/>/g, `&gt;`)
+        .replace(/"/g, `&quot;`);
+    }
+
+    function statusTagHtml(statusCode) {
+      const meta = STATUS_META[statusCode] || { label: statusCode, tagClass: `tag-neutral` };
+      return `<span class="tag ` + meta.tagClass + `">` + escapeHtml(meta.label) + `</span>`;
+    }
+
+    function renderSiteGeometrySvg(inputs) {
+      const len = Math.max(10, Number(inputs.lengthFt) || 80);
+      const wid = Math.max(6, Number(inputs.widthFt) || 16);
+      const ratio = Math.min(3.5, Math.max(0.4, len / wid));
+      let boxW = 220;
+      let boxH = Math.round(boxW / ratio);
+      if (boxH > 92) {
+        boxH = 92;
+        boxW = Math.round(boxH * ratio);
+      }
+      const x = Math.round((320 - boxW) / 2);
+      const y = Math.round((130 - boxH) / 2);
+      return `
+        <svg class="geometry-svg" viewBox="0 0 320 140" aria-hidden="true">
+          <rect x="0" y="0" width="320" height="140" fill="var(--surface-container-low)"/>
+          <line x1="0" y1="35" x2="320" y2="35" stroke="var(--outline-variant)" stroke-width="1"/>
+          <line x1="0" y1="70" x2="320" y2="70" stroke="var(--outline-variant)" stroke-width="1"/>
+          <line x1="0" y1="105" x2="320" y2="105" stroke="var(--outline-variant)" stroke-width="1"/>
+          <rect x="` + x + `" y="` + y + `" width="` + boxW + `" height="` + boxH + `" fill="var(--primary-container)" stroke="var(--primary)" stroke-width="2"/>
+          <text x="160" y="` + (y - 6) + `" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--on-surface)">LENGTH: ` + len + ` FT</text>
+          <text x="` + (x + boxW + 8) + `" y="` + (y + boxH / 2 + 4) + `" text-anchor="start" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--on-surface)">` + wid + ` FT</text>
+          <text x="160" y="` + (y + boxH / 2 + 4) + `" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="var(--on-primary-container)">` + (len * wid).toLocaleString() + ` SQ FT · ` + inputs.depthIn + ` IN</text>
+        </svg>
+      `;
+    }
+
+    // SCREEN 1: Login & Company Selection
+    function renderLoginScreen() {
+      const comp = getActiveCompany();
+      const user = getActiveUser();
+
+      const compCards = Object.values(appState.companiesData).map((c) => {
+        const active = c.id === comp.id;
+        return `
+          <button type="button" class="record-card ` + (active ? `is-highlighted` : ``) + `" onclick="switchCompany('` + c.id + `')">
+            <div class="record-card-top">
+              <span class="mono-label">` + escapeHtml(c.city) + `</span>
+              ` + (active ? `<span class="tag">Active Scope</span>` : `<span class="tag tag-neutral">Isolated Tenant</span>`) + `
+            </div>
+            <div class="record-card-title">` + escapeHtml(c.name) + `</div>
+            <div class="record-card-meta">` + escapeHtml(c.trade) + ` · ` + c.requests.length + ` jobs</div>
+          </button>
+        `;
+      }).join(``);
+
+      const userCards = comp.users.map((u) => {
+        const active = u.id === user.id;
+        return `
+          <button type="button" class="record-card ` + (active ? `is-highlighted` : ``) + `" onclick="switchUser('` + u.id + `', true)">
+            <div class="record-card-top">
+              <span class="mono-label">` + escapeHtml(u.roleLabel) + `</span>
+              ` + (active ? `<span class="tag tag-positive">Selected</span>` : ``) + `
+            </div>
+            <div class="record-card-title">` + escapeHtml(u.name) + `</div>
+            <div class="record-card-meta">` + escapeHtml(u.email) + `</div>
+          </button>
+        `;
+      }).join(``);
+
+      return `
+        <div class="layer">
+          <div class="mono-label">Tenant-Ready Prototype · REQ-001 / REQ-008</div>
+          <h2 class="headline">Sign in to <strong>HerOps</strong></h2>
+          <p class="helper-text">
+            Each login resolves to one company membership. Records, crews, invoices, and audit events stay strictly isolated per company (RULE-003).
+          </p>
+        </div>
+
+        <div class="field-group">
+          <div class="mono-label">1. Select Company Workspace</div>
+          ` + compCards + `
+        </div>
+
+        <div class="field-group">
+          <div class="mono-label">2. Select User Persona (` + escapeHtml(comp.name) + `)</div>
+          ` + userCards + `
+        </div>
+
+        <button type="button" class="btn btn-primary btn-full" onclick="navigateTo('dashboard')">
+          <span>Enter Operations Dashboard as ` + escapeHtml(user.name) + `</span>
+          <i data-lucide="arrow-right" width="18" height="18"></i>
+        </button>
+
+        <div class="strip">
+          <i data-lucide="shield-alert" width="18" height="18"></i>
+          <div>Simulated authentication only. Production will resolve company scope from backend membership tokens (DEC-008).</div>
+        </div>
+      `;
+    }
+
+    // SCREEN 2: Operations Dashboard
+    function renderDashboardScreen() {
+      const comp = getActiveCompany();
+      const user = getActiveUser();
+      const reqs = comp.requests;
+      const invs = comp.invoices;
+
+      // Live-derived metrics from active company records
+      const openRequests = reqs.filter((r) => [`NEW`, `ESTIMATED`, `REVISION_NEEDED`].includes(r.status)).length;
+      const pendingApprovals = reqs.filter((r) => [`PENDING_FOREMAN`, `PENDING_MGMT`].includes(r.status)).length;
+      const activeDispatched = reqs.filter((r) => [`APPROVED`, `DISPATCHED`, `IN_PROGRESS`, `READY_FOR_REVIEW`].includes(r.status)).length;
+      const pipelineCents = reqs.reduce((acc, r) => acc + (r.estimate ? r.estimate.totalCents : 0), 0);
+      const releasedCents = invs.filter((i) => i.status === `RELEASED`).reduce((acc, i) => acc + i.amountCents, 0);
+      const draftInvCount = invs.filter((i) => i.status === `DRAFT`).length;
+      const avgTurnaround = reqs.length ? Math.round(reqs.reduce((a, r) => a + (r.turnaroundMins || 35), 0) / reqs.length) : 0;
+
+      // Role-aware priority queue
+      let queueItems = [];
+      if (user.role === `FOREMAN`) {
+        queueItems = reqs.filter((r) => [`PENDING_FOREMAN`, `READY_FOR_REVIEW`, `DISPATCHED`].includes(r.status));
+      } else if (user.role === `OWNER`) {
+        queueItems = reqs.filter((r) => [`PENDING_MGMT`, `COMPLETED`].includes(r.status));
+      } else if (user.role === `FIELD_WORKER`) {
+        queueItems = reqs.filter((r) => [`DISPATCHED`, `IN_PROGRESS`].includes(r.status));
+      } else if (user.role === `ACCOUNTING`) {
+        queueItems = reqs.filter((r) => [`COMPLETED`, `READY_FOR_REVIEW`, `INVOICED`].includes(r.status));
+      } else {
+        queueItems = reqs.filter((r) => r.status !== `INVOICED`);
+      }
+
+      const queueHtml = queueItems.length ? queueItems.slice(0, 4).map((r) => {
+        let targetScreen = `request-detail`;
+        if (r.status === `PENDING_FOREMAN` || r.status === `PENDING_MGMT`) targetScreen = `approvals`;
+        else if (r.status === `APPROVED`) targetScreen = `schedule`;
+        else if (r.status === `DISPATCHED` || r.status === `IN_PROGRESS`) targetScreen = `time-entry`;
+        else if (r.status === `READY_FOR_REVIEW`) targetScreen = `completion`;
+        else if (r.status === `COMPLETED`) targetScreen = `invoice`;
+        return `
+          <button type="button" class="record-card is-highlighted" onclick="navigateTo('` + targetScreen + `', '` + r.id + `')">
+            <div class="record-card-top">
+              <span class="mono-label">` + escapeHtml(r.requestNumber) + ` · ` + escapeHtml(r.customerName) + `</span>
+              ` + statusTagHtml(r.status) + `
+            </div>
+            <div class="record-card-title">` + escapeHtml(r.title) + `</div>
+            <div class="record-card-meta">
+              <span>` + escapeHtml(r.siteAddress) + `</span>
+              ` + (r.estimate ? `<span class="mono-value">` + formatCurrency(r.estimate.totalCents) + `</span>` : `<span>Needs estimate</span>`) + `
+            </div>
+          </button>
+        `;
+      }).join(``) : `<div class="layer"><p class="helper-text">No urgent items queued for ` + escapeHtml(user.roleLabel) + `. Inspect all job requests below.</p></div>`;
+
+      return `
+        <div class="layer">
+          <div class="record-card-top">
+            <span class="mono-label">` + escapeHtml(comp.name) + `</span>
+            <span class="tag">` + escapeHtml(user.roleLabel) + `</span>
+          </div>
+          <h2 class="headline">Good morning, <strong>` + escapeHtml(user.name) + `</strong></h2>
+          <p class="helper-text">Live operational metrics derived exclusively from your company workspace.</p>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-tile is-primary">
+            <span class="mono-label">Open Intake</span>
+            <span class="key-value">` + openRequests + `</span>
+            <span class="helper-text">New or unsubmitted</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="mono-label">Approval Gates</span>
+            <span class="key-value">` + pendingApprovals + `</span>
+            <span class="helper-text">Foreman / Mgmt review</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="mono-label">Active Dispatch</span>
+            <span class="key-value">` + activeDispatched + `</span>
+            <span class="helper-text">Scheduled &amp; on-site</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="mono-label">Pipeline Value</span>
+            <span class="key-value" style="font-size: 1.25rem;">` + formatCurrency(pipelineCents) + `</span>
+            <span class="helper-text">` + draftInvCount + ` draft inv · ` + formatCurrency(releasedCents) + ` released</span>
+          </div>
+        </div>
+
+        <div class="layer-bordered">
+          <div class="section-head">
+            <span class="mono-label">Turnaround Target (GOAL-001 · Proposed)</span>
+            <span class="tag tag-positive">` + avgTurnaround + `m avg</span>
+          </div>
+          <p class="helper-text">
+            Simulated turnaround from intake to dispatch vs. <strong>&lt; 60 min proposed target</strong> (baseline: ` + Math.round(comp.baselineMinutes / 60) + ` hrs manual handoff).
+          </p>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-compact" style="flex: 1;" onclick="openNewRequestSheet()">
+            <span>New Job Request</span>
+            <i data-lucide="plus" width="16" height="16"></i>
+          </button>
+          <button type="button" class="btn btn-secondary btn-compact" style="flex: 1;" onclick="navigateTo('crews')">
+            <span>Crew Roster</span>
+            <i data-lucide="users" width="16" height="16"></i>
+          </button>
+        </div>
+
+        <div class="section-head">
+          <h3 class="subhead">Priority Queue (` + escapeHtml(user.roleLabel) + `)</h3>
+          <button type="button" class="btn btn-ghost btn-compact" onclick="navigateTo('requests')">View all</button>
+        </div>
+        ` + queueHtml + `
+      `;
+    }
+
+    // SCREEN 3: Job Requests
+    function renderRequestsScreen() {
+      const comp = getActiveCompany();
+      const filter = appState.requestFilter || `ALL`;
+      const query = (appState.requestSearch || ``).toLowerCase().trim();
+
+      const chips = [
+        { id: `ALL`, label: `All (` + comp.requests.length + `)` },
+        { id: `NEW`, label: `Intake` },
+        { id: `PENDING`, label: `Approvals` },
+        { id: `ACTIVE`, label: `Dispatch / Field` },
+        { id: `BILLING`, label: `Done / Invoiced` }
+      ];
+
+      const filtered = comp.requests.filter((r) => {
+        if (filter === `NEW` && ![`NEW`, `ESTIMATED`, `REVISION_NEEDED`].includes(r.status)) return false;
+        if (filter === `PENDING` && ![`PENDING_FOREMAN`, `PENDING_MGMT`].includes(r.status)) return false;
+        if (filter === `ACTIVE` && ![`APPROVED`, `DISPATCHED`, `IN_PROGRESS`, `READY_FOR_REVIEW`].includes(r.status)) return false;
+        if (filter === `BILLING` && ![`COMPLETED`, `INVOICED`].includes(r.status)) return false;
+        if (query) {
+          const hay = (r.requestNumber + ` ` + r.title + ` ` + r.customerName + ` ` + r.siteAddress).toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      const listHtml = filtered.length ? filtered.map((r) => `
+        <button type="button" class="record-card ` + (r.id === appState.selectedRequestId ? `is-highlighted` : ``) + `" onclick="navigateTo('request-detail', '` + r.id + `')">
+          <div class="record-card-top">
+            <span class="mono-label">` + escapeHtml(r.requestNumber) + ` · ` + escapeHtml(r.source) + `</span>
+            ` + statusTagHtml(r.status) + `
+          </div>
+          <div class="record-card-title">` + escapeHtml(r.title) + `</div>
+          <div class="record-card-meta">
+            <span>` + escapeHtml(r.customerName) + `</span>
+            <span>·</span>
+            <span>` + escapeHtml(r.siteAddress) + `</span>
+          </div>
+          <div class="record-card-top" style="margin-top: 2px;">
+            <span class="helper-text">` + (WORK_CATEGORIES[r.categoryId] ? WORK_CATEGORIES[r.categoryId].label : r.categoryId) + `</span>
+            <span class="mono-value">` + (r.estimate ? formatCurrency(r.estimate.totalCents) : `Unestimated`) + `</span>
+          </div>
+        </button>
+      `).join(``) : `<div class="layer"><p class="helper-text">No job requests match this filter in ` + escapeHtml(comp.name) + `.</p></div>`;
+
+      return `
+        <div class="btn-row">
+          <div class="field-group" style="flex: 1;">
+            <label class="field-label" for="req-search-input">Search Requests (` + escapeHtml(comp.name) + `)</label>
+            <input class="field-input" id="req-search-input" type="search" value="` + escapeHtml(appState.requestSearch) + `" oninput="updateRequestSearch(this.value)" placeholder="REQ#, customer, city...">
+          </div>
+          <button type="button" class="btn btn-primary btn-compact" style="align-self: flex-end;" onclick="openNewRequestSheet()">
+            <span>New</span>
+            <i data-lucide="plus" width="16" height="16"></i>
+          </button>
+        </div>
+
+        <div class="chip-row">
+          ` + chips.map((c) =>
+            `<button type="button" class="chip ` + (filter === c.id ? `is-active` : ``) + `" onclick="setRequestFilter('` + c.id + `')">` + c.label + `</button>`
+          ).join(``) + `
+        </div>
+
+        ` + listHtml + `
+      `;
+    }
+
+    function setRequestFilter(f) {
+      appState.requestFilter = f;
+      renderApp();
+    }
+
+    function updateRequestSearch(val) {
+      appState.requestSearch = val;
+      renderApp();
+      const inp = document.getElementById(`req-search-input`);
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(val.length, val.length);
+      }
+    }
+
+    // SCREEN 4: Request Details
+    function renderRequestDetailScreen() {
+      const req = getSelectedRequest();
+      if (!req) return `<div class="layer"><p class="helper-text">Select a job request first.</p></div>`;
+
+      const catOpts = Object.values(WORK_CATEGORIES).map((c) =>
+        `<option value="` + c.id + `" ` + (c.id === req.categoryId ? `selected` : ``) + `>` + escapeHtml(c.label) + `</option>`
+      ).join(``);
+      const diffOpts = Object.values(DIFFICULTY_FACTORS).map((d) =>
+        `<option value="` + d.id + `" ` + (d.id === req.inputs.difficultyId ? `selected` : ``) + `>` + escapeHtml(d.label) + `</option>`
+      ).join(``);
+
+      const aiPanel = req.aiDraft ? `
+        <div class="layer-bordered">
+          <div class="record-card-top">
+            <span class="mono-label">Advisory AI Scope Draft (MVP 2)</span>
+            <span class="tag tag-neutral">Non-Binding · RULE-001</span>
+          </div>
+          <ul style="margin: 0; padding-left: 1.125rem; font-size: 0.875rem;">
+            ` + req.aiDraft.suggestedItems.map((it) => `<li>` + escapeHtml(it) + `</li>`).join(``) + `
+          </ul>
+          <span class="helper-text">AI helps structure notes only; deterministic rules compute all quantities and amounts.</span>
+        </div>
+      ` : ``;
+
+      const offlineNotice = !appState.mvp2Available ? `
+        <div class="strip strip-warning">
+          <i data-lucide="wifi-off" width="18" height="18"></i>
+          <div><strong>MVP 2 Provider Offline (REQ-007):</strong> AI &amp; geospatial inputs unavailable. Manual geometry &amp; deterministic estimating remain 100% operational.</div>
+        </div>
+      ` : ``;
+
+      return `
+        <div class="layer">
+          <div class="record-card-top">
+            <span class="mono-label">` + escapeHtml(req.requestNumber) + ` · Target ` + escapeHtml(req.targetDate) + `</span>
+            ` + statusTagHtml(req.status) + `
+          </div>
+          <h2 class="headline"><strong>` + escapeHtml(req.title) + `</strong></h2>
+          <div class="record-card-meta">
+            <span>` + escapeHtml(req.customerName) + `</span>
+            <span>·</span>
+            <span>` + escapeHtml(req.siteAddress) + `</span>
+          </div>
+          <p class="helper-text">` + escapeHtml(req.notes) + `</p>
+        </div>
+
+        ` + offlineNotice + `
+
+        <div class="geometry-box">
+          <div class="record-card-top">
+            <span class="mono-label">Manual Site Boundary &amp; Geometry</span>
+            <span class="mono-label">` + (req.inputs.lengthFt * req.inputs.widthFt).toLocaleString() + ` sq ft</span>
+          </div>
+          ` + renderSiteGeometrySvg(req.inputs) + `
+        </div>
+
+        <div class="layer-bordered">
+          <div class="section-head">
+            <h3 class="subhead">Site Inputs (Manual Fallback Ready)</h3>
+            <span class="mono-label">REQ-002</span>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="det-cat">Work Category</label>
+            <select class="field-select" id="det-cat" onchange="updateRequestManualInput('categoryId', this.value)">` + catOpts + `</select>
+          </div>
+          <div class="field-grid-2">
+            <div class="field-group">
+              <label class="field-label" for="det-len">Length (ft)</label>
+              <input class="field-input" id="det-len" type="number" min="1" value="` + req.inputs.lengthFt + `" onchange="updateRequestManualInput('lengthFt', this.value)">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="det-wid">Width (ft)</label>
+              <input class="field-input" id="det-wid" type="number" min="1" value="` + req.inputs.widthFt + `" onchange="updateRequestManualInput('widthFt', this.value)">
+            </div>
+          </div>
+          <div class="field-grid-2">
+            <div class="field-group">
+              <label class="field-label" for="det-depth">Depth (in)</label>
+              <input class="field-input" id="det-depth" type="number" min="1" value="` + req.inputs.depthIn + `" onchange="updateRequestManualInput('depthIn', this.value)">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="det-haul">Haul Loads</label>
+              <input class="field-input" id="det-haul" type="number" min="0" value="` + req.inputs.haulLoads + `" onchange="updateRequestManualInput('haulLoads', this.value)">
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="det-diff">Site Slope &amp; Access Factor</label>
+            <select class="field-select" id="det-diff" onchange="updateRequestManualInput('difficultyId', this.value)">` + diffOpts + `</select>
+          </div>
+        </div>
+
+        ` + aiPanel + `
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary btn-full" onclick="runAiAssistedScope()">
+            <span>` + (appState.mvp2Available ? `Generate AI-Assisted Scope Draft` : `Test AI Scope (Provider Offline)`) + `</span>
+            <i data-lucide="sparkles" width="18" height="18"></i>
+          </button>
+          <button type="button" class="btn btn-primary btn-full" onclick="calculateAndOpenEstimate()">
+            <span>Run Deterministic Estimate &amp; Review</span>
+            <i data-lucide="calculator" width="18" height="18"></i>
+          </button>
+        </div>
+      `;
+    }
+
+    // SCREEN 5: Scope & Estimate Review
+    function renderEstimateScreen() {
+      const req = getSelectedRequest();
+      if (!req) return `<div class="layer"><p class="helper-text">No request selected.</p></div>`;
+
+      const est = req.estimate || computeDeterministicEstimate(
+        req.categoryId,
+        req.inputs.lengthFt,
+        req.inputs.widthFt,
+        req.inputs.depthIn,
+        req.inputs.difficultyId,
+        req.inputs.haulLoads
+      );
+
+      const canSubmit = [`NEW`, `ESTIMATED`, `REVISION_NEEDED`].includes(req.status);
+
+      return `
+        <div class="layer">
+          <div class="record-card-top">
+            <span class="mono-label">` + escapeHtml(req.requestNumber) + ` · ` + escapeHtml(est.ruleVersion) + `</span>
+            ` + statusTagHtml(req.status) + `
+          </div>
+          <div class="mono-label">Deterministic Quote Total</div>
+          <div class="key-value">` + formatCurrency(est.totalCents) + `</div>
+          <div class="record-card-meta">
+            <span>` + est.areaSqFt.toLocaleString() + ` sq ft</span>
+            <span>·</span>
+            <span>` + est.volumeCuYd + ` cu yd</span>
+            <span>·</span>
+            <span>` + est.laborHours + ` labor hrs</span>
+          </div>
+        </div>
+
+        <div class="strip">
+          <i data-lucide="lock" width="18" height="18"></i>
+          <div>
+            <strong>RULE-001 Enforced:</strong> Quantities and costs come exclusively from fixed rules. Identical inputs always yield ` + formatCurrency(est.totalCents) + `.
+          </div>
+        </div>
+
+        <div class="layer-bordered">
+          <div class="section-head">
+            <h3 class="subhead">Adjust Parameters Live</h3>
+            <span class="mono-label">Instant Recalc</span>
+          </div>
+          <div class="field-grid-2">
+            <div class="field-group">
+              <label class="field-label" for="est-len">Length (ft)</label>
+              <input class="field-input" id="est-len" type="number" min="1" value="` + req.inputs.lengthFt + `" onchange="updateRequestManualInput('lengthFt', this.value)">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="est-wid">Width (ft)</label>
+              <input class="field-input" id="est-wid" type="number" min="1" value="` + req.inputs.widthFt + `" onchange="updateRequestManualInput('widthFt', this.value)">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="est-dep">Depth (in)</label>
+              <input class="field-input" id="est-dep" type="number" min="1" value="` + req.inputs.depthIn + `" onchange="updateRequestManualInput('depthIn', this.value)">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="est-haul">Haul Loads</label>
+              <input class="field-input" id="est-haul" type="number" min="0" value="` + req.inputs.haulLoads + `" onchange="updateRequestManualInput('haulLoads', this.value)">
+            </div>
+          </div>
+        </div>
+
+        <div class="layer-bordered">
+          <div class="section-head">
+            <h3 class="subhead">Deterministic Breakdown</h3>
+            <span class="mono-label">Cents-Accurate</span>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Cost Component</th>
+                <th class="num">Qty</th>
+                <th class="num">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>` + escapeHtml(est.materialName) + `</td>
+                <td class="num">` + est.materialQty + ` ` + escapeHtml(est.materialUnit) + `</td>
+                <td class="num">` + formatCurrency(est.materialCents) + `</td>
+              </tr>
+              <tr>
+                <td>Crew Labor (` + est.difficultyMultiplier + `x factor)</td>
+                <td class="num">` + est.laborHours + ` hrs</td>
+                <td class="num">` + formatCurrency(est.laborCents) + `</td>
+              </tr>
+              <tr>
+                <td>Heavy Equipment Allocation</td>
+                <td class="num">` + est.equipHours + ` hrs</td>
+                <td class="num">` + formatCurrency(est.equipCents) + `</td>
+              </tr>
+              <tr>
+                <td>Spoil &amp; Material Haul-Off</td>
+                <td class="num">` + est.haulLoads + ` loads</td>
+                <td class="num">` + formatCurrency(est.haulCents) + `</td>
+              </tr>
+              <tr>
+                <td>Fixed Contingency (8%)</td>
+                <td class="num">—</td>
+                <td class="num">` + formatCurrency(est.contingencyCents) + `</td>
+              </tr>
+              <tr>
+                <td><strong>Total Deterministic Estimate</strong></td>
+                <td class="num"></td>
+                <td class="num"><strong>` + formatCurrency(est.totalCents) + `</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        ` + (canSubmit ? `
+          <button type="button" class="btn btn-primary btn-full" onclick="submitEstimateForForeman()">
+            <span>Submit Estimate for Foreman Review</span>
+            <i data-lucide="send" width="18" height="18"></i>
+          </button>
+        ` : `
+          <button type="button" class="btn btn-secondary btn-full" onclick="navigateTo('approvals', '` + req.id + `')">
+            <span>Open Approval Workflow</span>
+            <i data-lucide="arrow-right" width="18" height="18"></i>
+          </button>
+        `) + `
+      `;
+    }
+
+    // SCREEN 6: Approval Workflow
+    function renderApprovalsScreen() {
+      const req = getSelectedRequest();
+      const user = getActiveUser();
+      if (!req) return `<div class="layer"><p class="helper-text">No quote selected.</p></div>`;
+
+      const est = req.estimate || computeDeterministicEstimate(
+        req.categoryId,
+        req.inputs.lengthFt,
+        req.inputs.widthFt,
+        req.inputs.depthIn,
+        req.inputs.difficultyId,
+        req.inputs.haulLoads
+      );
+
+      const foremanDone = req.foremanApproval.status === `APPROVED`;
+      const mgmtDone = req.managementApproval.status === `APPROVED`;
+      const isForeman = user.role === `FOREMAN`;
+      const isOwner = user.role === `OWNER`;
+
+      const checkLabels = [
+        `Site access & gate clearance verified`,
+        `Manual dimensions & depth quantities realistic`,
+        `Crew & equipment allocation feasible`
+      ];
+
+      return `
+        <div class="layer">
+          <div class="record-card-top">
+            <span class="mono-label">` + escapeHtml(req.requestNumber) + ` · Quote Gate</span>
+            ` + statusTagHtml(req.status) + `
+          </div>
+          <div class="record-card-title">` + escapeHtml(req.title) + `</div>
+          <div class="key-value">` + formatCurrency(est.totalCents) + `</div>
+          <span class="helper-text">Active Persona: <strong>` + escapeHtml(user.name) + ` (` + escapeHtml(user.roleLabel) + `)</strong></span>
+        </div>
+
+        <!-- GATE 1: FOREMAN REVIEW -->
+        <div class="layer-bordered" style="border-left: 3px solid ` + (foremanDone ? `var(--positive)` : `var(--primary)`) + `;">
+          <div class="section-head">
+            <div>
+              <div class="mono-label">Gate 1 · Required First (RULE-002)</div>
+              <h3 class="subhead">Foreman Field Review</h3>
+            </div>
+            <span class="tag ` + (foremanDone ? `tag-positive` : `tag-warning`) + `">` + (foremanDone ? `Approved` : `Pending`) + `</span>
+          </div>
+
+          ` + (foremanDone ? `
+            <div class="strip strip-positive">
+              <i data-lucide="check-circle-2" width="18" height="18"></i>
+              <div>Reviewed by <strong>` + escapeHtml(req.foremanApproval.by) + `</strong> on ` + formatShortTime(req.foremanApproval.at) + `.<br><em>"` + escapeHtml(req.foremanApproval.notes) + `"</em></div>
+            </div>
+          ` : `
+            <div class="field-group">
+              ` + checkLabels.map((lbl, idx) => `
+                <label class="check-row">
+                  <input type="checkbox" ` + (req.foremanApproval.checks[idx] ? `checked` : ``) + ` onchange="toggleForemanCheck(` + idx + `)">
+                  <span style="font-size: 0.875rem;">` + lbl + `</span>
+                </label>
+              `).join(``) + `
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="foreman-notes-inp">Foreman Review Notes</label>
+              <input class="field-input" id="foreman-notes-inp" type="text" value="` + escapeHtml(req.foremanApproval.notes) + `" onchange="updateForemanNotes(this.value)" placeholder="Access, slope, or utility notes...">
+            </div>
+            ` + (isForeman ? `
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-compact" style="flex: 1;" onclick="approveAsForeman()">
+                  <span>Approve Review</span>
+                  <i data-lucide="check" width="16" height="16"></i>
+                </button>
+                <button type="button" class="btn btn-tertiary btn-compact" onclick="requestRevisionAsForeman()">
+                  <span>Revision</span>
+                </button>
+              </div>
+            ` : `
+              <div class="strip strip-warning">
+                <i data-lucide="user-check" width="18" height="18"></i>
+                <div>Foreman signature required before Management can approve.</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-compact btn-full" onclick="switchRoleQuick('FOREMAN')">
+                <span>Switch Persona to Foreman to Review</span>
+                <i data-lucide="repeat" width="16" height="16"></i>
+              </button>
+            `) + `
+          `) + `
+        </div>
+
+        <!-- GATE 2: MANAGEMENT APPROVAL -->
+        <div class="layer-bordered" style="border-left: 3px solid ` + (mgmtDone ? `var(--positive)` : foremanDone ? `var(--primary)` : `var(--outline)`) + `;">
+          <div class="section-head">
+            <div>
+              <div class="mono-label">Gate 2 · Commitment Authority</div>
+              <h3 class="subhead">Management Quote Approval</h3>
+            </div>
+            <span class="tag ` + (mgmtDone ? `tag-positive` : foremanDone ? `tag-warning` : `tag-neutral`) + `">` + (mgmtDone ? `Committed` : foremanDone ? `Unlocked` : `Locked`) + `</span>
+          </div>
+
+          ` + (mgmtDone ? `
+            <div class="strip strip-positive">
+              <i data-lucide="badge-check" width="18" height="18"></i>
+              <div>Committed by <strong>` + escapeHtml(req.managementApproval.by) + `</strong> on ` + formatShortTime(req.managementApproval.at) + `.</div>
+            </div>
+            <button type="button" class="btn btn-primary btn-full" onclick="navigateTo('schedule', '` + req.id + `')">
+              <span>Proceed to Schedule &amp; Dispatch</span>
+              <i data-lucide="calendar-clock" width="18" height="18"></i>
+            </button>
+          ` : !foremanDone ? `
+            <div class="strip strip-error">
+              <i data-lucide="shield-ban" width="18" height="18"></i>
+              <div><strong>Enforced Gate (RULE-002):</strong> Management cannot approve until Gate 1 (Foreman review) is approved.</div>
+            </div>
+            <button type="button" class="btn btn-tertiary btn-compact btn-full" onclick="approveAsManagement()">
+              <span>Test Gate Enforcement (Attempt Early Approval)</span>
+              <i data-lucide="lock" width="16" height="16"></i>
+            </button>
+          ` : isOwner ? `
+            <button type="button" class="btn btn-primary btn-full" onclick="approveAsManagement()">
+              <span>Authorize &amp; Commit Quote (` + formatCurrency(est.totalCents) + `)</span>
+              <i data-lucide="check-circle" width="18" height="18"></i>
+            </button>
+          ` : `
+            <div class="strip">
+              <i data-lucide="key-round" width="18" height="18"></i>
+              <div>Gate 1 complete. Switch to <strong>Owner / Executive</strong> to commit this quote.</div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-compact btn-full" onclick="switchRoleQuick('OWNER')">
+              <span>Switch Persona to Owner / Executive</span>
+              <i data-lucide="repeat" width="16" height="16"></i>
+            </button>
+          `) + `
+        </div>
+      `;
+    }
+
+    // SCREEN 7: Schedule & Dispatch
+    function renderScheduleScreen() {
+      const comp = getActiveCompany();
+      const readyToSchedule = comp.requests.filter((r) => r.status === `APPROVED`);
+      const dispatchedJobs = comp.requests.filter((r) => [`DISPATCHED`, `IN_PROGRESS`, `READY_FOR_REVIEW`].includes(r.status));
+      const selected = getSelectedRequest();
+      const targetJob = (selected && selected.status === `APPROVED`) ? selected : (readyToSchedule[0] || null);
+
+      const crewOpts = comp.crews.map((c) =>
+        `<option value="` + c.id + `">` + escapeHtml(c.name + ` — ` + c.equipment) + `</option>`
+      ).join(``);
+
+      const dispatchForm = targetJob ? `
+        <div class="layer-bordered" style="border-left: 3px solid var(--primary);">
+          <div class="section-head">
+            <div>
+              <div class="mono-label">Ready to Dispatch · ` + escapeHtml(targetJob.requestNumber) + `</div>
+              <h3 class="subhead">` + escapeHtml(targetJob.title) + `</h3>
+            </div>
+            ` + statusTagHtml(targetJob.status) + `
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="sched-crew-select">Assign Crew &amp; Equipment</label>
+            <select class="field-select" id="sched-crew-select">` + crewOpts + `</select>
+          </div>
+          <div class="field-grid-2">
+            <div class="field-group">
+              <label class="field-label" for="sched-date-input">Dispatch Date</label>
+              <input class="field-input" id="sched-date-input" type="date" value="` + escapeHtml(targetJob.targetDate) + `">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="sched-shift-select">Shift Window</label>
+              <select class="field-select" id="sched-shift-select">
+                <option value="07:00 – 15:30">07:00 – 15:30</option>
+                <option value="08:00 – 16:30">08:00 – 16:30</option>
+                <option value="12:00 – 18:00">12:00 – 18:00</option>
+              </select>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary btn-full" onclick="dispatchJobFromSchedule('` + targetJob.id + `')">
+            <span>Dispatch Job &amp; Issue SMS Check-In Link</span>
+            <i data-lucide="send" width="18" height="18"></i>
+          </button>
+        </div>
+      ` : `
+        <div class="layer">
+          <div class="mono-label">Dispatch Queue</div>
+          <p class="helper-text">No quote-approved jobs waiting in queue. Approve a quote first to schedule &amp; dispatch.</p>
+        </div>
+      `;
+
+      const activeCards = dispatchedJobs.length ? dispatchedJobs.map((r) => `
+        <div class="layer">
+          <div class="record-card-top">
+            <span class="mono-label">` + escapeHtml(r.dispatch ? r.dispatch.assignmentId : r.requestNumber) + ` · ` + escapeHtml(r.dispatch ? r.dispatch.scheduledDate : r.targetDate) + `</span>
+            ` + statusTagHtml(r.status) + `
+          </div>
+          <div class="record-card-title">` + escapeHtml(r.title) + `</div>
+          <div class="record-card-meta">
+            <span>Crew: ` + escapeHtml(r.dispatch ? r.dispatch.crewName : `Assigned`) + `</span>
+            <span>·</span>
+            <span>Worker: ` + escapeHtml(r.dispatch ? r.dispatch.workerName : `—`) + `</span>
+          </div>
+          <div class="btn-row" style="margin-top: var(--space-xs);">
+            <button type="button" class="btn btn-secondary btn-compact" style="flex: 1;" onclick="openSmsPreviewSheet('` + r.id + `')">
+              <span>SMS Link</span>
+              <i data-lucide="message-square" width="14" height="14"></i>
+            </button>
+            <button type="button" class="btn btn-primary btn-compact" style="flex: 1;" onclick="navigateTo('time-entry', '` + r.id + `')">
+              <span>Check-In / Time</span>
+              <i data-lucide="clock" width="14" height="14"></i>
+            </button>
+          </div>
+        </div>
+      `).join(``) : `<div class="layer"><p class="helper-text">No jobs currently dispatched.</p></div>`;
+
+      return `
+        ` + dispatchForm + `
+        <div class="section-head">
+          <h3 class="subhead">Dispatched &amp; Field Active</h3>
+          <button type="button" class="btn btn-ghost btn-compact" onclick="navigateTo('crews')">Crew Roster</button>
+        </div>
+        ` + activeCards + `
+      `;
+    }
+
+    // SCREEN 8: Crew Assignments
+    function renderCrewsScreen() {
+      const comp = getActiveCompany();
+      const crewCards = comp.crews.map((c) => {
+        const assigned = comp.requests.filter((r) => r.dispatch && r.dispatch.crewId === c.id && r.status !== `INVOICED`);
+        return `
+          <div class="layer-bordered">
+            <div class="record-card-top">
+              <span class="mono-label">Crew Lead: ` + escapeHtml(c.lead) + `</span>
+              <span class="tag">` + assigned.length + ` Active Job` + (assigned.length === 1 ? `` : `s`) + `</span>
+            </div>
+            <h3 class="subhead">` + escapeHtml(c.name) + `</h3>
+            <div class="record-card-meta">
+              <span>Operator: ` + escapeHtml(c.member) + `</span>
+              <span>·</span>
+              <span>` + escapeHtml(c.equipment) + `</span>
+            </div>
+            ` + (assigned.length ? `<div class="divider-list" style="margin-top: var(--space-xs);">` + assigned.map((r) => `
+              <div>
+                <div class="record-card-top">
+                  <strong>` + escapeHtml(r.requestNumber) + ` — ` + escapeHtml(r.title) + `</strong>
+                  ` + statusTagHtml(r.status) + `
+                </div>
+                <div class="helper-text">` + escapeHtml(r.siteAddress) + ` · Token: ` + escapeHtml(r.dispatch.smsToken) + ` (` + (r.dispatch.smsTokenUsed ? `Used` : `Ready`) + `)</div>
+                <div class="btn-row" style="margin-top: var(--space-xs);">
+                  <button type="button" class="btn btn-primary btn-compact" onclick="navigateTo('time-entry', '` + r.id + `')">
+                    <span>Open Time &amp; Progress</span>
+                    <i data-lucide="arrow-right" width="14" height="14"></i>
+                  </button>
+                </div>
+              </div>
+            `).join(``) + `</div>` : `<p class="helper-text">Available for next dispatch.</p>`) + `
+          </div>
+        `;
+      }).join(``);
+
+      return `
+        <div class="layer">
+          <div class="mono-label">Daily Field Visibility · REQ-004</div>
+          <h2 class="headline"><strong>Crew Assignments</strong></h2>
+          <p class="helper-text">Crews, assigned equipment, and active SMS check-in tokens scoped to ` + escapeHtml(comp.name) + `.</p>
+        </div>
+        ` + crewCards + `
+      `;
+    }
+
+    // SCREEN 9: Job Progress & Time Entry (SMS Check-In Route Simulation)
+    function renderTimeEntryScreen() {
+      const comp = getActiveCompany();
+      let req = getSelectedRequest();
+      if (!req || !req.dispatch) {
+        req = comp.requests.find((r) => r.dispatch && [`DISPATCHED`, `IN_PROGRESS`, `READY_FOR_REVIEW`].includes(r.status)) || req;
+      }
+      if (!req) return `<div class="layer"><p class="helper-text">No dispatched job selected.</p></div>`;
+
+      const d = req.dispatch;
+      const tt = req.timeTracking;
+      const clockedIn = Boolean(tt.clockInAt);
+      const clockedOut = Boolean(tt.clockOutAt);
+
+      const checkLabels = [
+        `Pre-work site hazard walk completed`,
+        `Underground utility locate flags verified`,
+        `Aggregate / material delivery staged`,
+        `Final grade & compaction verified`
+      ];
+
+      if (!d) {
+        return `
+          <div class="layer">
+            <div class="mono-label">` + escapeHtml(req.requestNumber) + `</div>
+            <h2 class="headline">Job Not Yet <strong>Dispatched</strong></h2>
+            <p class="helper-text">Schedule and dispatch this job first to issue a worker SMS check-in token.</p>
+            <button type="button" class="btn btn-primary btn-full" onclick="navigateTo('schedule', '` + req.id + `')">
+              <span>Go to Schedule &amp; Dispatch</span>
+              <i data-lucide="calendar-clock" width="18" height="18"></i>
+            </button>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="layer">
+          <div class="record-card-top">
+            <span class="mono-label">/check-in/` + escapeHtml(d.smsToken) + `</span>
+            ` + statusTagHtml(req.status) + `
+          </div>
+          <h2 class="headline"><strong>` + escapeHtml(req.title) + `</strong></h2>
+          <div class="record-card-meta">
+            <span>Worker: ` + escapeHtml(d.workerName) + `</span>
+            <span>·</span>
+            <span>` + escapeHtml(d.assignmentId) + `</span>
+          </div>
+          <div class="strip ` + (d.smsTokenUsed ? `strip-positive` : ``) + `">
+            <i data-lucide="smartphone" width="18" height="18"></i>
+            <div>
+              <strong>SMS Token ` + (d.smsTokenUsed ? `Verified &amp; Consumed` : `Valid Single-Use Link`) + `</strong><br>
+              Bound to ` + escapeHtml(d.workerName) + ` · ` + escapeHtml(comp.name) + ` (REQ-005).
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-tile ` + (clockedIn ? `is-primary` : ``) + `">
+            <span class="mono-label">Clock-In</span>
+            <span class="mono-value" style="font-size: 1rem;">` + (clockedIn ? formatShortTime(tt.clockInAt) : `Pending`) + `</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="mono-label">Clock-Out</span>
+            <span class="mono-value" style="font-size: 1rem;">` + (clockedOut ? formatShortTime(tt.clockOutAt) : `Active / Open`) + `</span>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          ` + (!clockedIn ? `
+            <button type="button" class="btn btn-primary btn-full" onclick="workerClockIn('` + req.id + `')">
+              <span>Verify SMS Link &amp; Clock In on Site</span>
+              <i data-lucide="log-in" width="18" height="18"></i>
+            </button>
+          ` : !clockedOut ? `
+            <button type="button" class="btn btn-primary btn-full" onclick="workerClockOut('` + req.id + `')">
+              <span>Clock Out &amp; Submit for Completion QA</span>
+              <i data-lucide="log-out" width="18" height="18"></i>
+            </button>
+          ` : `
+            <button type="button" class="btn btn-primary btn-full" onclick="navigateTo('completion', '` + req.id + `')">
+              <span>Open Completion Review</span>
+              <i data-lucide="clipboard-check" width="18" height="18"></i>
+            </button>
+          `) + `
+        </div>
+
+        <div class="layer-bordered">
+          <div class="section-head">
+            <h3 class="subhead">Field Progress Checklist</h3>
+            <span class="mono-label">` + tt.checklist.filter(Boolean).length + ` / 4</span>
+          </div>
+          <div class="field-group">
+            ` + checkLabels.map((lbl, idx) => `
+              <label class="check-row">
+                <input type="checkbox" ` + (tt.checklist[idx] ? `checked` : ``) + ` onchange="toggleFieldChecklist(` + idx + `)">
+                <span style="font-size: 0.875rem;">` + lbl + `</span>
+              </label>
+            `).join(``) + `
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="field-notes-area">Site Progress Log</label>
+            <textarea class="field-textarea" id="field-notes-area" onchange="updateFieldNotes(this.value)">` + escapeHtml(tt.fieldNotes) + `</textarea>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-tertiary btn-compact btn-full" onclick="addSimulatedPhotoTag()">
+              <span>Attach Site Photo Tag (` + tt.photoTags.length + ` logged)</span>
+              <i data-lucide="camera" width="16" height="16"></i>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // SCREEN 10: Completion Review
+    function renderCompletionScreen() {
+      const comp = getActiveCompany();
+      let req = getSelectedRequest();
+      if (!req) return `<div class="layer"><p class="helper-text">No job selected.</p></div>`;
+
+      const est = req.estimate || computeDeterministicEstimate(
+        req.categoryId,
+        req.inputs.lengthFt,
+        req.inputs.widthFt,
+        req.inputs.depthIn,
+        req.inputs.difficultyId,
+        req.inputs.haulLoads
+      );
+      const actualHrs = req.timeTracking.actualHours || est.laborHours;
+      const existingInv = comp.invoices.find((i) => i.requestId === req.id);
+
+      return `
+        <div class="layer">
+          <div class="record-card-top">
+            <span class="mono-label">` + escapeHtml(req.requestNumber) + ` · Field QA</span>
+            ` + statusTagHtml(req.status) + `
+          </div>
+          <h2 class="headline">Completion <strong>Review</strong></h2>
+          <div class="record-card-title">` + escapeHtml(req.title) + `</div>
+          <span class="helper-text">` + escapeHtml(req.customerName) + ` · ` + escapeHtml(req.siteAddress) + `</span>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-tile is-primary">
+            <span class="mono-label">Estimated Labor</span>
+            <span class="key-value">` + est.laborHours + `h</span>
+            <span class="helper-text">Fixed-rule baseline</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="mono-label">Logged Field Hrs</span>
+            <span class="key-value">` + actualHrs + `h</span>
+            <span class="helper-text">` + (req.timeTracking.clockOutAt ? `Clock-out verified` : `Pending clock-out`) + `</span>
+          </div>
+        </div>
+
+        <div class="layer-bordered">
+          <div class="section-head">
+            <h3 class="subhead">Site Verification Summary</h3>
+            <span class="mono-label">` + req.timeTracking.checklist.filter(Boolean).length + `/4 Checks</span>
+          </div>
+          <p class="helper-text"><strong>Field Notes:</strong> ` + escapeHtml(req.timeTracking.fieldNotes || `No field exceptions logged.`) + `</p>
+          <p class="helper-text"><strong>Photo Tags:</strong> ` + (req.timeTracking.photoTags.length ? req.timeTracking.photoTags.join(`, `) : `None attached`) + `</p>
+          <p class="helper-text"><strong>Quote Value:</strong> ` + formatCurrency(est.totalCents) + `</p>
+        </div>
+
+        ` + (existingInv ? `
+          <div class="strip strip-positive">
+            <i data-lucide="file-check" width="18" height="18"></i>
+            <div>Completion signed off. Linked invoice <strong>` + escapeHtml(existingInv.invoiceNumber) + `</strong> (` + escapeHtml(existingInv.status) + `).</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-full" onclick="navigateTo('invoice', '` + req.id + `', '` + existingInv.id + `')">
+            <span>Open Invoice Preview (` + escapeHtml(existingInv.invoiceNumber) + `)</span>
+            <i data-lucide="receipt" width="18" height="18"></i>
+          </button>
+        ` : `
+          <button type="button" class="btn btn-primary btn-full" onclick="completeJobAndGenerateInvoice('` + req.id + `')">
+            <span>Sign Off Completion &amp; Generate Draft Invoice</span>
+            <i data-lucide="file-plus-2" width="18" height="18"></i>
+          </button>
+        `) + `
+      `;
+    }
+
+    // SCREEN 11: Invoice Preview
+    function renderInvoiceScreen() {
+      const comp = getActiveCompany();
+      const user = getActiveUser();
+      const inv = getSelectedInvoice();
+
+      const invSwitcher = comp.invoices.length > 1 ? `
+        <div class="chip-row">
+          ` + comp.invoices.map((item) => `
+            <button type="button" class="chip ` + (inv && inv.id === item.id ? `is-active` : ``) + `" onclick="navigateTo('invoice', '` + item.requestId + `', '` + item.id + `')">
+              ` + escapeHtml(item.invoiceNumber) + ` (` + item.status + `)
+            </button>
+          `).join(``) + `
+        </div>
+      ` : ``;
+
+      if (!inv) {
+        return `
+          <div class="layer">
+            <div class="mono-label">Invoicing &amp; Finance · REQ-006</div>
+            <h2 class="headline">No Invoices Yet in <strong>` + escapeHtml(comp.name) + `</strong></h2>
+            <p class="helper-text">Complete a dispatched job and sign off Completion Review to generate a draft invoice.</p>
+            <button type="button" class="btn btn-primary btn-full" onclick="navigateTo('completion')">
+              <span>Go to Completion Review</span>
+              <i data-lucide="arrow-right" width="18" height="18"></i>
+            </button>
+          </div>
+        `;
+      }
+
+      const isReleased = inv.status === `RELEASED`;
+      const isOwner = user.role === `OWNER`;
+
+      return `
+        ` + invSwitcher + `
+        <div class="layer">
+          <div class="record-card-top">
+            <span class="mono-label">` + escapeHtml(inv.invoiceNumber) + ` · Ref ` + escapeHtml(inv.requestNumber) + `</span>
+            <span class="tag ` + (isReleased ? `tag-positive` : `tag-warning`) + `">` + (isReleased ? `Released` : `Draft · Awaiting Approval`) + `</span>
+          </div>
+          <div class="key-value">` + formatCurrency(inv.amountCents) + `</div>
+          <div class="record-card-title">` + escapeHtml(inv.customerName) + `</div>
+          <span class="helper-text">` + escapeHtml(inv.title) + `</span>
+        </div>
+
+        <div class="layer-bordered">
+          <div class="section-head">
+            <h3 class="subhead">Invoice Line Items</h3>
+            <span class="mono-label">Prepared by ` + escapeHtml(inv.preparedBy) + `</span>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Description</th>
+                <th class="num">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              ` + inv.lineItems.map((li) => `
+                <tr>
+                  <td>` + escapeHtml(li.label) + `</td>
+                  <td class="num">` + formatCurrency(li.amountCents) + `</td>
+                </tr>
+              `).join(``) + `
+              <tr>
+                <td><strong>Invoice Total</strong></td>
+                <td class="num"><strong>` + formatCurrency(inv.amountCents) + `</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        ` + (isReleased ? `
+          <div class="strip strip-positive">
+            <i data-lucide="badge-check" width="18" height="18"></i>
+            <div><strong>Authorized Release (RULE-004):</strong> Released by <strong>` + escapeHtml(inv.releasedBy) + `</strong> on ` + formatShortTime(inv.releasedAt) + `.</div>
+          </div>
+        ` : isOwner ? `
+          <button type="button" class="btn btn-primary btn-full" onclick="releaseInvoice('` + inv.id + `')">
+            <span>Authorize &amp; Release Invoice (` + formatCurrency(inv.amountCents) + `)</span>
+            <i data-lucide="check-circle" width="18" height="18"></i>
+          </button>
+        ` : `
+          <div class="strip strip-warning">
+            <i data-lucide="shield-alert" width="18" height="18"></i>
+            <div><strong>RULE-004 Enforced:</strong> Automation &amp; accounting staff cannot release invoices without Owner / Executive approval.</div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary btn-compact" style="flex: 1;" onclick="switchRoleQuick('OWNER')">
+              <span>Switch to Owner</span>
+              <i data-lucide="repeat" width="14" height="14"></i>
+            </button>
+            <button type="button" class="btn btn-tertiary btn-compact" style="flex: 1;" onclick="releaseInvoice('` + inv.id + `')">
+              <span>Test Gate Block</span>
+              <i data-lucide="lock" width="14" height="14"></i>
+            </button>
+          </div>
+        `) + `
+
+        <div class="strip">
+          <i data-lucide="info" width="18" height="18"></i>
+          <div>Prototype invoice preview only — external accounting &amp; direct payment integrations are excluded from MVP 1.</div>
+        </div>
+      `;
+    }
+
+    // SCREEN 12: Audit & Activity History
+    function renderAuditScreen() {
+      const comp = getActiveCompany();
+      const filter = appState.auditFilter || `ALL`;
+      const cats = [
+        { id: `ALL`, label: `All (` + comp.auditEvents.length + `)` },
+        { id: `REQUEST`, label: `Intake` },
+        { id: `ESTIMATE`, label: `Estimates` },
+        { id: `APPROVAL`, label: `Approvals` },
+        { id: `DISPATCH`, label: `Dispatch` },
+        { id: `TIME`, label: `Field Time` },
+        { id: `INVOICE`, label: `Invoices` }
+      ];
+
+      const events = comp.auditEvents.filter((ev) => filter === `ALL` || ev.category === filter);
+
+      const listHtml = events.length ? events.map((ev) => `
+        <div class="layer-bordered">
+          <div class="record-card-top">
+            <span class="mono-label">` + escapeHtml(ev.entityId) + ` · ` + escapeHtml(ev.rule) + `</span>
+            <span class="tag tag-neutral">` + escapeHtml(ev.category) + `</span>
+          </div>
+          <div style="font-size: 0.875rem; font-weight: 500;">` + escapeHtml(ev.summary) + `</div>
+          <div class="record-card-meta">
+            <span>` + escapeHtml(ev.actor) + ` (` + escapeHtml(ev.role) + `)</span>
+            <span>·</span>
+            <span>` + formatShortTime(ev.timestamp) + `</span>
+          </div>
+        </div>
+      `).join(``) : `<div class="layer"><p class="helper-text">No audit events for this category.</p></div>`;
+
+      return `
+        <div class="layer">
+          <div class="record-card-top">
+            <span class="mono-label">Protected Business Audit · DEC-015</span>
+            <button type="button" class="btn btn-ghost btn-compact" onclick="exportAuditLog()">Export CSV</button>
+          </div>
+          <h2 class="headline">Activity <strong>History</strong></h2>
+          <p class="helper-text">Every intake, deterministic calculation, approval gate, SMS token, and invoice release in ` + escapeHtml(comp.name) + `.</p>
+        </div>
+
+        <div class="chip-row">
+          ` + cats.map((c) => `
+            <button type="button" class="chip ` + (filter === c.id ? `is-active` : ``) + `" onclick="setAuditFilter('` + c.id + `')">` + c.label + `</button>
+          `).join(``) + `
+        </div>
+
+        ` + listHtml + `
+      `;
+    }
+
+    function setAuditFilter(cat) {
+      appState.auditFilter = cat;
+      renderApp();
+    }
+
+    // =========================================================================
+    // 9. MASTER RENDER & DEMO RAIL SYNC
+    // =========================================================================
+    function renderDesktopRail() {
+      const comp = getActiveCompany();
+      const user = getActiveUser();
+
+      const compSel = document.getElementById(`rail-company-select`);
+      if (compSel) {
+        compSel.innerHTML = Object.values(appState.companiesData).map((c) =>
+          `<option value="` + c.id + `" ` + (c.id === comp.id ? `selected` : ``) + `>` + escapeHtml(c.name) + `</option>`
+        ).join(``);
+      }
+
+      const userSel = document.getElementById(`rail-user-select`);
+      if (userSel) {
+        userSel.innerHTML = comp.users.map((u) =>
+          `<option value="` + u.id + `" ` + (u.id === user.id ? `selected` : ``) + `>` + escapeHtml(u.name + ` — ` + u.roleLabel) + `</option>`
+        ).join(``);
+      }
+
+      const mvp2Btn = document.getElementById(`rail-mvp2-toggle`);
+      const mvp2Status = document.getElementById(`rail-mvp2-status`);
+      if (mvp2Btn && mvp2Status) {
+        mvp2Btn.className = `toggle-btn` + (appState.mvp2Available ? ` is-on` : ``);
+        mvp2Btn.textContent = appState.mvp2Available ? `Online` : `Offline`;
+        mvp2Status.textContent = appState.mvp2Available
+          ? `Online (Advisory Scope Drafts)`
+          : `Offline — Manual Fallback Active (REQ-007)`;
+      }
+
+      const wfHost = document.getElementById(`rail-workflow-steps`);
+      if (wfHost) {
+        wfHost.innerHTML = WORKFLOW_STEPS.map((st) => `
+          <button type="button" class="workflow-step-btn ` + (appState.screen === st.screen ? `is-active` : ``) + `" onclick="navigateTo('` + st.screen + `')">
+            <span style="display: flex; align-items: center; gap: 8px;">
+              <span class="workflow-step-num">` + st.num + `</span>
+              <span>` + st.label + `</span>
+            </span>
+            <i data-lucide="chevron-right" width="14" height="14"></i>
+          </button>
+        `).join(``);
+      }
+
+      const gridHost = document.getElementById(`rail-screen-grid`);
+      if (gridHost) {
+        gridHost.innerHTML = ALL_12_SCREENS.map((s) => `
+          <button type="button" class="screen-jump-btn ` + (appState.screen === s.id ? `is-active` : ``) + `" onclick="navigateTo('` + s.id + `')">` + s.label + `</button>
+        `).join(``);
+      }
+    }
+
+    function renderApp() {
+      const comp = getActiveCompany();
+      const user = getActiveUser();
+
+      const titleEl = document.getElementById(`header-title`);
+      const ctxEl = document.getElementById(`header-context`);
+      const backBtn = document.getElementById(`btn-back`);
+      const bottomNav = document.getElementById(`bottom-nav`);
+      const contentEl = document.getElementById(`app-content`);
+
+      if (titleEl) titleEl.textContent = SCREEN_TITLES[appState.screen] || `HerOps`;
+      if (ctxEl) {
+        ctxEl.textContent = appState.screen === `login`
+          ? `Tenant Isolation · Select Workspace`
+          : comp.name.split(` `)[0] + ` · ` + user.name + ` (` + user.roleLabel + `)`;
+      }
+
+      const topLevelScreens = [`login`, `dashboard`, `requests`, `schedule`, `invoice`, `audit`];
+      if (backBtn) {
+        backBtn.style.display = topLevelScreens.includes(appState.screen) ? `none` : `inline-flex`;
+      }
+      if (bottomNav) {
+        if (appState.screen === `login`) bottomNav.classList.add(`is-hidden`);
+        else bottomNav.classList.remove(`is-hidden`);
+      }
+
+      // Highlight active bottom tab
+      const tabMap = {
+        dashboard: `tab-dashboard`,
+        requests: `tab-requests`,
+        "request-detail": `tab-requests`,
+        estimate: `tab-requests`,
+        approvals: `tab-requests`,
+        schedule: `tab-schedule`,
+        crews: `tab-schedule`,
+        "time-entry": `tab-schedule`,
+        completion: `tab-schedule`,
+        invoice: `tab-invoice`,
+        audit: `tab-audit`
+      };
+      [`tab-dashboard`, `tab-requests`, `tab-schedule`, `tab-invoice`, `tab-audit`].forEach(function (tid) {
+        const el = document.getElementById(tid);
+        if (el) {
+          if (tabMap[appState.screen] === tid) el.classList.add(`is-active`);
+          else el.classList.remove(`is-active`);
+        }
+      });
+
+      let html = ``;
+      switch (appState.screen) {
+        case `login`: html = renderLoginScreen(); break;
+        case `dashboard`: html = renderDashboardScreen(); break;
+        case `requests`: html = renderRequestsScreen(); break;
+        case `request-detail`: html = renderRequestDetailScreen(); break;
+        case `estimate`: html = renderEstimateScreen(); break;
+        case `approvals`: html = renderApprovalsScreen(); break;
+        case `schedule`: html = renderScheduleScreen(); break;
+        case `crews`: html = renderCrewsScreen(); break;
+        case `time-entry`: html = renderTimeEntryScreen(); break;
+        case `completion`: html = renderCompletionScreen(); break;
+        case `invoice`: html = renderInvoiceScreen(); break;
+        case `audit`: html = renderAuditScreen(); break;
+        default: html = renderDashboardScreen();
+      }
+
+      if (contentEl) contentEl.innerHTML = html;
+      renderDesktopRail();
+      refreshIcons();
+    }
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === `function`) {
+        window.lucide.createIcons();
+      }
+    }
+
+    // =========================================================================
+    // 10. INITIALIZATION
+    // =========================================================================
+    async function initApp() {
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && saved.companiesData) {
+            appState.companyId = saved.companyId || appState.companyId;
+            appState.userId = saved.userId || appState.userId;
+            appState.screen = saved.screen || `login`;
+            appState.selectedRequestId = saved.selectedRequestId || appState.selectedRequestId;
+            appState.selectedInvoiceId = saved.selectedInvoiceId || appState.selectedInvoiceId;
+            if (typeof saved.mvp2Available === `boolean`) appState.mvp2Available = saved.mvp2Available;
+            appState.companiesData = saved.companiesData;
+          }
+        }
+      } catch (err) {
+        // Fallback to seed state cleanly
+      }
+      renderApp();
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener(`DOMContentLoaded`, initApp);
+  </script>
+</body>
+</html>
