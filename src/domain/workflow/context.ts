@@ -1,4 +1,4 @@
-import { STAGE_INFO } from '../stages';
+import { nextStep, STAGE_INFO } from '../stages';
 import type { AppData, Job, Stage, User } from '../types';
 
 /** A readable explanation of why an action is blocked. */
@@ -26,7 +26,7 @@ export function findJob(data: AppData, jobId: string): Job {
 export function requireStage(job: Job, ...stages: Stage[]): void {
   ensure(
     stages.includes(job.stage),
-    `${job.number} is at "${STAGE_INFO[job.stage].label}". Next step: ${STAGE_INFO[job.stage].next.toLowerCase()}.`,
+    `${job.number} is at "${STAGE_INFO[job.stage].label}". Next step: ${nextStep(job).toLowerCase()}.`,
   );
 }
 

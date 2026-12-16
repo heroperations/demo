@@ -33,6 +33,9 @@ export const CompletedStep: React.FC<{ job: Job }> = ({ job }) => {
         <p className="m-total">{money(job.estimate!.totalCents)}</p>
         <Facts items={[['Bill to', customerName(data, job)]]} />
         <p className="muted">Completion is approved. The invoice bills the approved estimate.</p>
+        {job.completion?.override && (
+          <p className="warning">Shortfall accepted by the Owner: {job.completion.override}</p>
+        )}
         {role !== 'accounting' && <Waiting role="accounting" />}
       </Step>
     </JobFrame>

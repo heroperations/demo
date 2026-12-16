@@ -14,29 +14,32 @@ export interface JobCosts {
   estimatedCents: number;
   estimatedHours: number;
   actualHours: number;
-  actualCents: number;
-  profitCents: number;
+  /** Equipment, materials, mobilization and added scope: not recorded, taken from the estimate. */
+  assumedCents: number;
+  /** Null while labor or loads have not been recorded. An estimate is never passed off as an actual. */
+  actualCents: number | null;
+  profitCents: number | null;
 }
 
-/**
- * Illustrative actual cost: logged labor hours and recorded loads replace the estimated ones.
- * Other direct costs are carried from the estimate. Margin and contingency are not costs.
- */
+/** Illustrative cost: recorded labor hours and loads, plus the costs nobody records yet. */
 export function jobCosts(data: AppData, job: Job): JobCosts | null {
   const estimate = job.estimate;
   if (!estimate) return null;
   const hours = actualHours(data, job.id);
-  const loads = job.actualLoads ?? estimate.loads;
-  const carried = estimate.lines
+  const assumedCents = estimate.lines
     .filter((line) => ['equipment', 'materials', 'mobilization', 'extra'].includes(line.key))
     .reduce((sum, line) => sum + line.amountCents, 0);
-  const actualCents = carried + Math.round(hours * RATES.laborCentsPerHour) + loads * RATES.haulCentsPerLoad;
+  const actualCents =
+    job.actualLoads === undefined || hours === 0
+      ? null
+      : assumedCents + Math.round(hours * RATES.laborCentsPerHour) + job.actualLoads * RATES.haulCentsPerLoad;
   return {
     estimatedCents: estimate.totalCents,
     estimatedHours: estimate.laborHours,
     actualHours: hours,
+    assumedCents,
     actualCents,
-    profitCents: estimate.totalCents - actualCents,
+    profitCents: actualCents === null ? null : estimate.totalCents - actualCents,
   };
 }
 

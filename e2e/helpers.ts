@@ -99,3 +99,20 @@ export async function expectNoSidewaysScroll(page: Page): Promise<void> {
   });
   expect(overflow).toBeLessThanOrEqual(1);
 }
+
+/** Submits a job after a quarter hour on site, with nothing hauled and no photo. */
+export async function thinSubmission(page: Page): Promise<void> {
+  await page.goto('./app/dashboard');
+  await jumpTo(page, 'in_progress');
+  await asRole(page, 'employee');
+  const demo = isPhone(page) ? await openDemoControls(page) : page;
+  await demo.getByRole('button', { name: 'Demo: +4 hours' }).click();
+  if (isPhone(page)) await closeDemoControls(page);
+  const at = isPhone(page) ? await settled(page) : page;
+  await at.getByRole('button', { name: 'Clock out', exact: true }).click();
+  if (isPhone(page)) await at.getByRole('button', { name: 'Add progress', exact: true }).click();
+  await page.getByLabel('Progress (%)').fill('100');
+  await button(page, 'Save progress').click();
+  if (isPhone(page)) await button(page, 'Done').click();
+  await at.getByRole('button', { name: isPhone(page) ? 'Submit work' : 'Submit completed work', exact: true }).click();
+}

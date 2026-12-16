@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 
 import { money } from '../../domain/format';
+import { EROSION_LINE } from '../../domain/scope';
 import { useHerOpsStore } from '../../stores/useHerOpsStore';
 import { Page, Panel } from '../shell/Common';
 
@@ -44,7 +45,8 @@ const SuppliersPage: React.FC = () => {
                       {job.number} · {job.title}
                     </strong>
                     <small>
-                      {job.estimate!.loads} disposal loads · {2 * (lengthFt + widthFt)} ft silt fence
+                      {job.estimate!.loads} disposal loads
+                      {job.scope.includes(EROSION_LINE) ? ` · ${2 * (lengthFt + widthFt)} ft silt fence` : ''}
                     </small>
                     <small>Suggestion: reserve dump capacity and order fence two days before the work date.</small>
                   </div>

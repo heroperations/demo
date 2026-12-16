@@ -66,6 +66,14 @@ export function shiftSteps(plan: ShiftPlan, fromDay = 0, leadClockedIn = false):
   ]);
 }
 
+/** The finished-grade photo a crew adds before handing work over. */
+export const sitePhoto = (jobId: string): Command => ({
+  type: 'addEvidence',
+  jobId,
+  label: 'Finished grade',
+  image: 'grade',
+});
+
 /** The steps that take a job from a new request to a released invoice, using real commands. */
 export function stepsThrough(jobId: string, plan: Plan, target: Stage): Step[] {
   const { owner, foreman, accounting } = PERSONA;
@@ -85,6 +93,10 @@ export function stepsThrough(jobId: string, plan: Plan, target: Stage): Step[] {
     [
       'scheduled',
       [
+        {
+          actorId: owner,
+          command: { type: 'recordCustomerDecision', jobId, accepted: true, note: 'Accepted by phone.' },
+        },
         {
           actorId: owner,
           command: {
@@ -131,6 +143,7 @@ export function stepsThrough(jobId: string, plan: Plan, target: Stage): Step[] {
           0,
           true,
         ),
+        { actorId: employee, command: sitePhoto(jobId) },
         { actorId: employee, command: { type: 'updateProgress', jobId, percent: 100, note: 'Grade complete.' } },
         { actorId: employee, command: { type: 'submitWork', jobId, note: 'Ready for review.' } },
       ],

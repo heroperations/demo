@@ -64,6 +64,11 @@ for (const [entry, open] of Object.entries(ENTRIES))
     await asRole(page, 'owner');
     await button(page, 'Approve estimate').click();
 
+    // Nothing is scheduled until the customer accepts the price.
+    await expect(page.getByTestId('acceptance')).toContainText('not scheduled until they do');
+    await expect(page.getByTestId('guide')).toContainText('Record customer acceptance');
+    await button(page, 'Record acceptance').click();
+
     // Weather changes the recommendation before a person confirms.
     const advice = page.getByTestId('recommendation');
     await expect(advice).toContainText('start Thu, Dec 17 with 6 trucks');

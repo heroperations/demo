@@ -18,6 +18,7 @@ export const COMMAND_ROLES: Record<Command['type'], Role[]> = {
   addEvidence: ['foreman', 'employee'],
   foremanApprove: ['foreman'],
   ownerApprove: ['owner'],
+  recordCustomerDecision: ['owner'],
   returnForRevision: ['foreman', 'owner'],
   schedule: ['owner'],
   dispatch: ['owner'],

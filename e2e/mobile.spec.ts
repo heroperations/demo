@@ -11,6 +11,7 @@ import {
   openDemoControls,
   settled,
   test,
+  thinSubmission,
 } from './helpers';
 
 test.beforeEach(({ page }) => {
@@ -91,6 +92,10 @@ test('the excavation job runs from request to released invoice on phone screens'
   await action(page, 'Continue as Owner / Manager').click();
   await ready(page, 'Approve estimate');
   await action(page, 'Approve estimate').click();
+
+  await ready(page, 'Record acceptance');
+  await short(page);
+  await action(page, 'Record acceptance').click();
 
   await ready(page, 'Confirm schedule');
   await short(page);
@@ -233,6 +238,7 @@ test('a second tab cannot overwrite newer work', async ({ page, context }) => {
   await jumpTo(page, 'approved');
   const other = await context.newPage();
   await other.goto('./app/jobs/job-2041');
+  await action(page, 'Record acceptance').click();
   await action(page, 'Confirm schedule').click();
   await expect(action(other, 'Dispatch job')).toBeVisible();
   await asRole(other, 'foreman');
@@ -309,4 +315,16 @@ test('list screens are short, fit the width and lead to the job', async ({ page 
     .getByRole('link', { name: /REQ-2038/ })
     .click();
   await settled(page, 'REQ-2038');
+});
+
+test('a thin record needs the Owner and a reason before it can be billed', async ({ page }) => {
+  await thinSubmission(page);
+  await asRole(page, 'foreman');
+  await expect(screen(page).getByTestId('shortfalls')).toContainText('truck loads recorded');
+  await action(page, 'Approve completion').click();
+  await expect(screen(page).getByRole('alert')).toContainText('falls short');
+  await asRole(page, 'owner');
+  await screen(page).getByLabel('Reason for accepting the shortfall').fill('Customer signed off on site');
+  await action(page, 'Approve completion').click();
+  await expect(screen(page)).toContainText('Shortfall accepted by the Owner');
 });

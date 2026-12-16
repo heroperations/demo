@@ -1,4 +1,4 @@
-import type { Role, Stage } from './types';
+import type { Job, Role, Stage } from './types';
 
 export const STAGES: Stage[] = [
   'received',
@@ -31,3 +31,9 @@ export const STAGE_INFO: Record<Stage, { label: string; next: string; role: Role
 };
 
 export const stageIndex = (stage: Stage): number => STAGES.indexOf(stage);
+
+export const awaitingCustomer = (job: Job): boolean => job.acceptance?.revision !== job.revision;
+
+/** The next step in words. Approval is followed by the customer's answer before any date is set. */
+export const nextStep = (job: Job): string =>
+  job.stage === 'approved' && awaitingCustomer(job) ? 'Record customer acceptance' : STAGE_INFO[job.stage].next;
