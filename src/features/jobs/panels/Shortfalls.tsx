@@ -2,8 +2,8 @@ import { MIN_HOURS_SHARE, shortfalls } from '../../../domain/completion';
 import type { Job } from '../../../domain/types';
 import { useHerOpsStore } from '../../../stores/useHerOpsStore';
 
-/** What the field record is missing, and the Owner's way to accept it anyway. */
-export const Shortfalls: React.FC<{ job: Job; reason: string; setReason: (reason: string) => void }> = ({
+/** What the field record is missing. With `setReason`, the Owner can give a reason here to accept it anyway. */
+export const Shortfalls: React.FC<{ job: Job; reason?: string; setReason?: (reason: string) => void }> = ({
   job,
   reason,
   setReason,
@@ -23,13 +23,12 @@ export const Shortfalls: React.FC<{ job: Job; reason: string; setReason: (reason
       <p className="hint">
         Demonstration assumption: under {MIN_HOURS_SHARE * 100}% of estimated hours counts as incomplete.
       </p>
-      {role === 'owner' ? (
+      {role !== 'owner' && <p>Return the work, or ask the Owner to accept the shortfall.</p>}
+      {role === 'owner' && setReason && (
         <label className="field">
           Reason for accepting the shortfall
           <input type="text" value={reason} onChange={(event) => setReason(event.target.value)} />
         </label>
-      ) : (
-        <p>Return the work, or ask the Owner to accept the shortfall.</p>
       )}
     </div>
   );

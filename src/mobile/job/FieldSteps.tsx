@@ -1,6 +1,7 @@
 import { IonButton } from '@ionic/react';
 import { useState } from 'react';
 
+import { shortfalls } from '../../domain/completion';
 import { dateTime, day, hoursBetween, money } from '../../domain/format';
 import { actualHours, jobCosts } from '../../domain/reports';
 import { STAGE_INFO } from '../../domain/stages';
@@ -134,35 +135,47 @@ export const SubmittedStep: React.FC<{ job: Job }> = ({ job }) => {
   const role = useHerOpsStore((state) => state.role);
   const data = useHerOpsStore((state) => state.data);
   const [comment, setComment] = useState('');
-  const [override, setOverride] = useState('');
-  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [sheet, setSheet] = useState<'return' | 'accept' | null>(null);
   const costs = jobCosts(data, job);
   const reviewer = role === 'owner' || role === 'foreman';
+  // A short record cannot simply be approved, so the screen offers what can be done instead.
+  const short = shortfalls(data, job).length > 0;
+  const approve = (override?: string) =>
+    act(
+      { type: 'approveCompletion', jobId: job.id, comment: override ? '' : comment, override },
+      'Completion approved.',
+    );
   return (
     <JobFrame
       job={job}
       footer={
-        reviewer ? (
+        !reviewer ? (
+          <ContinueAs role="foreman" />
+        ) : short && role === 'foreman' ? (
+          <IonButton expand="block" color="danger" onClick={() => setSheet('return')}>
+            Return for correction
+          </IonButton>
+        ) : (
           <>
-            <IonButton fill="outline" onClick={() => setOpen(true)}>
+            <IonButton fill="outline" onClick={() => setSheet('return')}>
               Return…
             </IonButton>
-            <IonButton
-              expand="block"
-              color="success"
-              onClick={() =>
-                act({ type: 'approveCompletion', jobId: job.id, comment, override }, 'Completion approved.')
-              }
-            >
-              Approve completion
-            </IonButton>
+            {short ? (
+              <IonButton expand="block" onClick={() => setSheet('accept')}>
+                Accept shortfall…
+              </IonButton>
+            ) : (
+              <IonButton expand="block" color="success" onClick={() => approve()}>
+                Approve completion
+              </IonButton>
+            )}
           </>
-        ) : (
-          <ContinueAs role="foreman" />
         )
       }
     >
       <Step title="Completion review" testId="completion">
+        {short && <Shortfalls job={job} />}
         {job.submission?.note && <p>Crew note: {job.submission.note}</p>}
         {costs && (
           <Facts
@@ -175,10 +188,10 @@ export const SubmittedStep: React.FC<{ job: Job }> = ({ job }) => {
         )}
         {costs && <p className="hint">Margin assumes equipment, materials and mobilization as estimated.</p>}
         <EvidenceList job={job} />
-        <Shortfalls job={job} reason={override} setReason={setOverride} />
+        {!short && <Shortfalls job={job} />}
         {!reviewer && <Waiting role="foreman" />}
       </Step>
-      <Sheet title="Return for correction" open={open} onClose={() => setOpen(false)}>
+      <Sheet title="Return for correction" open={sheet === 'return'} onClose={() => setSheet(null)}>
         <label className="field">
           Review comment (required to return work)
           <input type="text" value={comment} onChange={(event) => setComment(event.target.value)} />
@@ -188,10 +201,25 @@ export const SubmittedStep: React.FC<{ job: Job }> = ({ job }) => {
           expand="block"
           fill="outline"
           onClick={() => {
-            if (act({ type: 'returnWork', jobId: job.id, comment }, 'Returned to the crew.')) setOpen(false);
+            if (act({ type: 'returnWork', jobId: job.id, comment }, 'Returned to the crew.')) setSheet(null);
           }}
         >
           Return for correction
+        </IonButton>
+      </Sheet>
+      <Sheet title="Accept shortfall" open={sheet === 'accept'} onClose={() => setSheet(null)}>
+        <label className="field">
+          Reason for accepting the shortfall
+          <input type="text" value={reason} onChange={(event) => setReason(event.target.value)} />
+        </label>
+        <p className="hint">The reason is kept in the job history.</p>
+        <IonButton
+          expand="block"
+          onClick={() => {
+            if (approve(reason)) setSheet(null);
+          }}
+        >
+          Accept and approve
         </IonButton>
       </Sheet>
     </JobFrame>
