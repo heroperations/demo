@@ -39,7 +39,7 @@ export const WithJob: React.FC<{ children: (job: Job) => React.ReactNode }> = ({
       </MobileScreen>
     );
   }
-  if (visibleJobs([job], me, role).length === 0 || !canSee(role, 'jobs')) {
+  if (visibleJobs([job], me, role).length === 0 || !canSee(data, role, 'jobs')) {
     return (
       <MobileScreen title={job.number} back="/app/jobs" footer={<ContinueAs role="owner" />}>
         <div className="page">

@@ -6,7 +6,7 @@ import { STAGES } from '../domain/stages';
 import type { AppData, Role } from '../domain/types';
 
 export const STORAGE_KEY = 'herops-demo';
-export const STORAGE_VERSION = 2;
+export const STORAGE_VERSION = 3;
 
 export interface Persisted {
   data: AppData;
@@ -46,6 +46,8 @@ const jobSchema = z.looseObject({
   id: z.string(),
   number: z.string(),
   title: z.string(),
+  companyId: z.string(),
+  serviceId: z.string(),
   customerId: z.string(),
   stage: z.enum(STAGES),
   address: z.string(),
@@ -71,10 +73,11 @@ const jobSchema = z.looseObject({
 });
 
 const persistedSchema = z.object({
-  role: z.enum(['owner', 'foreman', 'employee', 'accounting']),
+  role: z.enum(['owner', 'estimator', 'foreman', 'employee', 'accounting']),
   employeeId: z.string(),
   data: z.looseObject({
     now: z.iso.datetime(),
+    activeCompanyId: z.string(),
     seq: z.number(),
     weatherRisk: z.boolean(),
     jobs: z.array(jobSchema),

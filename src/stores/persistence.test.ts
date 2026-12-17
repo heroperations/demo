@@ -27,6 +27,7 @@ describe('persistence', () => {
   it.each([
     ['malformed JSON', '{not json'],
     ['another version', JSON.stringify({ version: 99, state: {} })],
+    ['the previous version', JSON.stringify({ version: 2, state: { role: 'owner', employeeId: 'x', data: {} } })],
     ['the wrong shape', JSON.stringify({ version: 1, state: { role: 'owner', data: { jobs: 'no' } } })],
   ])('recovers to seed data from %s', async (_name, raw) => {
     await rehydrate(raw);

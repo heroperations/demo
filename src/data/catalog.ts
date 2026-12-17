@@ -1,10 +1,40 @@
-import type { Customer, Equipment, Material, Supplier, Truck, User } from '../domain/types';
+import { defaultPermissions } from '../domain/permissions';
+import { CONSTRUCTION_TEMPLATE, STANDARD_SERVICE_TEMPLATE } from '../domain/services';
+import type {
+  Company,
+  Customer,
+  Equipment,
+  Material,
+  Service,
+  Supplier,
+  Truck,
+  User,
+  WorkflowTemplate,
+} from '../domain/types';
 
 /** All people, companies, assets and prices below are fictional. */
 export const COMPANY = 'Ridgecrest Grading & Sitework';
+export const COMPANY_ID = 'co-ridgecrest';
+
+export const COMPANIES: Company[] = [{ id: COMPANY_ID, name: COMPANY, permissions: defaultPermissions() }];
+
+export const SERVICE_IDS = { excavation: 'svc-excavation', driveway: 'svc-driveway-clearing' } as const;
+
+export const SERVICES: Service[] = [
+  { id: SERVICE_IDS.excavation, companyId: COMPANY_ID, name: 'Excavation', templateId: CONSTRUCTION_TEMPLATE.id },
+  {
+    id: SERVICE_IDS.driveway,
+    companyId: COMPANY_ID,
+    name: 'Driveway clearing',
+    templateId: STANDARD_SERVICE_TEMPLATE.id,
+  },
+];
+
+export const TEMPLATES: WorkflowTemplate[] = [CONSTRUCTION_TEMPLATE, STANDARD_SERVICE_TEMPLATE];
 
 export const PERSONA = {
   owner: 'user-owner',
+  estimator: 'user-estimator',
   foreman: 'user-foreman',
   employee: 'user-employee',
   accounting: 'user-accounting',
@@ -20,6 +50,7 @@ const person = (id: string, name: string, role: User['role'], title: string, ava
 
 export const USERS: User[] = [
   person(PERSONA.owner, 'Elena Vance', 'owner', 'Owner and operations manager'),
+  person(PERSONA.estimator, 'Tessa Moreno', 'estimator', 'Estimator'),
   person(PERSONA.foreman, 'Carlos Vega', 'foreman', 'Lead foreman'),
   person(PERSONA.employee, 'Devon Brooks', 'employee', 'Equipment operator'),
   person(PERSONA.accounting, 'Priya Nair', 'accounting', 'Accounting and admin'),

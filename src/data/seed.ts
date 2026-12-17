@@ -1,7 +1,19 @@
 import type { AppData, Difficulty, Inspection, Stage } from '../domain/types';
 import { advanceClock, apply } from '../domain/workflow/apply';
 
-import { CUSTOMERS, EQUIPMENT, MATERIALS, PERSONA, SUPPLIERS, TRUCKS, USERS } from './catalog';
+import {
+  COMPANIES,
+  COMPANY_ID,
+  CUSTOMERS,
+  EQUIPMENT,
+  MATERIALS,
+  PERSONA,
+  SERVICES,
+  SUPPLIERS,
+  TEMPLATES,
+  TRUCKS,
+  USERS,
+} from './catalog';
 import { jobFrom, SCENARIO_JOB_ID, scenarioJob } from './requests';
 import { defaultTruckIds, type Plan, shiftSteps, sitePhoto, type Step, stepsThrough, trucks } from './scripts';
 
@@ -152,6 +164,10 @@ const INSTRUCTIONS: Record<string, string> = {
 export function createSeed(): AppData {
   let data: AppData = {
     now: SAMPLES[0].start,
+    activeCompanyId: COMPANY_ID,
+    companies: COMPANIES,
+    services: SERVICES,
+    templates: TEMPLATES,
     seq: 100,
     weatherRisk: false,
     users: USERS,

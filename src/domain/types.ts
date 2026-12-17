@@ -1,4 +1,63 @@
-export type Role = 'owner' | 'foreman' | 'employee' | 'accounting';
+export type Role = 'owner' | 'estimator' | 'foreman' | 'employee' | 'accounting';
+
+export type ModuleKey =
+  | 'dashboard'
+  | 'inbox'
+  | 'jobs'
+  | 'estimates'
+  | 'approvals'
+  | 'schedule'
+  | 'invoices'
+  | 'workforce'
+  | 'equipment'
+  | 'suppliers'
+  | 'financials'
+  | 'opportunities'
+  | 'roadmap';
+
+/** What a role may do. Every command needs one `act.*` capability; every module needs its `module.*` one. */
+export type Capability =
+  | `module.${ModuleKey}`
+  | 'act.plan'
+  | 'act.inspect'
+  | 'act.evidence'
+  | 'act.scopeApprove'
+  | 'act.financialApprove'
+  | 'act.returnForRevision'
+  | 'act.customerDecision'
+  | 'act.schedule'
+  | 'act.field'
+  | 'act.loads'
+  | 'act.crewTime'
+  | 'act.completionReview'
+  | 'act.invoicePrepare'
+  | 'act.invoiceRelease';
+
+export type Permissions = Record<Role, Capability[]>;
+
+/** One business using the platform. Roles and what they may do are set per company. */
+export interface Company {
+  id: string;
+  name: string;
+  permissions: Permissions;
+}
+
+/** The rules a kind of service follows. Services that need no custom price skip the approval chain. */
+export interface WorkflowTemplate {
+  id: string;
+  name: string;
+  /** Scope, financial and customer approvals must be recorded before scheduling. */
+  approvalRequired: boolean;
+  /** A utility locate must be confirmed before anyone is sent to dig. */
+  locateRequired: boolean;
+}
+
+export interface Service {
+  id: string;
+  companyId: string;
+  name: string;
+  templateId: string;
+}
 
 export type Stage =
   | 'received'
@@ -153,6 +212,8 @@ export interface Job {
   id: string;
   number: string;
   title: string;
+  companyId: string;
+  serviceId: string;
   customerId: string;
   project: string;
   address: string;
@@ -219,6 +280,11 @@ export interface AuditEvent {
 
 export interface AppData {
   now: string;
+  /** The company whose roles apply to screens that are not about one job. */
+  activeCompanyId: string;
+  companies: Company[];
+  services: Service[];
+  templates: WorkflowTemplate[];
   seq: number;
   weatherRisk: boolean;
   users: User[];

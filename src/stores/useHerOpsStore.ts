@@ -1,7 +1,18 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import { CUSTOMERS, EQUIPMENT, MATERIALS, PERSONA, SUPPLIERS, TRUCKS, USERS } from '../data/catalog';
+import {
+  COMPANIES,
+  CUSTOMERS,
+  EQUIPMENT,
+  MATERIALS,
+  PERSONA,
+  SERVICES,
+  SUPPLIERS,
+  TEMPLATES,
+  TRUCKS,
+  USERS,
+} from '../data/catalog';
 import { SCENARIO_JOB_ID } from '../data/requests';
 import { buildStage, createSeed, deliverScenario, finishShifts } from '../data/seed';
 import type { AppData, Command, Role, Stage } from '../domain/types';
@@ -34,6 +45,9 @@ let syncing = false;
 /** Reference lists always come from the current build, never from saved state. */
 const withCatalog = (data: AppData): AppData => ({
   ...data,
+  companies: COMPANIES,
+  services: SERVICES,
+  templates: TEMPLATES,
   users: USERS,
   customers: CUSTOMERS,
   trucks: TRUCKS,

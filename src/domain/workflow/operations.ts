@@ -1,5 +1,6 @@
 import { shortfalls } from '../completion';
 import { day, hoursBetween, money } from '../format';
+import { templateOf } from '../services';
 import type { AppData, Command, Job, User } from '../types';
 import { TRIPS_PER_TRUCK_PER_DAY, workDates, workDaysFor } from '../weather';
 
@@ -13,15 +14,17 @@ const ACTIVE = ['scheduled', 'dispatched', 'in_progress', 'submitted'];
 
 export function schedule(data: AppData, actor: User, command: Of<'schedule'>): void {
   const job = findJob(data, command.jobId);
+  const { approvalRequired } = templateOf(data, job);
   ensure(
-    job.ownerApproval?.revision === job.revision && job.foremanApproval?.revision === job.revision,
+    !approvalRequired ||
+      (job.ownerApproval?.revision === job.revision && job.foremanApproval?.revision === job.revision),
     'Scheduling needs both approvals on the current estimate revision.',
   );
   // Weather or availability can move dispatched work, as long as nobody has started. Prices stay approved.
   requireStage(job, 'approved', 'scheduled', 'dispatched');
   // Moving an already scheduled job keeps the same price, so the customer is not asked again.
   ensure(
-    job.stage !== 'approved' || job.acceptance?.revision === job.revision,
+    !approvalRequired || job.stage !== 'approved' || job.acceptance?.revision === job.revision,
     'Record the customer\u2019s acceptance before scheduling.',
   );
   ensure(!data.timeEntries.some((entry) => entry.jobId === job.id), 'Work has started, so the date is fixed.');
@@ -71,8 +74,12 @@ export function dispatch(data: AppData, actor: User, command: Of<'dispatch'>): v
   const job = findJob(data, command.jobId);
   requireStage(job, 'scheduled');
   ensure(job.schedule, 'Schedule the job first.');
-  ensure(job.ownerApproval?.revision === job.revision, 'The approved estimate is out of date.');
-  ensure(job.locate, 'Confirm the utility locate before anyone is sent to dig.');
+  const template = templateOf(data, job);
+  ensure(
+    !template.approvalRequired || job.ownerApproval?.revision === job.revision,
+    'The approved estimate is out of date.',
+  );
+  ensure(!template.locateRequired || job.locate, 'Confirm the utility locate before anyone is sent to dig.');
   ensure(data.users.find((u) => u.id === command.foremanId)?.role === 'foreman', 'Choose a Foreman.');
   ensure(command.employeeIds.length > 0, 'Assign at least one field employee.');
   ensure(

@@ -1,7 +1,7 @@
 import { gapsIn } from '../domain/extract';
 import type { IncomingRequest, Job } from '../domain/types';
 
-import { CUSTOMERS } from './catalog';
+import { CUSTOMERS, COMPANY_ID, SERVICE_IDS } from './catalog';
 
 interface JobSeed {
   id: string;
@@ -67,6 +67,8 @@ export function jobFrom(seed: JobSeed): Job {
     id: seed.id,
     number: seed.number,
     title: seed.title,
+    companyId: COMPANY_ID,
+    serviceId: SERVICE_IDS.excavation,
     customerId: seed.customerId,
     project: seed.project,
     address: seed.address,
