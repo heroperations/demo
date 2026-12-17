@@ -15,7 +15,16 @@ import {
   USERS,
 } from './catalog';
 import { jobFrom, SCENARIO_JOB_ID, scenarioJob } from './requests';
-import { defaultTruckIds, type Plan, shiftSteps, sitePhoto, type Step, stepsThrough, trucks } from './scripts';
+import {
+  checklistSteps,
+  defaultTruckIds,
+  type Plan,
+  shiftSteps,
+  sitePhoto,
+  type Step,
+  stepsThrough,
+  trucks,
+} from './scripts';
 
 /** The demonstration's "today": Tuesday, 15 December 2026, 9:15 in Frisco, Texas. */
 export const DEMO_NOW = '2026-12-15T15:15:00.000Z';
@@ -280,7 +289,11 @@ export function finishShifts(data: AppData, jobId: string): AppData {
   return run(data, [
     ...steps,
     ...(photographed ? [] : [{ actorId: lead, command: sitePhoto(jobId) }]),
-    { actorId: lead, command: { type: 'updateProgress', jobId, percent: 100, note: 'Grade complete.' } },
+    ...checklistSteps(
+      jobId,
+      lead,
+      job.checklist.filter((item) => !item.done).map((item) => item.id),
+    ),
     { actorId: lead, command: { type: 'submitWork', jobId, note: 'Ready for review.' } },
   ]);
 }

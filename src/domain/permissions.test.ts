@@ -7,7 +7,7 @@ import { buildStage, createSeed } from '../data/seed';
 import { can, canSee, COMMAND_CAPABILITY, ROLES, rolesForModule, rolesWith } from './permissions';
 import { templateOf } from './services';
 import type { AppData, Command, Role } from './types';
-import { apply } from './workflow/apply';
+import { advanceClock, apply } from './workflow/apply';
 
 const { owner, estimator, foreman, employee } = PERSONA;
 
@@ -30,7 +30,8 @@ const WHO: Record<Command['type'], Role[]> = {
   openRevision: ['owner'],
   clockIn: ['employee'],
   clockOut: ['employee'],
-  updateProgress: ['employee'],
+  completeChecklistItem: ['employee'],
+  reopenChecklistItem: ['employee'],
   recordLoads: ['foreman', 'employee'],
   addCrewTime: ['foreman'],
   submitWork: ['employee'],
@@ -108,6 +109,7 @@ describe('workflow templates', () => {
     Object.assign(job, {
       serviceId,
       scopeApproval: undefined,
+      pricingApproval: undefined,
       financialApproval: undefined,
       acceptance: undefined,
       locate: undefined,
@@ -144,5 +146,33 @@ describe('workflow templates', () => {
       equipmentIds: ['exc-320', 'skid-259'],
     });
     expect(dispatched.ok).toBe(true);
+  });
+
+  it('runs a standard service to submitted work with no estimator step and its own checklist', () => {
+    const step = (data: AppData, actor: string, command: Command): AppData => {
+      const result = apply(data, actor, command);
+      if (!result.ok) throw new Error(`${command.type}: ${result.reason}`);
+      return result.data;
+    };
+    let data = step(bare(SERVICE_IDS.driveway), owner, schedule);
+    data = step(data, owner, {
+      type: 'dispatch',
+      jobId: ID,
+      foremanId: foreman,
+      employeeIds: [employee],
+      truckIds: ['truck-1'],
+      driverIds: ['driver-1'],
+      equipmentIds: ['exc-320', 'skid-259'],
+    });
+    expect(data.jobs.find((item) => item.id === ID)?.checklist.map((item) => item.id)).toEqual(['done', 'photo']);
+    data = advanceClock(data, 2 * 24 * 60);
+    data = step(data, employee, { type: 'clockIn', jobId: ID });
+    data = step(advanceClock(data, 60), employee, { type: 'clockOut', jobId: ID });
+    // The photo is optional for this service, so the one required task is enough.
+    expect(apply(data, employee, { type: 'submitWork', jobId: ID, note: '' }).ok).toBe(false);
+    data = step(data, employee, { type: 'completeChecklistItem', jobId: ID, itemId: 'done' });
+    data = step(data, employee, { type: 'submitWork', jobId: ID, note: '' });
+    expect(data.jobs.find((item) => item.id === ID)?.stage).toBe('submitted');
+    expect(data.jobs.find((item) => item.id === ID)?.pricingApproval).toBeUndefined();
   });
 });

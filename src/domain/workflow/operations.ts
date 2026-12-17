@@ -1,3 +1,4 @@
+import { openRequired, progressOf, unlinkedEvidence } from '../checklist';
 import { shortfalls } from '../completion';
 import { day, hoursBetween, money } from '../format';
 import { templateOf } from '../services';
@@ -129,6 +130,7 @@ export function dispatch(data: AppData, actor: User, command: Of<'dispatch'>): v
     equipmentIds: [...command.equipmentIds],
     at: data.now,
   };
+  job.checklist = template.checklist.map((item) => ({ ...item, done: false }));
   job.stage = 'dispatched';
   log(
     data,
@@ -178,14 +180,44 @@ export function clockOut(data: AppData, actor: User, command: Of<'clockOut'>): v
   );
 }
 
-export function updateProgress(data: AppData, actor: User, command: Of<'updateProgress'>): void {
+function findItem(job: Job, itemId: string) {
+  const item = job.checklist.find((entry) => entry.id === itemId);
+  ensure(item, 'That checklist item does not exist on this job.');
+  return item;
+}
+
+export function completeChecklistItem(data: AppData, actor: User, command: Of<'completeChecklistItem'>): void {
   const job = findJob(data, command.jobId);
   requireAssigned(job, actor);
   requireStage(job, 'in_progress');
-  ensure(command.percent >= 0 && command.percent <= 100, 'Progress must be between 0 and 100.');
-  job.progress = Math.round(command.percent);
-  job.progressNotes.push({ at: data.now, byId: actor.id, note: command.note.trim(), percent: job.progress });
-  log(data, actor, `${job.number} progress ${job.progress}%`, job.id);
+  const item = findItem(job, command.itemId);
+  ensure(!item.done, `"${item.label}" is already done.`);
+  if (item.kind === 'evidence') {
+    // Without a named photo, the newest one not yet used by another item counts.
+    const photo = command.evidenceId
+      ? job.evidence.find((entry) => entry.id === command.evidenceId)
+      : unlinkedEvidence(job)[0];
+    ensure(photo, `Add a photo before marking "${item.label}" done.`);
+    ensure(
+      !job.checklist.some((other) => other.evidenceId === photo.id),
+      'That photo is already attached to another item.',
+    );
+    item.evidenceId = photo.id;
+  }
+  item.done = true;
+  item.doneById = actor.id;
+  item.doneAt = data.now;
+  log(data, actor, `${job.number}: ${item.label} done (${progressOf(job)}%)`, job.id);
+}
+
+export function reopenChecklistItem(data: AppData, actor: User, command: Of<'reopenChecklistItem'>): void {
+  const job = findJob(data, command.jobId);
+  requireAssigned(job, actor);
+  requireStage(job, 'in_progress');
+  const item = findItem(job, command.itemId);
+  ensure(item.done, `"${item.label}" is not marked done.`);
+  Object.assign(item, { done: false, doneById: undefined, doneAt: undefined, evidenceId: undefined });
+  log(data, actor, `${job.number}: ${item.label} reopened (${progressOf(job)}%)`, job.id);
 }
 
 /** Records one work day's loads. Saving again the same day replaces that day's count. */
@@ -240,7 +272,8 @@ export function submitWork(data: AppData, actor: User, command: Of<'submitWork'>
     'Everyone must clock out before the work is submitted.',
   );
   ensure(entries.length > 0, 'Record time on this job before submitting it.');
-  ensure(job.progress === 100, 'Set progress to 100% before submitting.');
+  const open = openRequired(job);
+  ensure(open.length === 0, `Finish the checklist before submitting: ${open.map((item) => item.label).join('; ')}.`);
   job.submission = { byId: actor.id, at: data.now, note: command.note.trim() };
   job.stage = 'submitted';
   log(data, actor, `Submitted ${job.number} for completion review`, job.id);
@@ -278,7 +311,9 @@ export function returnWork(data: AppData, actor: User, command: Of<'returnWork'>
   requireStage(job, 'submitted');
   job.returnNote = requireText(command.comment, 'what is unresolved');
   job.submission = undefined;
-  job.progress = 90;
+  // The reviewer's note points at unfinished work, so the last required item goes back to the crew.
+  const last = [...job.checklist].reverse().find((item) => item.required);
+  if (last) Object.assign(last, { done: false, doneById: undefined, doneAt: undefined, evidenceId: undefined });
   job.stage = 'in_progress';
   log(data, actor, `Returned ${job.number} to the crew: ${job.returnNote}`, job.id);
 }

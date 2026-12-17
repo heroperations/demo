@@ -101,10 +101,16 @@ for (const [entry, open] of Object.entries(ENTRIES))
     await button(page, 'Clock in').click();
     await expect(button(page, 'Clock in')).toHaveCount(0);
     await button(page, 'Demo: +4 hours').click();
-    await page.getByLabel('Progress (%)').fill('40');
     await page.getByLabel('Loads hauled today').fill('36');
-    await button(page, 'Save progress').click();
+    await button(page, 'Save loads').click();
+    // Progress is calculated from the checklist, and a photo item needs a photo first.
+    await expect(page.getByTestId('progress')).toHaveText('0%');
+    await expect(button(page, 'Mark done: Finished grade photographed')).toBeDisabled();
+    await button(page, 'Mark done: Work area marked out').click();
+    await expect(page.getByTestId('progress')).toHaveText('25%');
     await button(page, 'Add photo: Finished grade').click();
+    await button(page, 'Mark done: Finished grade photographed').click();
+    await expect(page.getByTestId('progress')).toHaveText('50%');
     await button(page, 'Submit completed work').click();
     await expect(page.getByRole('alert')).toContainText('clock out');
     await button(page, 'Demo: finish shifts').click();

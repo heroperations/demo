@@ -77,8 +77,7 @@ export function jobFrom(seed: JobSeed): Job {
     scope: [],
     revision: 0,
     revisions: [],
-    progress: 0,
-    progressNotes: [],
+    checklist: [],
     evidence: [],
   };
 }

@@ -46,6 +46,21 @@ export interface Company {
 }
 
 /** The rules a kind of service follows. Services that need no custom price skip the approval chain. */
+/** A step the crew must finish before work is handed over. Evidence steps need a photo attached. */
+export interface ChecklistTemplateItem {
+  id: string;
+  label: string;
+  required: boolean;
+  kind: 'task' | 'evidence';
+}
+
+export interface ChecklistItem extends ChecklistTemplateItem {
+  done: boolean;
+  doneById?: string;
+  doneAt?: string;
+  evidenceId?: string;
+}
+
 export interface WorkflowTemplate {
   id: string;
   name: string;
@@ -53,6 +68,8 @@ export interface WorkflowTemplate {
   approvalRequired: boolean;
   /** A utility locate must be confirmed before anyone is sent to dig. */
   locateRequired: boolean;
+  /** Copied onto each job when it is dispatched. Progress is calculated from it. */
+  checklist: ChecklistTemplateItem[];
 }
 
 export interface Service {
@@ -240,8 +257,8 @@ export interface Job {
   returnNote?: string;
   schedule?: Schedule;
   dispatch?: Dispatch;
-  progress: number;
-  progressNotes: { at: string; byId: string; note: string; percent: number }[];
+  /** Calculated progress comes from these items; nobody types a percentage. */
+  checklist: ChecklistItem[];
   evidence: Evidence[];
   actualLoads?: number;
   /** Loads hauled per work day. `actualLoads` is their sum. */
@@ -336,7 +353,8 @@ export type Command =
   | { type: 'openRevision'; jobId: string; reason: string }
   | { type: 'clockIn'; jobId: string }
   | { type: 'clockOut'; jobId: string }
-  | { type: 'updateProgress'; jobId: string; percent: number; note: string }
+  | { type: 'completeChecklistItem'; jobId: string; itemId: string; evidenceId?: string }
+  | { type: 'reopenChecklistItem'; jobId: string; itemId: string }
   | { type: 'recordLoads'; jobId: string; loads: number }
   | { type: 'addCrewTime'; jobId: string; userId: string; hours: number }
   | { type: 'submitWork'; jobId: string; note: string }
