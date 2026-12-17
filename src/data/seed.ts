@@ -231,6 +231,7 @@ export function createSeed(): AppData {
     communities: COMMUNITIES,
     households: HOUSEHOLDS,
     guidedDemo: false,
+    findings: [],
     seq: 100,
     weatherRisk: false,
     users: USERS,
@@ -388,7 +389,7 @@ export function finishShifts(data: AppData, jobId: string): AppData {
     ...checklistSteps(
       jobId,
       lead,
-      job.checklist.filter((item) => !item.done).map((item) => item.id),
+      job.checklist.filter((item) => !item.done && item.kind !== 'inspection').map((item) => item.id),
     ),
   ]);
 }

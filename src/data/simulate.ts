@@ -114,7 +114,7 @@ export function simulateCrew(data: AppData, jobId: string = SCENARIO_JOB_ID): Ap
   // The simulated lead finishes the checklist, so the Foreman has a complete picture to verify.
   const lead = waiting[0].userId;
   const open = next.jobs.find((j) => j.id === jobId)!;
-  const left = open.checklist.filter((i) => !i.done);
+  const left = open.checklist.filter((i) => !i.done && i.kind !== 'inspection');
   if (left.length > 0) {
     const needsPhoto =
       left.some((i) => i.kind === 'evidence') &&

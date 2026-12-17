@@ -2,11 +2,13 @@ import { IonButton } from '@ionic/react';
 
 import { checklistProgress, unlinkedEvidence } from '../../../domain/checklist';
 import type { Job } from '../../../domain/types';
+import { useCan } from '../../../stores/useHerOpsStore';
 import { act } from '../../shell/ui';
 
 /** The crew's checklist. Progress is calculated from it, never typed in. */
 export const Checklist: React.FC<{ job: Job; editable?: boolean }> = ({ job, editable = true }) => {
   const spare = unlinkedEvidence(job).length;
+  const inspector = useCan('act.completionReview', job.companyId);
   return (
     <div data-testid="checklist">
       <h3 style={{ fontSize: '0.95rem' }}>
@@ -29,6 +31,23 @@ export const Checklist: React.FC<{ job: Job; editable?: boolean }> = ({ job, edi
                 </small>
               </div>
               {editable &&
+                item.kind === 'inspection' &&
+                (inspector && !item.done ? (
+                  <IonButton
+                    fill="outline"
+                    className="small"
+                    aria-label={`Complete: ${item.label}`}
+                    onClick={() =>
+                      act({ type: 'completeInspection', jobId: job.id, itemId: item.id }, 'Inspection item complete.')
+                    }
+                  >
+                    Complete
+                  </IonButton>
+                ) : (
+                  <small>{item.done ? 'Inspected' : 'Foreman inspects'}</small>
+                ))}
+              {editable &&
+                item.kind !== 'inspection' &&
                 (item.done ? (
                   <IonButton
                     fill="clear"

@@ -155,6 +155,7 @@ export const CUSTOMERS: Customer[] = [
   customer('sunbelt', 'Sunbelt Builders', 'Morgan Ortiz'),
   customer('mapleridge', 'Maple Ridge Properties', 'Casey Lund'),
   customer('harborview', 'Harborview Custom Homes', 'Jamie Park'),
+  customer('alderbend', 'Alder Bend Land Partners, Ltd.', 'Morgan Ellis'),
 ];
 
 export const TRUCKS: Truck[] = Array.from({ length: 8 }, (_, index) => ({

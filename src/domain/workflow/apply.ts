@@ -35,7 +35,9 @@ function companyFor(data: AppData, command: Command): string {
       ? command.projectId
       : 'blockerId' in command
         ? data.blockers.find((item) => item.id === command.blockerId)?.projectId
-        : undefined;
+        : 'findingId' in command
+          ? data.findings.find((item) => item.id === command.findingId)?.projectId
+          : undefined;
   const project = data.projects.find((item) => item.id === projectId);
   if (project) return project.companyId;
   const jobId =

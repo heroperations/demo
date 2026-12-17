@@ -1,10 +1,10 @@
 import { day, hoursBetween, money } from '../format';
 import { templateOf } from '../services';
-import type { AppData, Assignment, Command, Job, User } from '../types';
+import type { AppData, Assignment, ChecklistTemplateItem, Command, Job, User } from '../types';
 import { TRIPS_PER_TRUCK_PER_DAY } from '../weather';
 import { jobDates, splitQuantity } from '../work';
 
-import { ensure, findJob, log, nextId, requireAssigned, requireStage } from './context';
+import { ensure, findJob, log, nextId, requireAssigned, requireNoBlockers, requireStage } from './context';
 
 type Of<T extends Command['type']> = Extract<Command, { type: T }>;
 
@@ -15,6 +15,9 @@ const ACTIVE = ['scheduled', 'dispatched', 'in_progress', 'submitted'];
 export function schedule(data: AppData, actor: User, command: Of<'schedule'>): void {
   const job = findJob(data, command.jobId);
   const { approvalRequired } = templateOf(data, job);
+  requireNoBlockers(data, job);
+  const unready = (job.prerequisites ?? []).filter((item) => !item.done);
+  ensure(unready.length === 0, `Finish the prerequisites first: ${unready.map((item) => item.label).join('; ')}.`);
   ensure(
     !approvalRequired ||
       (job.scopeApproval?.revision === job.revision &&
@@ -97,9 +100,16 @@ function firstAssignments(data: AppData, job: Job, employeeIds: string[], actor:
   );
 }
 
+/** Required for work packages in a project. Only the Foreman or Owner can complete them. */
+const FINAL_INSPECTION: ChecklistTemplateItem[] = [
+  { id: 'insp-grade', label: 'Final inspection: grade and haul-off verified', required: true, kind: 'inspection' },
+  { id: 'insp-site', label: 'Final inspection: site safe and entrance open', required: true, kind: 'inspection' },
+];
+
 export function dispatch(data: AppData, actor: User, command: Of<'dispatch'>): void {
   const job = findJob(data, command.jobId);
   requireStage(job, 'scheduled');
+  requireNoBlockers(data, job);
   ensure(job.schedule, 'Schedule the job first.');
   const template = templateOf(data, job);
   ensure(
@@ -158,7 +168,11 @@ export function dispatch(data: AppData, actor: User, command: Of<'dispatch'>): v
     equipmentIds: [...command.equipmentIds],
     at: data.now,
   };
-  job.checklist = template.checklist.map((item) => ({ ...item, done: false }));
+  job.checklist = [
+    ...template.checklist,
+    // A work package in a project is inspected by the Foreman before it can be closed.
+    ...(job.projectId ? FINAL_INSPECTION : []),
+  ].map((item) => ({ ...item, done: false }));
   data.assignments = data.assignments.filter((item) => item.jobId !== job.id);
   data.assignments.push(...firstAssignments(data, job, command.employeeIds, actor));
   job.stage = 'dispatched';

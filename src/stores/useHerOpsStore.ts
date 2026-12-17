@@ -16,6 +16,7 @@ import {
   USERS,
 } from '../data/catalog';
 import { SCENARIO_JOB_ID } from '../data/requests';
+import { deliverConstruction } from '../data/scenarios/construction';
 import { buildStage, createSeed, deliverScenario } from '../data/seed';
 import { simulateCrew } from '../data/simulate';
 import { can } from '../domain/permissions';
@@ -35,6 +36,7 @@ export interface HerOpsState extends Persisted {
   advance: (minutes: number) => void;
   setWeatherRisk: (risk: boolean) => void;
   simulateRequest: () => void;
+  simulateConstruction: (withAttachments: boolean) => void;
   jumpTo: (stage: Stage) => void;
   reset: () => void;
 }
@@ -114,6 +116,8 @@ export const useHerOpsStore = create<HerOpsState>()(
         const summary = weatherRisk ? 'Simulated a weather risk' : 'Cleared the simulated weather risk';
         set({ data: recordDemoEvent({ ...data, weatherRisk }, actorId(get()), summary) });
       },
+      simulateConstruction: (withAttachments) =>
+        set({ data: { ...deliverConstruction(get().data, withAttachments), guidedDemo: true } }),
       simulateRequest: () => set({ data: { ...deliverScenario(get().data), guidedDemo: true } }),
       jumpTo: (stage) => set({ data: buildStage(stage) }),
       reset: () => set({ data: createSeed(), role: 'owner', employeeId: PERSONA.employee }),

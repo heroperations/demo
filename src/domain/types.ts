@@ -55,7 +55,7 @@ export interface ChecklistTemplateItem {
   id: string;
   label: string;
   required: boolean;
-  kind: 'task' | 'evidence';
+  kind: 'task' | 'evidence' | 'inspection';
   /** For a photo item: the only photo category it accepts. */
   category?: EvidenceCategory;
 }
@@ -105,7 +105,38 @@ export interface ProjectDocument {
   source: string;
   addedById: string;
   addedAt: string;
-  analyzed: false;
+  /** 'prepared' only for a shipped fictional sample; every other file stays unanalyzed. */
+  analyzed: false | 'prepared';
+  revision?: string;
+  fileName?: string;
+  /** The shipped sample this file matched, if any. */
+  sampleId?: string;
+}
+
+/** One result of the prepared analysis. It cites documents and keeps every value; it never picks one. */
+export interface AnalysisFinding {
+  id: string;
+  projectId: string;
+  key: string;
+  kind: 'conflict' | 'missing' | 'exclusion' | 'requirement' | 'invalid';
+  severity: 'critical' | 'warning' | 'info';
+  summary: string;
+  sources: string[];
+  values: { documentId: string; label: string; value: string }[];
+  blockerId?: string;
+  status: 'open' | 'resolved';
+  resolution?: string;
+  resolvedById?: string;
+  resolvedAt?: string;
+}
+
+/** An operational prerequisite a work package needs before it can be scheduled. */
+export interface Prerequisite {
+  id: string;
+  label: string;
+  done: boolean;
+  doneById?: string;
+  doneAt?: string;
 }
 
 /** Something that must be settled before the affected work packages can be approved. */
@@ -121,6 +152,7 @@ export interface Blocker {
   resolution?: string;
   resolvedById?: string;
   resolvedAt?: string;
+  findingId?: string;
 }
 
 export interface Service {
@@ -352,6 +384,8 @@ export interface Job {
   reply?: { text: string; byId: string; at: string };
   /** The resident household that ordered this service. */
   householdId?: string;
+  /** Operational prerequisites before scheduling. */
+  prerequisites?: Prerequisite[];
   /** When management closed the job (final closure). */
   closedAt?: string;
   /** Operational issues and incomplete work recorded by the crew, Foreman or management. */
@@ -463,6 +497,7 @@ export interface AppData {
   households: Household[];
   /** True while the guided demonstration is running. Automatic crew simulation is only allowed then. */
   guidedDemo: boolean;
+  findings: AnalysisFinding[];
   seq: number;
   weatherRisk: boolean;
   users: User[];
@@ -502,7 +537,6 @@ export type Command =
   | { type: 'openRevision'; jobId: string; reason: string }
   | { type: 'clockIn'; jobId: string }
   | { type: 'clockOut'; jobId: string }
-  | { type: 'addDocument'; projectId: string; jobId?: string; name: string; kind: DocumentKind; source: string }
   | {
       type: 'raiseBlocker';
       projectId: string;
@@ -526,6 +560,20 @@ export type Command =
   | { type: 'verifyWorkReport'; jobId: string; userId: string; date: string; comment: string }
   | { type: 'returnWorkReport'; jobId: string; userId: string; date: string; comment: string }
   | { type: 'assignFollowUp'; jobId: string; date: string; userIds: string[]; targetQuantity: number }
+  | {
+      type: 'addDocument';
+      projectId: string;
+      jobId?: string;
+      name: string;
+      kind: DocumentKind;
+      source: string;
+      fileName?: string;
+      sampleId?: string;
+    }
+  | { type: 'runPreparedAnalysis'; projectId: string }
+  | { type: 'resolveFinding'; findingId: string; resolution: string }
+  | { type: 'completePrerequisite'; jobId: string; itemId: string }
+  | { type: 'completeInspection'; jobId: string; itemId: string }
   | { type: 'adjustTargets'; jobId: string; date: string; targets: { userId: string; quantity: number }[] }
   | { type: 'recordIssue'; jobId: string; text: string; kind: 'issue' | 'incomplete' }
   | { type: 'reassignWork'; jobId: string; date: string; fromUserId: string; toUserId?: string }

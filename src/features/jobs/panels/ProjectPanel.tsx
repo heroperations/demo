@@ -9,6 +9,8 @@ import { Panel } from '../../shell/Common';
 import { userName } from '../../shell/names';
 import { act } from '../../shell/ui';
 
+import { Findings, Prerequisites, ProjectDocuments } from './ProjectDocuments';
+
 /** The project a work package belongs to: its other packages, documents on record and open blockers. */
 export const ProjectPanel: React.FC<{ job: Job }> = ({ job }) => {
   const data = useData();
@@ -18,7 +20,6 @@ export const ProjectPanel: React.FC<{ job: Job }> = ({ job }) => {
   const project = data.projects.find((item) => item.id === job.projectId);
   if (!project) return null;
   const packages = data.jobs.filter((item) => item.projectId === project.id);
-  const documents = data.documents.filter((item) => item.projectId === project.id);
   const blockers = data.blockers.filter((item) => item.projectId === project.id);
   const open = blockers.filter((item) => item.status === 'open');
   return (
@@ -90,26 +91,9 @@ export const ProjectPanel: React.FC<{ job: Job }> = ({ job }) => {
           </IonButton>
         </div>
       )}
-      <h3 style={{ fontSize: '0.95rem' }}>Documents on record ({documents.length})</h3>
-      {documents.length === 0 ? (
-        <p className="muted">None recorded.</p>
-      ) : (
-        <ul className="rows">
-          {documents.map((item) => (
-            <li key={item.id}>
-              <div className="row">
-                <div>
-                  {item.name}
-                  <small>
-                    {item.kind} · {item.source}
-                  </small>
-                </div>
-                <span className="badge">Not analyzed</span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <Prerequisites job={job} />
+      <ProjectDocuments project={project} job={job} />
+      <Findings project={project} job={job} />
     </Panel>
   );
 };

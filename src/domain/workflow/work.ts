@@ -40,6 +40,7 @@ export function completeChecklistItem(data: AppData, actor: User, command: Of<'c
   requireAssigned(job, actor);
   requireStage(job, 'in_progress', 'submitted');
   const item = findItem(job, command.itemId);
+  ensure(item.kind !== 'inspection', 'Only the Foreman can complete the final inspection.');
   ensure(!item.done, `"${item.label}" is already done.`);
   if (item.kind === 'evidence') {
     // Without a named photo, the newest field photo not yet used by another item counts.
@@ -59,6 +60,21 @@ export function completeChecklistItem(data: AppData, actor: User, command: Of<'c
   item.doneById = actor.id;
   item.doneAt = data.now;
   log(data, actor, `${job.number}: ${item.label} done (${checklistProgress(job)}%)`, job.id);
+  syncStage(data, actor, job);
+}
+
+/** The Foreman or Owner completes a final inspection item once all reported work is verified. */
+export function completeInspection(data: AppData, actor: User, command: Of<'completeInspection'>): void {
+  const job = findJob(data, command.jobId);
+  requireStage(job, 'in_progress', 'submitted');
+  const item = findItem(job, command.itemId);
+  ensure(item.kind === 'inspection', 'That item is not a final inspection item.');
+  ensure(!item.done, `"${item.label}" is already done.`);
+  ensure(awaitingVerification(data, job).length === 0, 'Verify every reported day before the final inspection.');
+  const left = outstandingOf(data, job);
+  ensure(left.remaining === 0, `${left.remaining} loads are still outstanding. Schedule and finish them first.`);
+  Object.assign(item, { done: true, doneById: actor.id, doneAt: data.now });
+  log(data, actor, `${job.number}: ${item.label} complete`, job.id);
   syncStage(data, actor, job);
 }
 
