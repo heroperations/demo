@@ -8,6 +8,7 @@ import {
   EQUIPMENT,
   MATERIALS,
   PERSONA,
+  SERVICE_IDS,
   SERVICES,
   SUPPLIERS,
   TEMPLATES,
@@ -170,6 +171,56 @@ const INSTRUCTIONS: Record<string, string> = {
   'REQ-2040': 'Avoid the utility easement on the west side.',
 };
 
+/** One invented project with two work packages, a few document records and an open blocker. */
+function withSampleProject(data: AppData): AppData {
+  const projectId = 'proj-holloway-2';
+  const packages = ['job-2040', 'job-2042'];
+  const result = { ...data };
+  result.jobs = data.jobs.map((job) => (packages.includes(job.id) ? { ...job, projectId } : job));
+  result.projects = [
+    {
+      id: projectId,
+      companyId: COMPANY_ID,
+      serviceId: SERVICE_IDS.excavation,
+      name: 'Holloway Phase 2 (sample)',
+      status: 'active',
+    },
+  ];
+  const added = { addedById: PERSONA.estimator, addedAt: DEMO_NOW, analyzed: false as const };
+  result.documents = [
+    {
+      id: 'doc-1',
+      projectId,
+      name: 'Grading plan, sheet C-2 (sample)',
+      kind: 'plan',
+      source: 'Customer email',
+      ...added,
+    },
+    {
+      id: 'doc-2',
+      projectId,
+      jobId: 'job-2042',
+      name: 'Pond outfall detail (sample)',
+      kind: 'plan',
+      source: 'Civil engineer',
+      ...added,
+    },
+  ];
+  result.blockers = [
+    {
+      id: 'blk-1',
+      projectId,
+      workPackageIds: ['job-2042'],
+      severity: 'critical',
+      status: 'open',
+      summary: 'Outfall elevation not confirmed by the civil engineer',
+      raisedById: PERSONA.foreman,
+      raisedAt: DEMO_NOW,
+    },
+  ];
+  return result;
+}
+
 export function createSeed(): AppData {
   let data: AppData = {
     now: SAMPLES[0].start,
@@ -177,6 +228,9 @@ export function createSeed(): AppData {
     companies: COMPANIES,
     services: SERVICES,
     templates: TEMPLATES,
+    projects: [],
+    documents: [],
+    blockers: [],
     seq: 100,
     weatherRisk: false,
     users: USERS,
@@ -227,7 +281,7 @@ export function createSeed(): AppData {
       receivedAt: '2026-12-15T14:40:00.000Z',
     }),
   ];
-  return data;
+  return withSampleProject(data);
 }
 
 export const hasScenarioJob = (data: AppData): boolean => data.jobs.some((job) => job.id === SCENARIO_JOB_ID);

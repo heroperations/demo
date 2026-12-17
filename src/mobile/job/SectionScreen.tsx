@@ -11,6 +11,7 @@ import ValueSummary from '../../features/jobs/ValueSummary';
 import { ApprovalStamps, EstimateView } from '../../features/jobs/panels/EstimatePanels';
 import { CostComparison, TimeEntries } from '../../features/jobs/panels/FieldPanels';
 import { EvidenceList } from '../../features/jobs/panels/InspectionPanel';
+import { ProjectPanel } from '../../features/jobs/panels/ProjectPanel';
 import Reader from '../../features/jobs/panels/Reader';
 import { AnalysisPanel, RequestEmail } from '../../features/jobs/panels/RequestPanels';
 import { SchedulePanel } from '../../features/jobs/panels/SchedulePanels';
@@ -113,6 +114,8 @@ const Body: React.FC<{ job: Job; section: SectionKey }> = ({ job, section }) => 
       );
     case 'invoice':
       return invoice ? <InvoiceView invoice={invoice} /> : null;
+    case 'project':
+      return <ProjectPanel job={job} />;
     case 'history':
       return <Activity job={job} />;
     case 'result':

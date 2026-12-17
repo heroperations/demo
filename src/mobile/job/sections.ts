@@ -1,7 +1,7 @@
 import { stageIndex } from '../../domain/stages';
 import type { Job, Role } from '../../domain/types';
 
-export type SectionKey = 'request' | 'estimate' | 'schedule' | 'field' | 'invoice' | 'history' | 'result';
+export type SectionKey = 'request' | 'estimate' | 'schedule' | 'field' | 'invoice' | 'history' | 'result' | 'project';
 
 /** Which records each role can open from a job. Rows that would be empty are left out. */
 export function sectionsFor(job: Job, role: Role, hasInvoice: boolean): { key: SectionKey; label: string }[] {
@@ -21,6 +21,7 @@ export function sectionsFor(job: Job, role: Role, hasInvoice: boolean): { key: S
     },
     { key: 'field', label: 'Field record', show: Boolean(job.dispatch) },
     { key: 'invoice', label: 'Invoice', show: hasInvoice && (role === 'owner' || role === 'accounting') },
+    { key: 'project', label: 'Project and blockers', show: office && Boolean(job.projectId) },
     { key: 'history', label: 'History', show: office },
     { key: 'result', label: 'Business value', show: role === 'owner' && Boolean(job.estimate) },
   ];

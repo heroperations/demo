@@ -4,6 +4,7 @@ import type { AppData, Command, Result, User } from '../types';
 import { Blocked, ensure, findJob, log, nextId, requireStage, requireText } from './context';
 import * as operations from './operations';
 import * as planning from './planning';
+import * as projects from './projects';
 
 function addEvidence(data: AppData, actor: User, command: Extract<Command, { type: 'addEvidence' }>): void {
   const job = findJob(data, command.jobId);
@@ -20,6 +21,14 @@ function addEvidence(data: AppData, actor: User, command: Extract<Command, { typ
 
 /** Roles come from the company the work belongs to; commands about no job use the active company. */
 function companyFor(data: AppData, command: Command): string {
+  const projectId =
+    'projectId' in command
+      ? command.projectId
+      : 'blockerId' in command
+        ? data.blockers.find((item) => item.id === command.blockerId)?.projectId
+        : undefined;
+  const project = data.projects.find((item) => item.id === projectId);
+  if (project) return project.companyId;
   const jobId =
     'jobId' in command
       ? command.jobId
@@ -34,6 +43,7 @@ type Handler<T extends Command['type']> = (data: AppData, actor: User, command: 
 const HANDLERS: { [T in Command['type']]: Handler<T> } = {
   ...planning,
   ...operations,
+  ...projects,
   addEvidence,
 };
 

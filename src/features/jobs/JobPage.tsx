@@ -18,6 +18,7 @@ import { AcceptancePanel } from './panels/CustomerDecision';
 import { ApprovalPanel, ApprovalStamps, EstimateView } from './panels/EstimatePanels';
 import { CompletionPanel, CostComparison, FieldPanel, TimeEntries } from './panels/FieldPanels';
 import { EvidenceList, InspectionPanel } from './panels/InspectionPanel';
+import { ProjectPanel } from './panels/ProjectPanel';
 import Reader from './panels/Reader';
 import { AnalysisPanel, AnalyzePanel, RequestEmail } from './panels/RequestPanels';
 import { DispatchPanel, SchedulePanel } from './panels/SchedulePanels';
@@ -192,6 +193,7 @@ const JobPage: React.FC = () => {
       {role === 'owner' && job.stage === 'released' && <ValueSummary job={job} />}
       {/* Whoever cannot act on this step yet sees what was read first. */}
       {job.analysis && role === 'owner' && job.stage === 'analyzed' && <Reader job={job} />}
+      {role !== 'employee' && <ProjectPanel job={job} />}
       <StagePanel job={job} />
       {job.analysis &&
         planner &&

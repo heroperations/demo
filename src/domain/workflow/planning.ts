@@ -6,7 +6,7 @@ import { stageIndex } from '../stages';
 import type { AppData, Command, Inspection, Job, User } from '../types';
 
 import { analysisFor } from './analysis';
-import { ensure, findJob, log, requireStage, requireText } from './context';
+import { ensure, findJob, log, requireNoBlockers, requireStage, requireText } from './context';
 
 type Of<T extends Command['type']> = Extract<Command, { type: T }>;
 
@@ -118,6 +118,7 @@ export function approveScope(data: AppData, actor: User, command: Of<'approveSco
   const job = findJob(data, command.jobId);
   requireStage(job, 'estimated');
   ensure(job.estimate, 'Record the site inspection before approving the scope.');
+  requireNoBlockers(data, job);
   job.scopeApproval = { byId: actor.id, at: data.now, revision: job.revision, comment: command.comment.trim() };
   job.stage = 'pricing';
   log(data, actor, `Foreman approved the scope of revision ${job.revision} of ${job.number}`, job.id);
@@ -139,6 +140,7 @@ export function approveFinancial(data: AppData, actor: User, command: Of<'approv
   ensure(job.scopeApproval?.revision === job.revision, 'The Foreman must approve the scope first.');
   ensure(job.pricingApproval?.revision === job.revision, 'The Estimator must submit the price first.');
   requireStage(job, 'owner_review');
+  requireNoBlockers(data, job);
   job.financialApproval = { byId: actor.id, at: data.now, revision: job.revision, comment: command.comment.trim() };
   job.stage = 'approved';
   log(data, actor, `Financial approval given for revision ${job.revision} of ${job.number}`, job.id);

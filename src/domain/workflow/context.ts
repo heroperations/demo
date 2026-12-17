@@ -1,11 +1,23 @@
 import { nextStep, STAGE_INFO } from '../stages';
-import type { AppData, Job, Stage, User } from '../types';
+import type { AppData, Blocker, Job, Stage, User } from '../types';
 
 /** A readable explanation of why an action is blocked. */
 export class Blocked extends Error {}
 
 export function ensure(condition: unknown, reason: string): asserts condition {
   if (!condition) throw new Blocked(reason);
+}
+
+/** Open critical blockers that stop this work package from being approved. */
+export const criticalBlockers = (data: AppData, job: Job): Blocker[] =>
+  data.blockers.filter(
+    (item) => item.status === 'open' && item.severity === 'critical' && item.workPackageIds.includes(job.id),
+  );
+
+/** Refuses an approval while a critical blocker is open on the job. */
+export function requireNoBlockers(data: AppData, job: Job): void {
+  const open = criticalBlockers(data, job);
+  ensure(open.length === 0, `Resolve the critical blocker first: ${open.map((item) => item.summary).join('; ')}.`);
 }
 
 export function nextId(data: AppData, prefix: string): string {
