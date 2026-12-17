@@ -213,6 +213,43 @@ export function assignFollowUp(data: AppData, actor: User, command: Of<'assignFo
 }
 
 /**
+ * Moves one person's unreported assignment to someone else, or takes it off them so the loads become unassigned
+ * again. Reported work stays with whoever did it.
+ */
+export function reassignWork(data: AppData, actor: User, command: Of<'reassignWork'>): void {
+  const job = findJob(data, command.jobId);
+  requireStage(job, 'in_progress');
+  const item = assignmentOn(data, job.id, command.fromUserId, command.date);
+  ensure(item, 'That person has no assignment on that day.');
+  ensure(!currentReport(data, item), 'That work is already reported; return the report to change it.');
+  ensure(
+    !data.timeEntries.some((entry) => entry.jobId === job.id && entry.userId === item.userId && !entry.clockOut),
+    'That person is still clocked in.',
+  );
+  const from = data.users.find((user) => user.id === item.userId);
+  if (command.toUserId) {
+    const to = data.users.find((user) => user.id === command.toUserId);
+    ensure(to?.role === 'employee' && !to.driver, 'Only field employees can be assigned.');
+    ensure(to.available, `${to.name} is marked off today.`);
+    ensure(!assignmentOn(data, job.id, to.id, item.date), `${to.name} already has an assignment on that day.`);
+    const clash = data.assignments.find(
+      (other) =>
+        other.userId === to.id && other.date === item.date && other.jobId !== job.id && !currentReport(data, other),
+    );
+    ensure(
+      !clash,
+      `${to.name} is already assigned to ${data.jobs.find((j) => j.id === clash?.jobId)?.number} that day.`,
+    );
+    item.userId = to.id;
+    if (job.dispatch && !job.dispatch.employeeIds.includes(to.id)) job.dispatch.employeeIds.push(to.id);
+    log(data, actor, `Moved ${from?.name}'s ${item.date} assignment to ${to.name} on ${job.number}`, job.id);
+  } else {
+    data.assignments = data.assignments.filter((other) => other.id !== item.id);
+    log(data, actor, `Removed ${from?.name} from ${item.date} on ${job.number}`, job.id);
+  }
+}
+
+/**
  * Final closure. Normal closure needs everything verified. The Owner can close early only with a
  * written reason, which stays on the record.
  */

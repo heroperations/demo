@@ -38,6 +38,7 @@ export const COMMAND_CAPABILITY: Record<Command['type'], Capability> = {
   reopenChecklistItem: 'act.field',
   submitWorkReport: 'act.field',
   assignFollowUp: 'act.assign',
+  reassignWork: 'act.assign',
   closeJob: 'act.closeJob',
   addCrewTime: 'act.crewTime',
   verifyWorkReport: 'act.completionReview',

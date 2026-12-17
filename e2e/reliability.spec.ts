@@ -99,3 +99,31 @@ test('partial production is accepted, and only the Owner can close early with a 
   await button(page, 'Close early').click();
   await expect(page.getByTestId('guide')).toContainText('step 11 of 13');
 });
+
+test('several people partly finish a job, the Owner reassigns and schedules the rest, and it closes normally', async ({
+  page,
+}) => {
+  desktopOnly(page);
+  await partialDay(page);
+  await asRole(page, 'foreman');
+  await verifyAll(page);
+  await asRole(page, 'owner');
+  // Day one fell 8 loads short of what was assigned; those loads are unassigned until the Owner schedules them.
+  await expect(page.getByTestId('reports')).toContainText('Outstanding loads74');
+  await page.getByLabel('Loads to assign').fill('8');
+  await page.getByLabel('Marisol Reyes').check();
+  await button(page, 'Assign follow-up').click();
+  await expect(page.getByTestId('reassign')).toContainText('Marisol Reyes');
+  // Hand one of Jordan Hale's days to another person.
+  await page.getByLabel(/^Move Jordan Hale 2026-12-18 to/).selectOption({ label: 'Marisol Reyes' });
+  await button(page, /^Move Jordan Hale 2026-12-18/).click();
+  await expect(page.getByTestId('reassign')).not.toContainText('Jordan Hale · 2026-12-18');
+  await asRole(page, 'employee');
+  await button(page, 'Demo: finish shifts').click();
+  await asRole(page, 'foreman');
+  await verifyAll(page);
+  await asRole(page, 'owner');
+  await expect(page.getByTestId('guide')).toContainText('step 10 of 13');
+  await button(page, 'Close job').click();
+  await expect(page.getByTestId('guide')).toContainText('step 11 of 13');
+});

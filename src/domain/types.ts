@@ -455,6 +455,7 @@ export type Command =
   | { type: 'verifyWorkReport'; jobId: string; userId: string; date: string; comment: string }
   | { type: 'returnWorkReport'; jobId: string; userId: string; date: string; comment: string }
   | { type: 'assignFollowUp'; jobId: string; date: string; userIds: string[]; targetQuantity: number }
+  | { type: 'reassignWork'; jobId: string; date: string; fromUserId: string; toUserId?: string }
   | { type: 'closeJob'; jobId: string; comment: string; justification?: string }
   | { type: 'recordCustomerDecision'; jobId: string; accepted: boolean; note: string }
   | { type: 'prepareInvoice'; jobId: string }

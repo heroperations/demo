@@ -228,3 +228,57 @@ describe('follow-up work and closure', () => {
     expect(jobCosts(data, jobOf(data))).toMatchObject({ actualCents: null, profitCents: null });
   });
 });
+
+describe('reassignment and the multi-day exit criterion', () => {
+  it('moves or removes unreported work, never reported work', () => {
+    const data = dayOne();
+    const day2 = '2026-12-18';
+    const move: Command = { type: 'reassignWork', jobId: ID, date: day2, fromUserId: employee, toUserId: 'user-reyes' };
+    expect(blocked(data, foreman, move)).toMatch(/needs the/);
+    const moved = ok(data, owner, move);
+    expect(moved.assignments.some((a) => a.userId === 'user-reyes' && a.date === day2)).toBe(true);
+    expect(moved.assignments.some((a) => a.userId === employee && a.date === day2)).toBe(false);
+    expect(jobOf(moved).dispatch?.employeeIds).toContain('user-reyes');
+    expect(blocked(moved, owner, move)).toMatch(/no assignment/);
+    const removed = ok(data, owner, { type: 'reassignWork', jobId: ID, date: day2, fromUserId: hale });
+    expect(outstandingOf(removed, jobOf(removed)).remaining).toBe(84);
+    expect(blocked(data, owner, { ...move, date: DAY, toUserId: hale })).toMatch(/already has an assignment/);
+    const reported = ok(data, employee, report(18));
+    expect(blocked(reported, owner, { ...move, date: DAY })).toMatch(/already reported/);
+  });
+
+  it('several employees partly complete a job over several days without blocking daily approval', () => {
+    let data = dayOne();
+    data = ok(data, employee, report(10));
+    data = ok(data, hale, report(12));
+    data = ok(data, foreman, verify(employee));
+    data = ok(data, foreman, verify(hale));
+    expect(jobOf(data).stage).toBe('in_progress');
+    expect(outstandingOf(data, jobOf(data)).remaining).toBe(62);
+    // Day two: the Owner hands part of day two's work to a different person.
+    data = ok(data, owner, {
+      type: 'reassignWork',
+      jobId: ID,
+      date: '2026-12-18',
+      fromUserId: employee,
+      toUserId: 'user-reyes',
+    });
+    // The 14 loads missed on day one are scheduled for later, then every assignment is worked.
+    data = ok(data, owner, {
+      type: 'assignFollowUp',
+      jobId: ID,
+      date: '2026-12-28',
+      userIds: [hale],
+      targetQuantity: 14,
+    });
+    // Everything assigned is worked and then verified report by report.
+    data = finishShifts(data, ID);
+    for (const item of data.workReports.filter((entry) => entry.jobId === ID && entry.status === 'submitted')) {
+      data = ok(data, foreman, verify(item.userId, item.date));
+    }
+    expect(outstandingOf(data, jobOf(data)).remaining).toBe(0);
+    expect(jobOf(data).stage).toBe('submitted');
+    data = ok(data, owner, close());
+    expect(jobOf(data).completion?.override).toBeUndefined();
+  });
+});

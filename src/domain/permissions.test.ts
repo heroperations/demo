@@ -40,6 +40,7 @@ const WHO: Record<Command['type'], Role[]> = {
   verifyWorkReport: ['owner', 'foreman'],
   returnWorkReport: ['owner', 'foreman'],
   assignFollowUp: ['owner'],
+  reassignWork: ['owner'],
   closeJob: ['owner'],
   prepareInvoice: ['accounting'],
   releaseInvoice: ['owner'],
