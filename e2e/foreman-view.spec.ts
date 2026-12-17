@@ -18,6 +18,7 @@ const PAGES = [
   'jobs',
   'jobs/job-2041',
   'jobs/job-2040',
+  'jobs/job-2042',
   'approvals',
   'schedule',
   'workforce',

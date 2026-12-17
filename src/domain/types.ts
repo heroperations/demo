@@ -34,7 +34,8 @@ export type Capability =
   | 'act.crewTime'
   | 'act.completionReview'
   | 'act.invoicePrepare'
-  | 'act.invoiceRelease';
+  | 'act.invoiceRelease'
+  | 'act.project';
 
 export type Permissions = Record<Role, Capability[]>;
 
@@ -45,7 +46,6 @@ export interface Company {
   permissions: Permissions;
 }
 
-/** The rules a kind of service follows. Services that need no custom price skip the approval chain. */
 /** A step the crew must finish before work is handed over. Evidence steps need a photo attached. */
 export interface ChecklistTemplateItem {
   id: string;
@@ -61,6 +61,7 @@ export interface ChecklistItem extends ChecklistTemplateItem {
   evidenceId?: string;
 }
 
+/** The rules a kind of service follows. Services that need no custom price skip the approval chain. */
 export interface WorkflowTemplate {
   id: string;
   name: string;
@@ -70,6 +71,46 @@ export interface WorkflowTemplate {
   locateRequired: boolean;
   /** Copied onto each job when it is dispatched. Progress is calculated from it. */
   checklist: ChecklistTemplateItem[];
+}
+
+/** A body of work for one customer. Each work package is a job under it. */
+export interface Project {
+  id: string;
+  companyId: string;
+  serviceId: string;
+  name: string;
+  status: 'planning' | 'active' | 'complete';
+}
+
+export type DocumentKind = 'plan' | 'bid' | 'specification' | 'permit' | 'photo' | 'other';
+
+/** A record that a document exists. No file contents are kept, and nothing reads the document yet. */
+export interface ProjectDocument {
+  id: string;
+  projectId: string;
+  /** Set when the document belongs to one work package. */
+  jobId?: string;
+  name: string;
+  kind: DocumentKind;
+  source: string;
+  addedById: string;
+  addedAt: string;
+  analyzed: false;
+}
+
+/** Something that must be settled before the affected work packages can be approved. */
+export interface Blocker {
+  id: string;
+  projectId: string;
+  workPackageIds: string[];
+  severity: 'critical' | 'warning';
+  status: 'open' | 'resolved';
+  summary: string;
+  raisedById: string;
+  raisedAt: string;
+  resolution?: string;
+  resolvedById?: string;
+  resolvedAt?: string;
 }
 
 export interface Service {
@@ -233,6 +274,8 @@ export interface ScopeExtra {
 
 export interface Job {
   id: string;
+  /** Set when this job is a work package of a project. */
+  projectId?: string;
   number: string;
   title: string;
   companyId: string;
@@ -314,6 +357,9 @@ export interface AppData {
   companies: Company[];
   services: Service[];
   templates: WorkflowTemplate[];
+  projects: Project[];
+  documents: ProjectDocument[];
+  blockers: Blocker[];
   seq: number;
   weatherRisk: boolean;
   users: User[];
@@ -353,6 +399,15 @@ export type Command =
   | { type: 'openRevision'; jobId: string; reason: string }
   | { type: 'clockIn'; jobId: string }
   | { type: 'clockOut'; jobId: string }
+  | { type: 'addDocument'; projectId: string; jobId?: string; name: string; kind: DocumentKind; source: string }
+  | {
+      type: 'raiseBlocker';
+      projectId: string;
+      workPackageIds: string[];
+      severity: Blocker['severity'];
+      summary: string;
+    }
+  | { type: 'resolveBlocker'; blockerId: string; resolution: string }
   | { type: 'completeChecklistItem'; jobId: string; itemId: string; evidenceId?: string }
   | { type: 'reopenChecklistItem'; jobId: string; itemId: string }
   | { type: 'recordLoads'; jobId: string; loads: number }
