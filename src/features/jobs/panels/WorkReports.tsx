@@ -196,7 +196,8 @@ export const MyWork: React.FC<{ job: Job }> = ({ job }) => {
                   quantity: counted ? Number(quantity) : 0,
                   note,
                   issue,
-                  incompleteTasks: undone,
+                  // A task ticked here and finished afterwards is no longer open, so it is not sent.
+                  incompleteTasks: undone.filter((id) => openTasks.some((task) => task.id === id)),
                 },
                 'Work report submitted.',
               );
