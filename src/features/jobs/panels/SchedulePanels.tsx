@@ -2,6 +2,7 @@ import { IonButton } from '@ionic/react';
 import { useState } from 'react';
 
 import { day, money, plural } from '../../../domain/format';
+import { isInternalCrew, subcontractorOf } from '../../../domain/subcontractors';
 import type { Job } from '../../../domain/types';
 import { EARLIEST_START, forecast, isStormDay, TRIPS_PER_TRUCK_PER_DAY } from '../../../domain/weather';
 import { useCan, useData, useHerOpsStore } from '../../../stores/useHerOpsStore';
@@ -73,7 +74,7 @@ export const SchedulePanel: React.FC<{ job: Job; primary: boolean }> = ({ job, p
           ['Loads to move', estimate.loads],
           ['This plan finishes', day(finish)],
           ['Trucks in fleet', trucks.length],
-          ['Crew marked available', users.filter((u) => u.role === 'employee' && !u.driver && u.available).length],
+          ['Crew marked available', users.filter((u) => isInternalCrew(u) && u.available).length],
         ]}
       />
       {role === 'owner' ? (
@@ -177,7 +178,8 @@ export const LocateCheck: React.FC<{ job: Job }> = ({ job }) => {
 
 export const DispatchPanel: React.FC<{ job: Job }> = ({ job }) => {
   const role = useHerOpsStore((state) => state.role);
-  const { trucks, equipment } = useData();
+  const data = useData();
+  const { trucks, equipment } = data;
   const form = useDispatchForm(job);
   const { foremen, foremanId, setForemanId, employeeIds, setEmployeeIds, truckIds, driverIds, equipmentIds } = form;
 
@@ -199,19 +201,28 @@ export const DispatchPanel: React.FC<{ job: Job }> = ({ job }) => {
             </label>
           </div>
           <Checks legend="Field crew" items={form.crew} value={employeeIds} onChange={setEmployeeIds} />
-          <Checks
-            legend={`Trucks (schedule calls for ${job.schedule?.truckCount})`}
-            items={trucks}
-            value={truckIds}
-            onChange={form.setTruckIds}
-          />
-          <Checks
-            legend={`Drivers (one per truck, ${driverIds.length} of ${truckIds.length} chosen)`}
-            items={form.drivers}
-            value={driverIds}
-            onChange={form.setDriverIds}
-          />
-          <Checks legend="Equipment" items={equipment} value={equipmentIds} onChange={form.setEquipmentIds} />
+          {job.outsourced ? (
+            <p className="hint">
+              {subcontractorOf(data, job)?.name} brings its own trucks, drivers and equipment. Only its crew can be
+              assigned, and the Foreman still verifies every report.
+            </p>
+          ) : (
+            <>
+              <Checks
+                legend={`Trucks (schedule calls for ${job.schedule?.truckCount})`}
+                items={trucks}
+                value={truckIds}
+                onChange={form.setTruckIds}
+              />
+              <Checks
+                legend={`Drivers (one per truck, ${driverIds.length} of ${truckIds.length} chosen)`}
+                items={form.drivers}
+                value={driverIds}
+                onChange={form.setDriverIds}
+              />
+              <Checks legend="Equipment" items={equipment} value={equipmentIds} onChange={form.setEquipmentIds} />
+            </>
+          )}
           <IonButton onClick={form.dispatch}>Dispatch job</IonButton>
         </>
       ) : (

@@ -6,6 +6,7 @@ import { dateTime, day } from '../../domain/format';
 import { canSee, visibleJobs } from '../../domain/permissions';
 import { templateOf } from '../../domain/services';
 import { awaitingCustomer, STAGE_INFO, stageIndex } from '../../domain/stages';
+import { subcontractorOf } from '../../domain/subcontractors';
 import type { Job } from '../../domain/types';
 import { useActorId, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { BeforeAfterPhotos, ComplimentaryDone } from '../hoa/BeforeAfter';
@@ -21,6 +22,7 @@ import { AcceptancePanel } from './panels/CustomerDecision';
 import { ApprovalPanel, ApprovalStamps, EstimateView } from './panels/EstimatePanels';
 import { CompletionPanel, CostComparison, FieldPanel, TimeEntries } from './panels/FieldPanels';
 import { EvidenceList, InspectionPanel } from './panels/InspectionPanel';
+import { OutsourcePanel } from './panels/Outsource';
 import { ProjectPanel } from './panels/ProjectPanel';
 import Reader from './panels/Reader';
 import { AnalysisPanel, AnalyzePanel, RequestEmail } from './panels/RequestPanels';
@@ -84,12 +86,17 @@ const StagePanel: React.FC<{ job: Job }> = ({ job }) => {
           </Panel>
         );
       }
-      return job.stage === 'scheduled' ? (
-        <DispatchPanel key={job.schedule?.truckCount} job={job} />
-      ) : awaitingCustomer(job) ? (
-        <AcceptancePanel job={job} />
-      ) : (
-        <SchedulePanel job={job} primary />
+      return (
+        <>
+          <OutsourcePanel job={job} />
+          {job.stage === 'scheduled' ? (
+            <DispatchPanel key={job.schedule?.truckCount} job={job} />
+          ) : awaitingCustomer(job) ? (
+            <AcceptancePanel job={job} />
+          ) : (
+            <SchedulePanel job={job} primary />
+          )}
+        </>
       );
     case 'dispatched':
     case 'in_progress':
@@ -152,10 +159,16 @@ export const AssignedResources: React.FC<{ job: Job }> = ({ job }) => {
         <br />
         Crew: {job.dispatch.employeeIds.map((id) => userName(data, id)).join(', ')}
         <br />
-        Trucks: {job.dispatch.truckIds.length}, driven by{' '}
-        {job.dispatch.driverIds.map((id) => userName(data, id)).join(', ')}
-        <br />
-        Equipment: {job.dispatch.equipmentIds.map((id) => data.equipment.find((e) => e.id === id)?.name).join(', ')}
+        {job.outsourced ? (
+          <>Subcontractor: {subcontractorOf(data, job)?.name}, with its own trucks and equipment</>
+        ) : (
+          <>
+            Trucks: {job.dispatch.truckIds.length}, driven by{' '}
+            {job.dispatch.driverIds.map((id) => userName(data, id)).join(', ')}
+            <br />
+            Equipment: {job.dispatch.equipmentIds.map((id) => data.equipment.find((e) => e.id === id)?.name).join(', ')}
+          </>
+        )}
       </p>
     </Panel>
   );

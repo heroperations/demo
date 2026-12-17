@@ -50,6 +50,8 @@ const WHO: Record<Command['type'], Role[]> = {
   closeJob: ['owner'],
   prepareInvoice: ['accounting'],
   releaseInvoice: ['owner'],
+  requestBids: ['owner'],
+  selectBid: ['owner'],
 };
 
 describe('capability permissions', () => {

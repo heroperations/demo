@@ -9,6 +9,7 @@ export const ROADMAP: { phase: string; status: string; items: string[] }[] = [
       'HOA resident link with a complimentary first service',
       'Fictional construction bid package with conflicts and blockers',
       'Guided demonstration with simulated crew',
+      'Subcontractors: simulated bids, award and outside crews, verified by the Foreman',
     ],
   },
   {
@@ -28,6 +29,7 @@ export const ROADMAP: { phase: string; status: string; items: string[] }[] = [
       'Accounts and secure access',
       'Live weather and notifications',
       'Payroll and payments',
+      'Real subcontractor bidding, accounts and payments',
     ],
   },
   {

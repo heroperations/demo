@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { day, money, plural } from '../../domain/format';
 import { awaitingCustomer } from '../../domain/stages';
+import { subcontractorOf } from '../../domain/subcontractors';
 import type { Job } from '../../domain/types';
 import { EARLIEST_START, isStormDay, TRIPS_PER_TRUCK_PER_DAY } from '../../domain/weather';
 import { CustomerPrice } from '../../features/jobs/panels/CustomerDecision';
@@ -151,12 +152,16 @@ export const ScheduledStep: React.FC<{ job: Job }> = ({ job }) => {
   const rows: { key: Picker; label: string; value: string }[] = [
     { key: 'foreman', label: 'Foreman', value: userName(data, form.foremanId) },
     { key: 'crew', label: 'Crew', value: form.employeeIds.map((id) => userName(data, id)).join(', ') || 'None' },
-    {
-      key: 'trucks',
-      label: 'Trucks and drivers',
-      value: `${form.truckIds.length} trucks, ${form.driverIds.length} drivers`,
-    },
-    { key: 'equipment', label: 'Equipment', value: plural(form.equipmentIds.length, 'machine') },
+    ...(job.outsourced
+      ? []
+      : ([
+          {
+            key: 'trucks',
+            label: 'Trucks and drivers',
+            value: `${form.truckIds.length} trucks, ${form.driverIds.length} drivers`,
+          },
+          { key: 'equipment', label: 'Equipment', value: plural(form.equipmentIds.length, 'machine') },
+        ] as { key: Picker; label: string; value: string }[])),
   ];
   return (
     <JobFrame
@@ -173,6 +178,9 @@ export const ScheduledStep: React.FC<{ job: Job }> = ({ job }) => {
     >
       <Step title="Dispatch crew and equipment" testId="dispatch">
         <LocateCheck job={job} />
+        {job.outsourced && (
+          <p className="hint">{subcontractorOf(data, job)?.name} brings its own trucks, drivers and equipment.</p>
+        )}
         {role === 'owner' ? (
           <IonList className="m-picks">
             {rows.map((row) => (

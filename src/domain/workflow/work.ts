@@ -1,6 +1,7 @@
 import { checklistProgress, unlinkedEvidence } from '../checklist';
 import { shortfalls } from '../completion';
 import { templateOf } from '../services';
+import { crewFor } from '../subcontractors';
 import type { AppData, Assignment, Command, Job, User, WorkReport } from '../types';
 import {
   assignmentsOf,
@@ -237,7 +238,12 @@ export function assignFollowUp(data: AppData, actor: User, command: Of<'assignFo
   const shares = splitQuantity(quantity, command.userIds.length);
   command.userIds.forEach((userId, index) => {
     const user = data.users.find((item) => item.id === userId);
-    ensure(user?.role === 'employee' && !user.driver, 'Only field employees can be assigned.');
+    ensure(
+      user && crewFor(data, job).some((member) => member.id === user.id),
+      job.outsourced
+        ? 'Only the selected subcontractor\u2019s crew can be assigned.'
+        : 'Only field employees can be assigned.',
+    );
     ensure(user.available, `${user.name} is marked off today.`);
     ensure(!assignmentOn(data, job.id, userId, command.date), `${user.name} already has an assignment on that day.`);
     const clash = data.assignments.find(
@@ -288,7 +294,12 @@ export function reassignWork(data: AppData, actor: User, command: Of<'reassignWo
   const from = data.users.find((user) => user.id === item.userId);
   if (command.toUserId) {
     const to = data.users.find((user) => user.id === command.toUserId);
-    ensure(to?.role === 'employee' && !to.driver, 'Only field employees can be assigned.');
+    ensure(
+      to && crewFor(data, job).some((member) => member.id === to.id),
+      job.outsourced
+        ? 'Only the selected subcontractor\u2019s crew can be assigned.'
+        : 'Only field employees can be assigned.',
+    );
     ensure(to.available, `${to.name} is marked off today.`);
     ensure(!assignmentOn(data, job.id, to.id, item.date), `${to.name} already has an assignment on that day.`);
     const clash = data.assignments.find(

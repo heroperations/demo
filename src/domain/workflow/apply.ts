@@ -6,6 +6,7 @@ import * as operations from './operations';
 import * as planning from './planning';
 import * as projects from './projects';
 import * as resident from './resident';
+import * as subcontractors from './subcontractors';
 import * as work from './work';
 
 function addEvidence(data: AppData, actor: User, command: Extract<Command, { type: 'addEvidence' }>): void {
@@ -56,6 +57,7 @@ const HANDLERS: { [T in Command['type']]: Handler<T> } = {
   ...operations,
   ...projects,
   ...work,
+  ...subcontractors,
   addEvidence,
 };
 

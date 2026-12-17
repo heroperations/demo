@@ -10,6 +10,7 @@ import {
   homeOutline,
   mailOutline,
   mapOutline,
+  peopleCircleOutline,
   peopleOutline,
   receiptOutline,
 } from 'ionicons/icons';
@@ -93,6 +94,13 @@ export const MODULES: { key: ModuleKey; label: string; short: string; icon: stri
     short: 'Financials',
     icon: barChartOutline,
     blurb: 'Estimated against actual, job by job.',
+  },
+  {
+    key: 'subcontractors',
+    label: 'Subcontractors',
+    short: 'Subs',
+    icon: peopleCircleOutline,
+    blurb: 'Compare simulated bids and give work to an outside crew.',
   },
   {
     key: 'opportunities',

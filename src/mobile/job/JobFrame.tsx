@@ -2,6 +2,7 @@ import { IonItem, IonLabel, IonList } from '@ionic/react';
 import type { ReactNode } from 'react';
 
 import { day } from '../../domain/format';
+import { canOutsource, subcontractorOf } from '../../domain/subcontractors';
 import type { Job } from '../../domain/types';
 import { StageBadge } from '../../features/shell/Common';
 import { customerName } from '../../features/shell/names';
@@ -32,6 +33,7 @@ export const JobFrame: React.FC<{ job: Job; footer?: ReactNode; children: ReactN
           <StageBadge stage={job.stage} />
           <span>
             {customerName(data, job)}
+            {job.outsourced ? ` · ${subcontractorOf(data, job)?.name}` : ''}
             {job.schedule ? ` · ${day(job.schedule.date)}` : ''}
           </span>
         </p>
@@ -41,6 +43,11 @@ export const JobFrame: React.FC<{ job: Job; footer?: ReactNode; children: ReactN
         {children}
       </div>
       <IonList className="m-rows m-records">
+        {role === 'owner' && canOutsource(job) && !job.outsourced && (
+          <IonItem routerLink="/app/subcontractors" detail>
+            <IonLabel>Compare subcontractor bids</IonLabel>
+          </IonItem>
+        )}
         {sections.map((section) => (
           <IonItem key={section.key} routerLink={jobPath(job.id, section.key)} detail>
             <IonLabel>{section.label}</IonLabel>

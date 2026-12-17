@@ -1,6 +1,7 @@
 import { RATES } from './estimate';
 import { hoursBetween } from './format';
 import { stageIndex } from './stages';
+import { isInternalCrew } from './subcontractors';
 import type { AppData, Job } from './types';
 import { verifiedQuantity } from './work';
 
@@ -76,7 +77,7 @@ export function summary(data: AppData): Summary {
       .filter((job) => ['dispatched', 'in_progress'].includes(job.stage))
       .flatMap((job) => job.dispatch?.employeeIds ?? []),
   );
-  const crew = data.users.filter((user) => user.role === 'employee' && !user.driver);
+  const crew = data.users.filter(isInternalCrew);
   return {
     incoming: count('received', 'analyzed'),
     pendingApprovals: count('estimated', 'owner_review'),

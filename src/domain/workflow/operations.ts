@@ -1,5 +1,6 @@
 import { day, hoursBetween, money } from '../format';
 import { templateOf } from '../services';
+import { crewFor } from '../subcontractors';
 import type { AppData, Assignment, ChecklistTemplateItem, Command, Job, User } from '../types';
 import { TRIPS_PER_TRUCK_PER_DAY } from '../weather';
 import { jobDates, splitQuantity } from '../work';
@@ -119,34 +120,37 @@ export function dispatch(data: AppData, actor: User, command: Of<'dispatch'>): v
   ensure(!template.locateRequired || job.locate, 'Confirm the utility locate before anyone is sent to dig.');
   ensure(data.users.find((u) => u.id === command.foremanId)?.role === 'foreman', 'Choose a Foreman.');
   ensure(command.employeeIds.length > 0, 'Assign at least one field employee.');
+  const crew = crewFor(data, job).map((user) => user.id);
   ensure(
-    command.employeeIds.every((id) => {
-      const user = data.users.find((u) => u.id === id);
-      return user?.role === 'employee' && !user.driver;
-    }),
-    'Only field employees can be assigned to the crew.',
+    command.employeeIds.every((id) => crew.includes(id)),
+    job.outsourced
+      ? 'Only the selected subcontractor\u2019s crew can be assigned to this job.'
+      : 'Only field employees can be assigned to the crew.',
   );
-  ensure(
-    command.truckIds.length === job.schedule.truckCount &&
-      command.truckIds.every((id) => data.trucks.some((t) => t.id === id)),
-    `The schedule calls for exactly ${job.schedule.truckCount} trucks.`,
-  );
-  ensure(
-    new Set(command.driverIds).size === command.truckIds.length &&
-      command.driverIds.every((id) => data.users.find((u) => u.id === id)?.driver),
-    `Assign one driver to each of the ${command.truckIds.length} trucks.`,
-  );
-  ensure(
-    (template.unit === 'tasks' || command.equipmentIds.length > 0) &&
-      command.equipmentIds.every((id) => data.equipment.some((e) => e.id === id)),
-    'Assign at least one piece of equipment.',
-  );
+  // A subcontractor brings its own trucks, drivers and equipment, so nothing of ours is held for it.
+  if (!job.outsourced) {
+    ensure(
+      command.truckIds.length === job.schedule.truckCount &&
+        command.truckIds.every((id) => data.trucks.some((t) => t.id === id)),
+      `The schedule calls for exactly ${job.schedule.truckCount} trucks.`,
+    );
+    ensure(
+      new Set(command.driverIds).size === command.truckIds.length &&
+        command.driverIds.every((id) => data.users.find((u) => u.id === id)?.driver),
+      `Assign one driver to each of the ${command.truckIds.length} trucks.`,
+    );
+    ensure(
+      (template.unit === 'tasks' || command.equipmentIds.length > 0) &&
+        command.equipmentIds.every((id) => data.equipment.some((e) => e.id === id)),
+      'Assign at least one piece of equipment.',
+    );
+  }
   const off = [command.foremanId, ...command.employeeIds, ...command.driverIds]
     .map((id) => data.users.find((u) => u.id === id))
     .find((user) => user && !user.available);
   ensure(!off, `${off?.name} is marked off today.`);
   const unsent =
-    template.unit === 'tasks'
+    template.unit === 'tasks' || job.outsourced
       ? undefined
       : job.inspection?.equipmentIds.find((id) => !command.equipmentIds.includes(id));
   ensure(

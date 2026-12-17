@@ -33,6 +33,7 @@ import EquipmentPage from '../resources/EquipmentPage';
 import FinancialsPage from '../resources/FinancialsPage';
 import OpportunitiesPage from '../resources/OpportunitiesPage';
 import RoadmapPage from '../resources/RoadmapPage';
+import SubcontractorsPage from '../resources/SubcontractorsPage';
 import SuppliersPage from '../resources/SuppliersPage';
 import WorkforcePage from '../resources/WorkforcePage';
 import SchedulePage from '../scheduling/SchedulePage';
@@ -58,6 +59,7 @@ const PAGES: Record<ModuleKey, React.FC> = {
   suppliers: SuppliersPage,
   financials: FinancialsPage,
   opportunities: OpportunitiesPage,
+  subcontractors: SubcontractorsPage,
   roadmap: RoadmapPage,
 };
 
