@@ -1,4 +1,4 @@
-import { asRole, button, desktopOnly, expect, jumpTo, test, thinSubmission } from './helpers';
+import { asRole, button, desktopOnly, expect, jumpTo, partialDay, test, verifyAll } from './helpers';
 
 test('a directly loaded app route has a working guide button and menu', async ({ page, isMobile }) => {
   desktopOnly(page);
@@ -83,15 +83,19 @@ test('every navigation icon is drawn on a directly loaded page', async ({ page }
   await expect(page.locator('.side-inner svg')).not.toHaveCount(0);
 });
 
-test('a thin record needs the Owner and a reason before it can be billed', async ({ page }) => {
+test('partial production is accepted, and only the Owner can close early with a reason', async ({ page }) => {
   desktopOnly(page);
-  await thinSubmission(page);
+  await partialDay(page);
   await asRole(page, 'foreman');
-  await expect(page.getByTestId('shortfalls')).toContainText('truck loads recorded');
-  await button(page, 'Approve completion').click();
-  await expect(page.getByRole('alert')).toContainText('falls short');
+  await verifyAll(page);
+  await expect(page.getByTestId('reports')).toContainText('10 of 84');
+  await expect(page.getByTestId('close-job')).toHaveCount(0);
   await asRole(page, 'owner');
-  await page.getByLabel('Reason for accepting the shortfall').fill('Customer signed off on site');
-  await button(page, 'Approve completion').click();
+  await expect(page.getByTestId('shortfalls')).toContainText('10 of 84 truck loads verified');
+  await expect(page.getByTestId('follow-up')).toBeVisible();
+  await button(page, 'Close early').click();
+  await expect(page.getByRole('alert')).toContainText('outstanding');
+  await page.getByLabel('Reason for closing early').fill('Customer accepted the smaller excavation');
+  await button(page, 'Close early').click();
   await expect(page.getByTestId('guide')).toContainText('step 11 of 13');
 });

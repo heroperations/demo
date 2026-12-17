@@ -1,6 +1,7 @@
 import { computeEstimate } from '../domain/estimate';
 import type { Command, Inspection, Stage } from '../domain/types';
 import { recommend, TRIPS_PER_TRUCK_PER_DAY, workDates, workDaysFor } from '../domain/weather';
+import { splitQuantity } from '../domain/work';
 
 import { EQUIPMENT, PERSONA } from './catalog';
 
@@ -35,21 +36,37 @@ export interface ShiftPlan {
   laborHours: number;
 }
 
+/** Who reports what on which work day: each day's loads are shared across the crew, as at dispatch. */
+export function reportPlan(plan: ShiftPlan, fromDay = 0): { userId: string; date: string; quantity: number }[] {
+  const { employeeIds, truckCount, loads } = plan;
+  const dates = workDates(plan.date, workDaysFor(loads, truckCount));
+  const perDay = truckCount * TRIPS_PER_TRUCK_PER_DAY;
+  return dates
+    .slice(fromDay)
+    .flatMap((date, index) =>
+      splitQuantity(Math.min(perDay, loads - (fromDay + index) * perDay), employeeIds.length).flatMap(
+        (quantity, person) => (quantity > 0 ? [{ userId: employeeIds[person], date, quantity }] : []),
+      ),
+    );
+}
+
 /**
- * Shifts of up to eight hours, sized to the estimated labor, on the work days from `fromDay` on. The lead clocks in and out, the Foreman
- * enters the rest of the crew, and each day's loads are what the trucks can carry.
+ * Shifts of up to eight hours, sized to the estimated labor, on the work days from `fromDay` on. The lead clocks
+ * in, photographs the work and clocks out, the Foreman enters the rest of the crew's time, and then each person
+ * reports their own share of the day's loads.
  */
 export function shiftSteps(plan: ShiftPlan, fromDay = 0, leadClockedIn = false): Step[] {
   const { jobId, employeeIds, truckCount, loads } = plan;
   const [lead, ...others] = employeeIds;
   const dates = workDates(plan.date, workDaysFor(loads, truckCount));
-  const perDay = truckCount * TRIPS_PER_TRUCK_PER_DAY;
   // Rounded to the half hour, so recorded time lands close to the estimate.
   const hours = Math.min(8, Math.max(1, Math.round((2 * plan.laborHours) / (dates.length * employeeIds.length)) / 2));
+  const reports = reportPlan(plan, fromDay);
   return dates.slice(fromDay).flatMap((date, index): Step[] => [
     ...(index === 0 && leadClockedIn
       ? []
       : [{ actorId: lead, command: { type: 'clockIn', jobId } as Command, at: `${date}T13:00:00.000Z` }]),
+    { actorId: lead, command: progressPhoto(jobId) },
     {
       actorId: lead,
       command: { type: 'clockOut', jobId },
@@ -59,12 +76,21 @@ export function shiftSteps(plan: ShiftPlan, fromDay = 0, leadClockedIn = false):
       actorId: PERSONA.foreman,
       command: { type: 'addCrewTime', jobId, userId, hours },
     })),
-    {
-      actorId: lead,
-      command: { type: 'recordLoads', jobId, loads: Math.min(perDay, loads - (fromDay + index) * perDay) },
-    },
+    ...reports
+      .filter((item) => item.date === date)
+      .map<Step>((item) => ({
+        actorId: item.userId,
+        command: { type: 'submitWorkReport', jobId, date, quantity: item.quantity, note: 'Work complete for the day.' },
+      })),
   ]);
 }
+
+/** The Foreman verifies every report the plan produced. */
+export const verifySteps = (plan: ShiftPlan, fromDay = 0): Step[] =>
+  reportPlan(plan, fromDay).map((item) => ({
+    actorId: PERSONA.foreman,
+    command: { type: 'verifyWorkReport', jobId: plan.jobId, userId: item.userId, date: item.date, comment: '' },
+  }));
 
 /** The crew works through every checklist item. Evidence items use the photo added just before. */
 export const checklistSteps = (jobId: string, actorId: string, ids = ['area', 'grade', 'photo', 'site']): Step[] =>
@@ -76,6 +102,16 @@ export const sitePhoto = (jobId: string): Command => ({
   jobId,
   label: 'Finished grade',
   image: 'grade',
+  category: 'Finished',
+});
+
+/** A photo of work under way, taken on each work day. */
+const progressPhoto = (jobId: string): Command => ({
+  type: 'addEvidence',
+  jobId,
+  label: 'Excavation in progress',
+  image: 'trench',
+  category: 'Progress',
 });
 
 /** The steps that take a job from a new request to a released invoice, using real commands. */
@@ -83,6 +119,14 @@ export function stepsThrough(jobId: string, plan: Plan, target: Stage): Step[] {
   const { owner, estimator, foreman, accounting } = PERSONA;
   const employee = plan.employeeIds[0];
   const estimate = computeEstimate(plan.inspection, EQUIPMENT);
+  const shiftPlan: ShiftPlan = {
+    jobId,
+    employeeIds: plan.employeeIds,
+    date: plan.date,
+    truckCount: plan.truckIds.length,
+    loads: estimate.loads,
+    laborHours: estimate.laborHours,
+  };
   const stages: [Stage, Step[]][] = [
     ['analyzed', [{ actorId: owner, command: { type: 'analyze', jobId }, waitMinutes: 6 }]],
     [
@@ -139,26 +183,15 @@ export function stepsThrough(jobId: string, plan: Plan, target: Stage): Step[] {
     [
       'submitted',
       [
-        ...shiftSteps(
-          {
-            jobId,
-            employeeIds: plan.employeeIds,
-            date: plan.date,
-            truckCount: plan.truckIds.length,
-            loads: estimate.loads,
-            laborHours: estimate.laborHours,
-          },
-          0,
-          true,
-        ),
+        ...shiftSteps(shiftPlan, 0, true),
+        ...verifySteps(shiftPlan),
         { actorId: employee, command: sitePhoto(jobId) },
         ...checklistSteps(jobId, employee),
-        { actorId: employee, command: { type: 'submitWork', jobId, note: 'Ready for review.' } },
       ],
     ],
     [
       'completed',
-      [{ actorId: owner, command: { type: 'approveCompletion', jobId, comment: 'Scope complete.' }, waitMinutes: 20 }],
+      [{ actorId: owner, command: { type: 'closeJob', jobId, comment: 'Scope complete.' }, waitMinutes: 20 }],
     ],
     ['invoiced', [{ actorId: accounting, command: { type: 'prepareInvoice', jobId }, waitMinutes: 15 }]],
     ['released', []],

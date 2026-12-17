@@ -2,6 +2,7 @@ import { RATES } from './estimate';
 import { hoursBetween } from './format';
 import { stageIndex } from './stages';
 import type { AppData, Job } from './types';
+import { verifiedQuantity } from './work';
 
 export function actualHours(data: AppData, jobId: string, userId?: string): number {
   const total = data.timeEntries
@@ -26,13 +27,14 @@ export function jobCosts(data: AppData, job: Job): JobCosts | null {
   const estimate = job.estimate;
   if (!estimate) return null;
   const hours = actualHours(data, job.id);
+  const loads = verifiedQuantity(data, job);
   const assumedCents = estimate.lines
     .filter((line) => ['equipment', 'materials', 'mobilization', 'extra'].includes(line.key))
     .reduce((sum, line) => sum + line.amountCents, 0);
   const actualCents =
-    job.actualLoads === undefined || hours === 0
+    loads === 0 || hours === 0
       ? null
-      : assumedCents + Math.round(hours * RATES.laborCentsPerHour) + job.actualLoads * RATES.haulCentsPerLoad;
+      : assumedCents + Math.round(hours * RATES.laborCentsPerHour) + loads * RATES.haulCentsPerLoad;
   return {
     estimatedCents: estimate.totalCents,
     estimatedHours: estimate.laborHours,

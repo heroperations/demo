@@ -5,6 +5,7 @@ import { Blocked, ensure, findJob, log, nextId, requireStage, requireText } from
 import * as operations from './operations';
 import * as planning from './planning';
 import * as projects from './projects';
+import * as work from './work';
 
 function addEvidence(data: AppData, actor: User, command: Extract<Command, { type: 'addEvidence' }>): void {
   const job = findJob(data, command.jobId);
@@ -15,7 +16,14 @@ function addEvidence(data: AppData, actor: User, command: Extract<Command, { typ
     requireStage(job, 'analyzed', 'estimated', 'in_progress');
   }
   const label = requireText(command.label, 'a short caption');
-  job.evidence.push({ id: nextId(data, 'ev'), label, image: command.image, byId: actor.id, at: data.now });
+  job.evidence.push({
+    id: nextId(data, 'ev'),
+    label,
+    image: command.image,
+    category: command.category,
+    byId: actor.id,
+    at: data.now,
+  });
   log(data, actor, `Added sample evidence to ${job.number}: ${label}`, job.id);
 }
 
@@ -44,6 +52,7 @@ const HANDLERS: { [T in Command['type']]: Handler<T> } = {
   ...planning,
   ...operations,
   ...projects,
+  ...work,
   addEvidence,
 };
 

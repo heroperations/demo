@@ -1,15 +1,15 @@
 import { IonButton } from '@ionic/react';
 import { useState } from 'react';
 
-import { progressOf } from '../../domain/checklist';
 import { shortfalls } from '../../domain/completion';
 import { dateTime, day, hoursBetween, money } from '../../domain/format';
 import { actualHours, jobCosts } from '../../domain/reports';
 import { STAGE_INFO } from '../../domain/stages';
 import type { Job } from '../../domain/types';
-import { ForemanCrewTime, ProgressForm, TimeEntries } from '../../features/jobs/panels/FieldPanels';
-import { EvidenceList } from '../../features/jobs/panels/InspectionPanel';
+import { ForemanCrewTime, TimeEntries } from '../../features/jobs/panels/FieldPanels';
+import { CloseJob, FollowUp } from '../../features/jobs/panels/OwnerWork';
 import { Shortfalls } from '../../features/jobs/panels/Shortfalls';
+import { MyWork, ReportsReview } from '../../features/jobs/panels/WorkReports';
 import { Facts } from '../../features/shell/Common';
 import { act } from '../../features/shell/ui';
 import { useActorId, useCan, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
@@ -22,7 +22,6 @@ import { ContinueAs, Step, Waiting } from './common';
 const EmployeeStep: React.FC<{ job: Job }> = ({ job }) => {
   const data = useData();
   const me = useActorId();
-  const [note, setNote] = useState('');
   const [open, setOpen] = useState(false);
   const entries = data.timeEntries.filter((entry) => entry.jobId === job.id && entry.userId === me);
   const clockedIn = entries.find((entry) => !entry.clockOut);
@@ -50,14 +49,6 @@ const EmployeeStep: React.FC<{ job: Job }> = ({ job }) => {
               onClick={() => act({ type: 'clockIn', jobId: job.id }, 'Clocked in.')}
             >
               Clock in
-            </IonButton>
-          )}
-          {working && (
-            <IonButton
-              expand="block"
-              onClick={() => act({ type: 'submitWork', jobId: job.id, note }, 'Submitted for review.')}
-            >
-              Submit work
             </IonButton>
           )}
         </>
@@ -90,12 +81,12 @@ const EmployeeStep: React.FC<{ job: Job }> = ({ job }) => {
         </ul>
         {working && (
           <IonButton expand="block" fill="outline" onClick={() => setOpen(true)}>
-            Add progress
+            Report work
           </IonButton>
         )}
       </Step>
-      <Sheet title="Add progress" open={open} onClose={() => setOpen(false)}>
-        <ProgressForm job={job} note={note} setNote={setNote} />
+      <Sheet title="Work report" open={open} onClose={() => setOpen(false)}>
+        <MyWork job={job} />
       </Sheet>
     </JobFrame>
   );
@@ -110,19 +101,18 @@ export const FieldStep: React.FC<{ job: Job }> = ({ job }) => {
   return (
     <JobFrame job={job} footer={<ContinueAs role="employee" />}>
       <Step title={STAGE_INFO[job.stage].label} testId="field">
-        <Facts
-          items={[
-            ['Progress', `${progressOf(job)}%`],
-            ['Hours recorded', actualHours(data, job.id)],
-            ['Loads', `${job.actualLoads ?? 0} of ${job.estimate?.loads}`],
-          ]}
-        />
-        {role === 'foreman' && job.stage === 'in_progress' ? (
+        <Facts items={[['Hours recorded', actualHours(data, job.id)]]} />
+        {job.stage === 'in_progress' ? <ReportsReview job={job} /> : <Waiting role="employee" />}
+        {role === 'foreman' && job.stage === 'in_progress' && (
           <IonButton expand="block" fill="outline" onClick={() => setOpen(true)}>
             Add crew time
           </IonButton>
-        ) : (
-          <Waiting role="employee" />
+        )}
+        {role === 'owner' && job.stage === 'in_progress' && (
+          <>
+            <FollowUp job={job} />
+            <CloseJob job={job} />
+          </>
         )}
       </Step>
       <Sheet title="Crew time" open={open} onClose={() => setOpen(false)}>
@@ -132,58 +122,35 @@ export const FieldStep: React.FC<{ job: Job }> = ({ job }) => {
   );
 };
 
+/** Everything is verified. Management closes the job. */
 export const SubmittedStep: React.FC<{ job: Job }> = ({ job }) => {
   const seesMoney = useCan('data.finance', job.companyId);
   const role = useHerOpsStore((state) => state.role);
   const data = useData();
-  const [comment, setComment] = useState('');
-  const [reason, setReason] = useState('');
-  const [sheet, setSheet] = useState<'return' | 'accept' | null>(null);
   const costs = jobCosts(data, job);
-  const reviewer = role === 'owner' || role === 'foreman';
-  // A short record cannot simply be approved, so the screen offers what can be done instead.
-  const short = shortfalls(data, job).length > 0;
-  const approve = (override?: string) =>
-    act(
-      { type: 'approveCompletion', jobId: job.id, comment: override ? '' : comment, override },
-      'Completion approved.',
-    );
   return (
     <JobFrame
       job={job}
       footer={
-        !reviewer ? (
-          <ContinueAs role="foreman" />
-        ) : short && role === 'foreman' ? (
-          <IonButton expand="block" color="danger" onClick={() => setSheet('return')}>
-            Return for correction
+        role === 'owner' ? (
+          <IonButton
+            expand="block"
+            color="success"
+            onClick={() => act({ type: 'closeJob', jobId: job.id, comment: '' }, 'Job closed.')}
+          >
+            Close job
           </IonButton>
         ) : (
-          <>
-            <IonButton fill="outline" onClick={() => setSheet('return')}>
-              Return…
-            </IonButton>
-            {short ? (
-              <IonButton expand="block" onClick={() => setSheet('accept')}>
-                Accept shortfall…
-              </IonButton>
-            ) : (
-              <IonButton expand="block" color="success" onClick={() => approve()}>
-                Approve completion
-              </IonButton>
-            )}
-          </>
+          <ContinueAs role="owner" />
         )
       }
     >
-      <Step title="Completion review" testId="completion">
-        {short && <Shortfalls job={job} />}
-        {job.submission?.note && <p>Crew note: {job.submission.note}</p>}
+      <Step title="Ready to close" testId="completion">
+        <ReportsReview job={job} compact />
         {costs && (
           <Facts
             items={[
               ['Hours', `${costs.actualHours} of ${costs.estimatedHours}`],
-              ['Loads', `${job.actualLoads ?? 0} of ${job.estimate?.loads}`],
               ...(seesMoney
                 ? ([['Contingency left', costs.profitCents === null ? 'Unknown' : money(costs.profitCents)]] as [
                     string,
@@ -196,41 +163,9 @@ export const SubmittedStep: React.FC<{ job: Job }> = ({ job }) => {
         {costs && seesMoney && (
           <p className="hint">Contingency left assumes equipment, materials and mobilization as estimated.</p>
         )}
-        <EvidenceList job={job} />
-        {!short && <Shortfalls job={job} />}
-        {!reviewer && <Waiting role="foreman" />}
+        {shortfalls(data, job).length > 0 && <Shortfalls job={job} />}
+        {role !== 'owner' && <Waiting role="owner" />}
       </Step>
-      <Sheet title="Return for correction" open={sheet === 'return'} onClose={() => setSheet(null)}>
-        <label className="field">
-          Review comment (required to return work)
-          <input type="text" value={comment} onChange={(event) => setComment(event.target.value)} />
-        </label>
-        <IonButton
-          color="danger"
-          expand="block"
-          fill="outline"
-          onClick={() => {
-            if (act({ type: 'returnWork', jobId: job.id, comment }, 'Returned to the crew.')) setSheet(null);
-          }}
-        >
-          Return for correction
-        </IonButton>
-      </Sheet>
-      <Sheet title="Accept shortfall" open={sheet === 'accept'} onClose={() => setSheet(null)}>
-        <label className="field">
-          Reason for accepting the shortfall
-          <input type="text" value={reason} onChange={(event) => setReason(event.target.value)} />
-        </label>
-        <p className="hint">The reason is kept in the job history.</p>
-        <IonButton
-          expand="block"
-          onClick={() => {
-            if (approve(reason)) setSheet(null);
-          }}
-        >
-          Accept and approve
-        </IonButton>
-      </Sheet>
     </JobFrame>
   );
 };

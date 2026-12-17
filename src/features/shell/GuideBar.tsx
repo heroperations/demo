@@ -36,7 +36,7 @@ export const ShiftControls: React.FC<{ job: Job }> = ({ job }) => {
           className="guide-button"
           onClick={() => {
             finishShifts(job.id);
-            notify('Remaining shifts recorded and the work submitted for review (simulated days).');
+            notify('Remaining shifts clocked and reported, ready for the Foreman to verify (simulated days).');
           }}
         >
           Demo: finish shifts

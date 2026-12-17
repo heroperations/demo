@@ -2,7 +2,13 @@ export const ROADMAP: { phase: string; status: string; items: string[] }[] = [
   {
     phase: 'In this demonstration',
     status: 'Interactive today',
-    items: ['Request to invoice workflow', 'Fixed-rule estimating', 'Two-step approvals', 'Field time tracking'],
+    items: [
+      'Request to invoice workflow',
+      'Fixed-rule estimating',
+      'Three-step approvals',
+      'Daily assignments and work reports',
+      'Field time tracking',
+    ],
   },
   {
     phase: 'Planned product',

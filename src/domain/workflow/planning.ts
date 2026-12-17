@@ -198,6 +198,7 @@ export function openRevision(data: AppData, actor: User, command: Of<'openRevisi
   job.acceptance = undefined;
   job.schedule = undefined;
   job.dispatch = undefined;
+  data.assignments = data.assignments.filter((item) => item.jobId !== job.id);
   job.stage = 'analyzed';
   log(data, actor, `Opened a revision of ${job.number} and released its crew: ${job.returnNote}`, job.id);
 }

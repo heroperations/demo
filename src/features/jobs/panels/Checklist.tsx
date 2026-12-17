@@ -1,6 +1,6 @@
 import { IonButton } from '@ionic/react';
 
-import { progressOf, unlinkedEvidence } from '../../../domain/checklist';
+import { checklistProgress, unlinkedEvidence } from '../../../domain/checklist';
 import type { Job } from '../../../domain/types';
 import { act } from '../../shell/ui';
 
@@ -10,7 +10,7 @@ export const Checklist: React.FC<{ job: Job; editable?: boolean }> = ({ job, edi
   return (
     <div data-testid="checklist">
       <h3 style={{ fontSize: '0.95rem' }}>
-        Checklist · <span data-testid="progress">{progressOf(job)}%</span> complete
+        Checklist · <span data-testid="progress">{checklistProgress(job)}%</span> complete
       </h3>
       <ul className="rows">
         {job.checklist.map((item) => (

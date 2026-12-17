@@ -30,7 +30,8 @@ export type Capability =
   | 'act.customerDecision'
   | 'act.schedule'
   | 'act.field'
-  | 'act.loads'
+  | 'act.assign'
+  | 'act.closeJob'
   | 'act.crewTime'
   | 'act.completionReview'
   | 'act.invoicePrepare'
@@ -45,6 +46,8 @@ export interface Company {
   name: string;
   permissions: Permissions;
 }
+
+export type WorkUnit = 'loads' | 'tasks';
 
 /** A step the crew must finish before work is handed over. Evidence steps need a photo attached. */
 export interface ChecklistTemplateItem {
@@ -69,6 +72,8 @@ export interface WorkflowTemplate {
   approvalRequired: boolean;
   /** A utility locate must be confirmed before anyone is sent to dig. */
   locateRequired: boolean;
+  /** What one unit of work means. Loads are counted per person per day; tasks are checklist items. */
+  unit: WorkUnit;
   /** Copied onto each job when it is dispatched. Progress is calculated from it. */
   checklist: ChecklistTemplateItem[];
 }
@@ -205,10 +210,13 @@ export interface Analysis {
   nextSteps: string[];
 }
 
+export type EvidenceCategory = 'Before' | 'Progress' | 'Finished' | 'Issue' | 'Other';
+
 export interface Evidence {
   id: string;
   label: string;
   image: string;
+  category?: EvidenceCategory;
   byId: string;
   at: string;
 }
@@ -303,17 +311,13 @@ export interface Job {
   /** Calculated progress comes from these items; nobody types a percentage. */
   checklist: ChecklistItem[];
   evidence: Evidence[];
-  actualLoads?: number;
-  /** Loads hauled per work day. `actualLoads` is their sum. */
-  loadLog?: Record<string, number>;
   /** Priced additions to the scope. */
   extras?: ScopeExtra[];
   locate?: { ticket: string; byId: string; at: string };
   /** The clarification a person approved. Sending is simulated. */
   reply?: { text: string; byId: string; at: string };
-  submission?: { byId: string; at: string; note: string };
-  /** `override` is the Owner's reason for accepting a record that falls short of the approved work. */
-  completion?: Approval & { override?: string };
+  /** Final closure. `override` is the Owner's reason for closing with work outstanding; `variance` notes hours below the estimate. */
+  completion?: Approval & { override?: string; variance?: string };
   /** The customer's acceptance of one estimate revision, recorded by the Owner (simulated). */
   acceptance?: Approval;
 }
@@ -325,6 +329,40 @@ export interface TimeEntry {
   clockIn: string;
   clockOut?: string;
   enteredById: string;
+}
+
+/** Who is responsible for how much work on one day. One per person, job and day. */
+export interface Assignment {
+  id: string;
+  jobId: string;
+  userId: string;
+  date: string;
+  unit: WorkUnit;
+  /** Planned quantity for the day. Zero for task work. */
+  targetQuantity: number;
+  createdById: string;
+  createdAt: string;
+}
+
+/** What one employee actually accomplished on their assignment. The Foreman verifies it. */
+export interface WorkReport {
+  id: string;
+  assignmentId: string;
+  jobId: string;
+  userId: string;
+  date: string;
+  quantity: number;
+  note: string;
+  issue?: string;
+  /** Hours the person recorded on this job that day. A variance is noted, never a rejection. */
+  hours: number;
+  /** No photo from this person on this day. Flagged for follow-up, never a block. */
+  evidenceMissing: boolean;
+  status: 'submitted' | 'verified' | 'returned';
+  submittedAt: string;
+  verifiedById?: string;
+  verifiedAt?: string;
+  reviewNote?: string;
 }
 
 export interface Invoice {
@@ -360,6 +398,8 @@ export interface AppData {
   projects: Project[];
   documents: ProjectDocument[];
   blockers: Blocker[];
+  assignments: Assignment[];
+  workReports: WorkReport[];
   seq: number;
   weatherRisk: boolean;
   users: User[];
@@ -378,7 +418,7 @@ export type Command =
   | { type: 'analyze'; jobId: string }
   | { type: 'updateScope'; jobId: string; scope: string[] }
   | { type: 'saveInspection'; jobId: string; inspection: Inspection }
-  | { type: 'addEvidence'; jobId: string; label: string; image: string }
+  | { type: 'addEvidence'; jobId: string; label: string; image: string; category?: EvidenceCategory }
   | { type: 'approveScope'; jobId: string; comment: string }
   | { type: 'submitPricing'; jobId: string; comment: string }
   | { type: 'approveFinancial'; jobId: string; comment: string }
@@ -410,12 +450,13 @@ export type Command =
   | { type: 'resolveBlocker'; blockerId: string; resolution: string }
   | { type: 'completeChecklistItem'; jobId: string; itemId: string; evidenceId?: string }
   | { type: 'reopenChecklistItem'; jobId: string; itemId: string }
-  | { type: 'recordLoads'; jobId: string; loads: number }
   | { type: 'addCrewTime'; jobId: string; userId: string; hours: number }
-  | { type: 'submitWork'; jobId: string; note: string }
-  | { type: 'approveCompletion'; jobId: string; comment: string; override?: string }
+  | { type: 'submitWorkReport'; jobId: string; date: string; quantity: number; note: string; issue?: string }
+  | { type: 'verifyWorkReport'; jobId: string; userId: string; date: string; comment: string }
+  | { type: 'returnWorkReport'; jobId: string; userId: string; date: string; comment: string }
+  | { type: 'assignFollowUp'; jobId: string; date: string; userIds: string[]; targetQuantity: number }
+  | { type: 'closeJob'; jobId: string; comment: string; justification?: string }
   | { type: 'recordCustomerDecision'; jobId: string; accepted: boolean; note: string }
-  | { type: 'returnWork'; jobId: string; comment: string }
   | { type: 'prepareInvoice'; jobId: string }
   | { type: 'releaseInvoice'; invoiceId: string };
 

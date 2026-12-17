@@ -1,7 +1,7 @@
 import type { ChecklistItem, Evidence, Job } from './types';
 
 /** Share of checklist items done, 0 to 100. A job with no checklist yet has made no progress. */
-export function progressOf(job: Job): number {
+export function checklistProgress(job: Job): number {
   if (job.checklist.length === 0) return 0;
   return Math.round((job.checklist.filter((item) => item.done).length / job.checklist.length) * 100);
 }

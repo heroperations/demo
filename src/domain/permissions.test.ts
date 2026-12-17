@@ -35,11 +35,12 @@ const WHO: Record<Command['type'], Role[]> = {
   resolveBlocker: ['owner', 'estimator', 'foreman'],
   completeChecklistItem: ['employee'],
   reopenChecklistItem: ['employee'],
-  recordLoads: ['foreman', 'employee'],
   addCrewTime: ['foreman'],
-  submitWork: ['employee'],
-  approveCompletion: ['owner', 'foreman'],
-  returnWork: ['owner', 'foreman'],
+  submitWorkReport: ['employee'],
+  verifyWorkReport: ['owner', 'foreman'],
+  returnWorkReport: ['owner', 'foreman'],
+  assignFollowUp: ['owner'],
+  closeJob: ['owner'],
   prepareInvoice: ['accounting'],
   releaseInvoice: ['owner'],
 };
@@ -172,10 +173,20 @@ describe('workflow templates', () => {
     data = step(data, employee, { type: 'clockIn', jobId: ID });
     data = step(advanceClock(data, 60), employee, { type: 'clockOut', jobId: ID });
     // The photo is optional for this service, so the one required task is enough.
-    expect(apply(data, employee, { type: 'submitWork', jobId: ID, note: '' }).ok).toBe(false);
+    const report: Command = { type: 'submitWorkReport', jobId: ID, date: '2026-12-17', quantity: 0, note: '' };
+    data = step(data, employee, report);
+    data = step(data, foreman, {
+      type: 'verifyWorkReport',
+      jobId: ID,
+      userId: employee,
+      date: '2026-12-17',
+      comment: '',
+    });
+    expect(data.jobs.find((item) => item.id === ID)?.stage).toBe('in_progress');
     data = step(data, employee, { type: 'completeChecklistItem', jobId: ID, itemId: 'done' });
-    data = step(data, employee, { type: 'submitWork', jobId: ID, note: '' });
     expect(data.jobs.find((item) => item.id === ID)?.stage).toBe('submitted');
+    data = step(data, owner, { type: 'closeJob', jobId: ID, comment: '' });
+    expect(data.jobs.find((item) => item.id === ID)?.stage).toBe('completed');
     expect(data.jobs.find((item) => item.id === ID)?.pricingApproval).toBeUndefined();
   });
 });

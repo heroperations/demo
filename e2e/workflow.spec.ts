@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { asRole, button, desktopOnly, expect, test } from './helpers';
+import { asRole, button, desktopOnly, expect, test, verifyAll } from './helpers';
 
 const step = (page: Parameters<typeof button>[0], n: number) =>
   expect(page.getByTestId('guide')).toContainText(`step ${n} of 13`);
@@ -101,27 +101,39 @@ for (const [entry, open] of Object.entries(ENTRIES))
     await button(page, 'Clock in').click();
     await expect(button(page, 'Clock in')).toHaveCount(0);
     await button(page, 'Demo: +4 hours').click();
-    await page.getByLabel('Loads hauled today').fill('36');
-    await button(page, 'Save loads').click();
+    await button(page, 'Clock out').click();
     // Progress is calculated from the checklist, and a photo item needs a photo first.
     await expect(page.getByTestId('progress')).toHaveText('0%');
     await expect(button(page, 'Mark done: Finished grade photographed')).toBeDisabled();
     await button(page, 'Mark done: Work area marked out').click();
     await expect(page.getByTestId('progress')).toHaveText('25%');
-    await button(page, 'Add photo: Finished grade').click();
+    await button(page, 'Add photo').click();
     await button(page, 'Mark done: Finished grade photographed').click();
     await expect(page.getByTestId('progress')).toHaveText('50%');
-    await button(page, 'Submit completed work').click();
-    await expect(page.getByRole('alert')).toContainText('clock out');
+    // Zero loads needs an explanation; a real count is accepted without any approval.
+    await page.getByLabel('Loads completed').fill('0');
+    await button(page, 'Submit work report').click();
+    await expect(page.getByRole('alert')).toContainText('Explain why');
+    await page.getByLabel('Loads completed').fill('18');
+    await button(page, 'Submit work report').click();
+    await expect(page.getByTestId('my-work')).toContainText('Waiting for the Foreman');
     await button(page, 'Demo: finish shifts').click();
+    // Reported work is not finished work: the job stays on site until the Foreman verifies it.
+    await step(page, 9);
+
+    await asRole(page, 'foreman');
+    await verifyAll(page);
     await step(page, 10);
+    await expect(page.getByTestId('reports')).toContainText('105 of 105');
+    // Only management closes the job.
+    await expect(page.getByTestId('close-job')).toContainText('Only management closes a job');
     // The crew never sees prices.
+    await asRole(page, 'employee');
     await expect(page.getByTestId('office')).toBeVisible();
     await expect(page.getByText('$')).toHaveCount(0);
 
-    await asRole(page, 'foreman');
-    await expect(page.getByTestId('completion')).toContainText('105 of 105');
-    await button(page, 'Approve completion').click();
+    await asRole(page, 'owner');
+    await button(page, 'Close job').click();
     await step(page, 11);
 
     // Invoicing: Accounting prepares, only the Owner releases.

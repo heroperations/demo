@@ -6,6 +6,7 @@ export const CONSTRUCTION_TEMPLATE: WorkflowTemplate = {
   name: 'Construction job',
   approvalRequired: true,
   locateRequired: true,
+  unit: 'loads',
   checklist: [
     { id: 'area', label: 'Work area marked out', required: true, kind: 'task' },
     { id: 'grade', label: 'Excavation and grading complete to plan', required: true, kind: 'task' },
@@ -20,6 +21,7 @@ export const STANDARD_SERVICE_TEMPLATE: WorkflowTemplate = {
   name: 'Standard service order',
   approvalRequired: false,
   locateRequired: false,
+  unit: 'tasks',
   checklist: [
     { id: 'done', label: 'Service completed', required: true, kind: 'task' },
     { id: 'photo', label: 'Photo of the finished work', required: false, kind: 'evidence' },
