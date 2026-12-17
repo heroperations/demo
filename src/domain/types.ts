@@ -123,7 +123,35 @@ export interface Service {
   companyId: string;
   name: string;
   templateId: string;
+  /** Configured price for a service sold at a fixed price. Sample figure, not decided with the customer. */
+  priceCents?: number;
 }
+
+/** A neighborhood whose residents order services from a dedicated link. */
+export interface Community {
+  id: string;
+  name: string;
+  customerId: string;
+  serviceIds: string[];
+}
+
+/** A resident household on a community roster. Registration verifies the resident against this record. */
+export interface Household {
+  id: string;
+  communityId: string;
+  name: string;
+  address: string;
+  /** First digits of the phone number on file. A placeholder verification method, not decided. */
+  phonePrefix: string;
+  registered: boolean;
+  /** The request that used the complimentary first service. */
+  complimentaryJobId?: string;
+}
+
+/** What a resident can do. These commands act for a household, not for a staff role. */
+export type ResidentCommand =
+  | { type: 'registerResident'; communityId: string; name: string; address: string; phone: string }
+  | { type: 'requestService'; householdId: string; serviceId: string };
 
 export type Stage =
   | 'received'
@@ -316,6 +344,10 @@ export interface Job {
   locate?: { ticket: string; byId: string; at: string };
   /** The clarification a person approved. Sending is simulated. */
   reply?: { text: string; byId: string; at: string };
+  /** The resident household that ordered this service. */
+  householdId?: string;
+  /** The configured price of a fixed-price service. A complimentary service is charged nothing. */
+  servicePrice?: { cents: number; complimentary: boolean };
   /** Final closure. `override` is the Owner's reason for closing with work outstanding; `variance` notes hours below the estimate. */
   completion?: Approval & { override?: string; variance?: string };
   /** The customer's acceptance of one estimate revision, recorded by the Owner (simulated). */
@@ -400,6 +432,8 @@ export interface AppData {
   blockers: Blocker[];
   assignments: Assignment[];
   workReports: WorkReport[];
+  communities: Community[];
+  households: Household[];
   seq: number;
   weatherRisk: boolean;
   users: User[];

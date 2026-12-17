@@ -1,10 +1,11 @@
 import { can, COMMAND_CAPABILITY, ROLE_LABEL, rolesWith } from '../permissions';
-import type { AppData, Command, Result, User } from '../types';
+import type { AppData, Command, ResidentCommand, Result, User } from '../types';
 
 import { Blocked, ensure, findJob, log, nextId, requireStage, requireText } from './context';
 import * as operations from './operations';
 import * as planning from './planning';
 import * as projects from './projects';
+import * as resident from './resident';
 import * as work from './work';
 
 function addEvidence(data: AppData, actor: User, command: Extract<Command, { type: 'addEvidence' }>): void {
@@ -75,6 +76,20 @@ export function apply(current: AppData, actorId: string, command: Command): Resu
     );
     data.now = new Date(Date.parse(data.now) + 60_000).toISOString();
     (HANDLERS[command.type] as (d: AppData, a: User, c: Command) => void)(data, actor, command);
+    return { ok: true, data };
+  } catch (error) {
+    if (error instanceof Blocked) return { ok: false, reason: error.message };
+    throw error;
+  }
+}
+
+/** Resident commands act for a household, not a staff role. The same rules and clone-on-write apply. */
+export function applyResident(current: AppData, command: ResidentCommand): Result {
+  const data = structuredClone(current);
+  try {
+    data.now = new Date(Date.parse(data.now) + 60_000).toISOString();
+    if (command.type === 'registerResident') resident.registerResident(data, command);
+    else resident.requestService(data, command);
     return { ok: true, data };
   } catch (error) {
     if (error instanceof Blocked) return { ok: false, reason: error.message };

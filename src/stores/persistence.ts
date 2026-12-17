@@ -6,7 +6,7 @@ import { STAGES } from '../domain/stages';
 import type { AppData, Role } from '../domain/types';
 
 export const STORAGE_KEY = 'herops-demo';
-export const STORAGE_VERSION = 6;
+export const STORAGE_VERSION = 7;
 
 export interface Persisted {
   data: AppData;
@@ -82,6 +82,8 @@ const persistedSchema = z.object({
     documents: z.array(z.looseObject({ id: z.string(), projectId: z.string() })),
     blockers: z.array(z.looseObject({ id: z.string(), status: z.enum(['open', 'resolved']) })),
     assignments: z.array(z.looseObject({ id: z.string(), jobId: z.string(), userId: z.string() })),
+    communities: z.array(z.looseObject({ id: z.string(), name: z.string() })),
+    households: z.array(z.looseObject({ id: z.string(), communityId: z.string(), registered: z.boolean() })),
     workReports: z.array(z.looseObject({ id: z.string(), jobId: z.string(), status: z.string() })),
     jobs: z.array(jobSchema),
     timeEntries: z.array(z.looseObject({ jobId: z.string(), userId: z.string(), clockIn: z.string() })),

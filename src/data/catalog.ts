@@ -1,9 +1,11 @@
 import { defaultPermissions } from '../domain/permissions';
-import { CONSTRUCTION_TEMPLATE, STANDARD_SERVICE_TEMPLATE } from '../domain/services';
+import { CONSTRUCTION_TEMPLATE, HOA_SNOW_TEMPLATE, STANDARD_SERVICE_TEMPLATE } from '../domain/services';
 import type {
+  Community,
   Company,
   Customer,
   Equipment,
+  Household,
   Material,
   Service,
   Supplier,
@@ -18,7 +20,11 @@ export const COMPANY_ID = 'co-ridgecrest';
 
 export const COMPANIES: Company[] = [{ id: COMPANY_ID, name: COMPANY, permissions: defaultPermissions() }];
 
-export const SERVICE_IDS = { excavation: 'svc-excavation', driveway: 'svc-driveway-clearing' } as const;
+export const SERVICE_IDS = {
+  excavation: 'svc-excavation',
+  driveway: 'svc-driveway-clearing',
+  snow: 'svc-snow-clearing',
+} as const;
 
 export const SERVICES: Service[] = [
   { id: SERVICE_IDS.excavation, companyId: COMPANY_ID, name: 'Excavation', templateId: CONSTRUCTION_TEMPLATE.id },
@@ -30,7 +36,41 @@ export const SERVICES: Service[] = [
   },
 ];
 
-export const TEMPLATES: WorkflowTemplate[] = [CONSTRUCTION_TEMPLATE, STANDARD_SERVICE_TEMPLATE];
+SERVICES.push({
+  id: SERVICE_IDS.snow,
+  companyId: COMPANY_ID,
+  name: 'Driveway snow clearing',
+  templateId: HOA_SNOW_TEMPLATE.id,
+  // A sample figure. The real price is not decided.
+  priceCents: 6500,
+});
+
+export const TEMPLATES: WorkflowTemplate[] = [CONSTRUCTION_TEMPLATE, STANDARD_SERVICE_TEMPLATE, HOA_SNOW_TEMPLATE];
+
+/** All names, streets and phone digits below are invented. */
+export const COMMUNITY_ID = 'comm-brampton';
+
+export const COMMUNITIES: Community[] = [
+  { id: COMMUNITY_ID, name: 'Brampton Municipal HOA', customerId: 'brampton', serviceIds: [SERVICE_IDS.snow] },
+];
+
+const household = (id: string, name: string, address: string, phonePrefix: string): Household => ({
+  id,
+  communityId: COMMUNITY_ID,
+  name,
+  address,
+  phonePrefix,
+  registered: false,
+});
+
+export const HOUSEHOLDS: Household[] = [
+  household('hh-1', 'Alex Rivera', '12 Maple Court', '214'),
+  household('hh-2', 'Jamie Cho', '14 Maple Court', '469'),
+  household('hh-3', 'Taylor Brooks', '3 Birch Lane', '972'),
+  household('hh-4', 'Morgan Patel', '7 Birch Lane', '214'),
+  household('hh-5', 'Sam Duarte', '21 Cedar Way', '817'),
+  household('hh-6', 'Riley Nguyen', '25 Cedar Way', '469'),
+];
 
 export const PERSONA = {
   owner: 'user-owner',

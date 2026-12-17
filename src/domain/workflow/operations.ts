@@ -33,9 +33,12 @@ export function schedule(data: AppData, actor: User, command: Of<'schedule'>): v
   ensure(/^\d{4}-\d{2}-\d{2}$/.test(command.date), 'Choose a work date.');
   ensure(command.date >= data.now.slice(0, 10), 'The work date cannot be in the past.');
   ensure(/^\d{2}:\d{2}$/.test(command.startTime), 'Choose a start time.');
+  const trucksNeeded = approvalOrLoads(templateOf(data, job));
   ensure(
-    Number.isInteger(command.truckCount) && command.truckCount >= 1 && command.truckCount <= data.trucks.length,
-    `Choose between 1 and ${data.trucks.length} trucks.`,
+    Number.isInteger(command.truckCount) &&
+      command.truckCount >= (trucksNeeded ? 1 : 0) &&
+      command.truckCount <= (trucksNeeded ? data.trucks.length : 0),
+    trucksNeeded ? `Choose between 1 and ${data.trucks.length} trucks.` : 'This service needs no trucks.',
   );
   if (job.dispatch) {
     job.dispatch = undefined;
@@ -53,9 +56,14 @@ export function schedule(data: AppData, actor: User, command: Of<'schedule'>): v
 }
 
 const datesOf = (job: Job): string[] =>
-  job.schedule && job.estimate
+  job.schedule && job.estimate && job.schedule.truckCount > 0
     ? workDates(job.schedule.date, workDaysFor(job.estimate.loads, job.schedule.truckCount))
-    : [];
+    : job.schedule
+      ? [job.schedule.date]
+      : [];
+
+/** Counted hauling work needs trucks; fixed-price task services do not. */
+const approvalOrLoads = (template: { unit: string }): boolean => template.unit === 'loads';
 
 /** Jobs on overlapping work days that already hold any of the requested people or assets. */
 function conflictFor(data: AppData, job: Job, ids: string[]): string | null {
@@ -125,14 +133,18 @@ export function dispatch(data: AppData, actor: User, command: Of<'dispatch'>): v
     `Assign one driver to each of the ${command.truckIds.length} trucks.`,
   );
   ensure(
-    command.equipmentIds.length > 0 && command.equipmentIds.every((id) => data.equipment.some((e) => e.id === id)),
+    (template.unit === 'tasks' || command.equipmentIds.length > 0) &&
+      command.equipmentIds.every((id) => data.equipment.some((e) => e.id === id)),
     'Assign at least one piece of equipment.',
   );
   const off = [command.foremanId, ...command.employeeIds, ...command.driverIds]
     .map((id) => data.users.find((u) => u.id === id))
     .find((user) => user && !user.available);
   ensure(!off, `${off?.name} is marked off today.`);
-  const unsent = job.inspection?.equipmentIds.find((id) => !command.equipmentIds.includes(id));
+  const unsent =
+    template.unit === 'tasks'
+      ? undefined
+      : job.inspection?.equipmentIds.find((id) => !command.equipmentIds.includes(id));
   ensure(
     !unsent,
     `The price includes the ${data.equipment.find((e) => e.id === unsent)?.name}. Dispatch it, or revise the inspection.`,
@@ -233,12 +245,32 @@ export function addCrewTime(data: AppData, actor: User, command: Of<'addCrewTime
   log(data, actor, `Entered ${command.hours} crew hours for ${name} on ${job.number}`, job.id);
 }
 
+/** A fixed-price service is billed at its configured price on one line. */
+function prepareServiceInvoice(data: AppData, actor: User, job: Job): void {
+  const price = job.servicePrice;
+  ensure(price && !price.complimentary, 'A complimentary service is not invoiced.');
+  const service = data.services.find((item) => item.id === job.serviceId);
+  data.invoices.push({
+    id: nextId(data, 'inv'),
+    number: `INV-${5010 + data.invoices.length + 1}`,
+    jobId: job.id,
+    status: 'draft',
+    lines: [{ label: `${service?.name ?? 'Service'}, ${job.address}`, amountCents: price.cents }],
+    totalCents: price.cents,
+    preparedById: actor.id,
+    preparedAt: data.now,
+  });
+  job.stage = 'invoiced';
+  log(data, actor, `Prepared a draft invoice for ${job.number}: ${money(price.cents)}`, job.id, true);
+}
+
 export function prepareInvoice(data: AppData, actor: User, command: Of<'prepareInvoice'>): void {
   const job = findJob(data, command.jobId);
   const existing = data.invoices.find((invoice) => invoice.jobId === job.id);
   ensure(!existing, `${existing?.number} already exists for ${job.number}.`);
   requireStage(job, 'completed');
-  ensure(job.completion && job.estimate, 'Completion must be reviewed before invoicing.');
+  ensure(job.completion && (job.estimate || job.servicePrice), 'Completion must be reviewed before invoicing.');
+  if (!job.estimate) return prepareServiceInvoice(data, actor, job);
   // Contingency is part of the approved price, so it is spread across billable lines.
   const { lines, totalCents } = job.estimate;
   const overhead = lines.filter((l) => l.key === 'contingency');

@@ -256,7 +256,7 @@ export function reassignWork(data: AppData, actor: User, command: Of<'reassignWo
 export function closeJob(data: AppData, actor: User, command: Of<'closeJob'>): void {
   const job = findJob(data, command.jobId);
   requireStage(job, 'in_progress', 'submitted');
-  ensure(job.estimate, 'The job has no approved estimate.');
+  ensure(job.estimate || job.servicePrice, 'The job has no approved estimate or service price.');
   const entries = data.timeEntries.filter((entry) => entry.jobId === job.id);
   ensure(entries.length > 0 && entries.every((entry) => entry.clockOut), 'Time records are incomplete.');
   ensure(
@@ -281,5 +281,10 @@ export function closeJob(data: AppData, actor: User, command: Of<'closeJob'>): v
   };
   job.stage = 'completed';
   log(data, actor, `Closed ${job.number}`, job.id);
+  if (job.servicePrice?.complimentary) {
+    // Nothing is billed, so there is no invoice step: the job is finished.
+    job.stage = 'released';
+    log(data, actor, `${job.number} closed as a complimentary service, no invoice`, job.id);
+  }
   if (outstanding) log(data, actor, `Closed ${job.number} with work outstanding: ${justification}`, job.id);
 }

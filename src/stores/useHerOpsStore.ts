@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import {
+  COMMUNITIES,
   COMPANIES,
   CUSTOMERS,
   EQUIPMENT,
@@ -67,6 +68,7 @@ const withCatalog = (data: AppData): AppData => ({
   ...data,
   companies: COMPANIES,
   services: SERVICES,
+  communities: COMMUNITIES,
   templates: TEMPLATES,
   users: USERS,
   customers: CUSTOMERS,

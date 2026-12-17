@@ -20,6 +20,7 @@ export function viewFor(data: AppData, role: Role): AppData {
           estimate: job.estimate && { ...job.estimate, lines: [], totalCents: 0 },
           revisions: job.revisions.map((revision) => ({ ...revision, totalCents: 0 })),
           extras: job.extras?.map((extra) => ({ ...extra, amountCents: 0 })),
+          servicePrice: job.servicePrice && { ...job.servicePrice, cents: 0 },
         };
 
   const companyOfJob = (jobId?: string) => data.jobs.find((job) => job.id === jobId)?.companyId ?? data.activeCompanyId;
@@ -31,6 +32,7 @@ export function viewFor(data: AppData, role: Role): AppData {
     materials: seesMoney(data.activeCompanyId)
       ? data.materials
       : data.materials.map((item) => ({ ...item, priceCents: 0 })),
+    services: data.services.map((item) => (item.priceCents === undefined ? item : { ...item, priceCents: 0 })),
     jobs: data.jobs.map(redact),
     invoices: data.invoices.filter((invoice) => seesMoney(companyOfJob(invoice.jobId))),
     audit: data.audit.filter((event) => !event.restricted || seesMoney(companyOfJob(event.jobId))),

@@ -4,6 +4,7 @@ import { currentReport } from '../domain/work';
 import { advanceClock, apply } from '../domain/workflow/apply';
 
 import {
+  COMMUNITIES,
   COMPANIES,
   COMPANY_ID,
   CUSTOMERS,
@@ -11,6 +12,7 @@ import {
   MATERIALS,
   PERSONA,
   SERVICE_IDS,
+  HOUSEHOLDS,
   SERVICES,
   SUPPLIERS,
   TEMPLATES,
@@ -226,6 +228,8 @@ export function createSeed(): AppData {
     blockers: [],
     assignments: [],
     workReports: [],
+    communities: COMMUNITIES,
+    households: HOUSEHOLDS,
     seq: 100,
     weatherRisk: false,
     users: USERS,

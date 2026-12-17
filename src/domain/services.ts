@@ -28,6 +28,22 @@ export const STANDARD_SERVICE_TEMPLATE: WorkflowTemplate = {
   ],
 };
 
+/** Residential snow clearing: fixed price, before and after photos required. */
+export const HOA_SNOW_TEMPLATE: WorkflowTemplate = {
+  id: 'tpl-hoa-snow',
+  name: 'Residential snow clearing',
+  approvalRequired: false,
+  locateRequired: false,
+  unit: 'tasks',
+  checklist: [
+    { id: 'before', label: 'Before photo of the driveway', required: true, kind: 'evidence' },
+    { id: 'drive', label: 'Driveway cleared', required: true, kind: 'task' },
+    { id: 'access', label: 'Walkway and access areas cleared', required: true, kind: 'task' },
+    { id: 'inspect', label: 'Inspected for missed spots', required: true, kind: 'task' },
+    { id: 'after', label: 'After photo of the driveway', required: true, kind: 'evidence' },
+  ],
+};
+
 export const serviceOf = (data: AppData, job: Job): Service | undefined =>
   data.services.find((service) => service.id === job.serviceId);
 

@@ -138,7 +138,7 @@ describe('workflow templates', () => {
 
   it('lets a standard service skip the approval chain and the locate', () => {
     let data = bare(SERVICE_IDS.driveway);
-    const scheduled = apply(data, owner, schedule);
+    const scheduled = apply(data, owner, { ...schedule, truckCount: 0 });
     if (!scheduled.ok) throw new Error(scheduled.reason);
     data = scheduled.data;
     const dispatched = apply(data, owner, {
@@ -146,9 +146,9 @@ describe('workflow templates', () => {
       jobId: ID,
       foremanId: foreman,
       employeeIds: [employee],
-      truckIds: ['truck-1'],
-      driverIds: ['driver-1'],
-      equipmentIds: ['exc-320', 'skid-259'],
+      truckIds: [],
+      driverIds: [],
+      equipmentIds: [],
     });
     expect(dispatched.ok).toBe(true);
   });
@@ -159,15 +159,15 @@ describe('workflow templates', () => {
       if (!result.ok) throw new Error(`${command.type}: ${result.reason}`);
       return result.data;
     };
-    let data = step(bare(SERVICE_IDS.driveway), owner, schedule);
+    let data = step(bare(SERVICE_IDS.driveway), owner, { ...schedule, truckCount: 0 });
     data = step(data, owner, {
       type: 'dispatch',
       jobId: ID,
       foremanId: foreman,
       employeeIds: [employee],
-      truckIds: ['truck-1'],
-      driverIds: ['driver-1'],
-      equipmentIds: ['exc-320', 'skid-259'],
+      truckIds: [],
+      driverIds: [],
+      equipmentIds: [],
     });
     expect(data.jobs.find((item) => item.id === ID)?.checklist.map((item) => item.id)).toEqual(['done', 'photo']);
     data = advanceClock(data, 2 * 24 * 60);
