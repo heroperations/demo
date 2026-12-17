@@ -13,6 +13,7 @@ import { act } from '../../shell/ui';
 
 import { EvidenceList } from './InspectionPanel';
 import { CloseJob, FollowUp } from './OwnerWork';
+import { QuotaCard } from './Quota';
 import { MyWork, ReportsReview } from './WorkReports';
 
 export const TimeEntries: React.FC<{ job: Job; userId?: string }> = ({ job, userId }) => {
@@ -52,6 +53,7 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
 
   return (
     <>
+      <QuotaCard job={job} />
       {crew.length > 1 && (
         <label className="field">
           Demo: viewing as

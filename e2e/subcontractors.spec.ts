@@ -2,9 +2,9 @@ import { asRole, button, desktopOnly, expect, isPhone, jumpTo, settled, test } f
 
 test('the Owner compares simulated bids and gives approved work to a subcontractor', async ({ page }) => {
   desktopOnly(page);
-  await page.goto('/app/dashboard');
+  await page.goto('./app/dashboard');
   await jumpTo(page, 'approved');
-  await page.goto('/app/subcontractors');
+  await page.goto('./app/subcontractors');
   await expect(page.getByRole('heading', { level: 1, name: 'Subcontractors' })).toBeVisible();
   await expect(page.getByText('Redline Haul & Grade').first()).toBeVisible();
 
@@ -24,14 +24,14 @@ test('the Owner compares simulated bids and gives approved work to a subcontract
 
 test('only management sees the Subcontractors module', async ({ page }) => {
   desktopOnly(page);
-  await page.goto('/app/subcontractors');
+  await page.goto('./app/subcontractors');
   await asRole(page, 'foreman');
   await expect(page.getByText('does not include this area')).toBeVisible();
 });
 
 test('on a phone, Subcontractors is listed under More for the Owner', async ({ page }) => {
   test.skip(!isPhone(page), 'phone screens');
-  await page.goto('/app/more');
+  await page.goto('./app/more');
   const screen = await settled(page, 'More');
   await expect(screen.getByRole('link', { name: 'Subcontractors' })).toBeVisible();
 });

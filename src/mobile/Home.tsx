@@ -2,8 +2,10 @@ import { IonButton, IonItem, IonLabel, IonList, IonPage, useIonRouter } from '@i
 
 import { SCENARIO_JOB_ID } from '../data/requests';
 import { day } from '../domain/format';
+import { guideFor } from '../domain/guide';
 import { ROLE_LABEL, visibleJobs } from '../domain/permissions';
-import { nextStep, STAGE_INFO, STAGES, stageIndex } from '../domain/stages';
+import { STAGE_INFO, STAGES, stageIndex } from '../domain/stages';
+import { QuotaCard } from '../features/jobs/panels/Quota';
 import { customerName } from '../features/shell/names';
 import { act } from '../features/shell/ui';
 import { useActorId, useData, useHerOpsStore } from '../stores/useHerOpsStore';
@@ -19,7 +21,9 @@ const Guide: React.FC = () => {
   const setRole = useHerOpsStore((state) => state.setRole);
   const simulateRequest = useHerOpsStore((state) => state.simulateRequest);
   const router = useIonRouter();
-  const owner = job ? STAGE_INFO[job.stage].role : undefined;
+  const data = useData();
+  const step = job ? guideFor(data, job) : undefined;
+  const owner = step?.role ?? undefined;
   const takeOver = owner && owner !== role ? owner : undefined;
   return (
     <div className="m-guide" data-testid="guide">
@@ -29,7 +33,8 @@ const Guide: React.FC = () => {
             <strong>
               {job.number} · step {stageIndex(job.stage) + 1} of {STAGES.length}
             </strong>
-            <small>{nextStep(job)}</small>
+            <small>{step?.text}</small>
+            {step?.why && <small>{step.why}</small>}
           </>
         ) : (
           'Guided demo'
@@ -72,6 +77,7 @@ const FieldHome: React.FC = () => {
   const clockedIn = data.timeEntries.some((e) => e.jobId === job.id && e.userId === me && !e.clockOut);
   return (
     <div className="page">
+      <QuotaCard job={job} />
       <section className="panel action" data-testid="assignment">
         <p className="m-when">
           {date <= today ? 'Today' : `Starts ${day(date)}`} at {job.schedule!.startTime}

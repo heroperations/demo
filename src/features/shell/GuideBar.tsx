@@ -1,8 +1,9 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { SCENARIO_JOB_ID } from '../../data/requests';
+import { guideFor } from '../../domain/guide';
 import { ROLE_LABEL } from '../../domain/permissions';
-import { nextStep, STAGE_INFO, STAGES, stageIndex } from '../../domain/stages';
+import { STAGES, stageIndex } from '../../domain/stages';
 import type { Job } from '../../domain/types';
 import { useHerOpsStore } from '../../stores/useHerOpsStore';
 
@@ -62,15 +63,16 @@ const GuideBar: React.FC = () => {
     );
   }
 
-  const info = STAGE_INFO[job.stage];
+  const step = guideFor(data, job);
   return (
     <div className="guide" data-testid="guide">
       <strong>
         {job.number} · step {stageIndex(job.stage) + 1} of {STAGES.length}
       </strong>
       <span className="guide-next">
-        {nextStep(job)}
-        {info.role ? ` (${ROLE_LABEL[info.role]})` : ''}
+        {step.text}
+        {step.role ? ` (${ROLE_LABEL[step.role]})` : ''}
+        {step.why && <small className="guide-why">{step.why}</small>}
       </span>
       <span className="spacer" />
       <ShiftControls job={job} />
@@ -88,17 +90,17 @@ const GuideBar: React.FC = () => {
         </button>
       )}
       {/* One next action: take over the role that has the step, else return to the job. */}
-      {info.role && info.role !== role ? (
+      {step.role && step.role !== role ? (
         <button
           type="button"
           className="guide-button primary"
           onClick={() => {
             clearNotice();
-            setRole(info.role!);
+            setRole(step.role!);
             if (pathname !== path) navigate(path);
           }}
         >
-          Continue as {ROLE_LABEL[info.role]}
+          Continue as {ROLE_LABEL[step.role]}
         </button>
       ) : (
         pathname !== path && (
