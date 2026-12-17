@@ -1,4 +1,4 @@
-import { asRole, button, desktopOnly, expect, jumpTo, partialDay, test, verifyAll } from './helpers';
+import { asRole, button, desktopOnly, expect, jumpTo, partialDay, resumeGuided, test, verifyAll } from './helpers';
 
 test('a directly loaded app route has a working guide button and menu', async ({ page, isMobile }) => {
   desktopOnly(page);
@@ -118,8 +118,11 @@ test('several people partly finish a job, the Owner reassigns and schedules the 
   await page.getByLabel(/^Move Jordan Hale 2026-12-18 to/).selectOption({ label: 'Marisol Reyes' });
   await button(page, /^Move Jordan Hale 2026-12-18/).click();
   await expect(page.getByTestId('reassign')).not.toContainText('Jordan Hale · 2026-12-18');
-  await asRole(page, 'employee');
-  await button(page, 'Demo: finish shifts').click();
+  await expect(page.getByTestId('assignment-history')).toContainText(
+    'Jordan Hale · Fri, Dec 18 · moved to Marisol Reyes',
+  );
+  // The presenter turns on the guided demo, and the Foreman view fills in the rest of the crew.
+  await resumeGuided(page);
   await asRole(page, 'foreman');
   await verifyAll(page);
   await asRole(page, 'owner');

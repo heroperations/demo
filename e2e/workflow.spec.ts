@@ -117,7 +117,7 @@ for (const [entry, open] of Object.entries(ENTRIES))
     await page.getByLabel('Loads completed').fill('18');
     await button(page, 'Submit work report').click();
     await expect(page.getByTestId('my-work')).toContainText('Waiting for the Foreman');
-    await button(page, 'Demo: finish shifts').click();
+    // Moving on as the Foreman fills in the rest of the crew (guided demo only).
     // Reported work is not finished work: the job stays on site until the Foreman verifies it.
     await step(page, 9);
 

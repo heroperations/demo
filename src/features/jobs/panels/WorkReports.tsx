@@ -7,6 +7,7 @@ import {
   assignmentsOf,
   awaitingVerification,
   currentReport,
+  hoursOnDay,
   jobProgress,
   outstandingOf,
   reportFlags,
@@ -17,6 +18,7 @@ import { userName } from '../../shell/names';
 import { act } from '../../shell/ui';
 
 import { Checklist } from './Checklist';
+import { CrewRoster, IssueLog } from './CrewRoster';
 import { EvidenceList } from './InspectionPanel';
 
 const CATEGORIES: Record<EvidenceCategory, { label: string; image: string }> = {
@@ -73,6 +75,8 @@ export const MyWork: React.FC<{ job: Job }> = ({ job }) => {
   const [quantity, setQuantity] = useState('');
   const [note, setNote] = useState('');
   const [issue, setIssue] = useState('');
+  const [undone, setUndone] = useState<string[]>([]);
+  const openTasks = job.checklist.filter((item) => item.required && !item.done);
   const counted = next?.unit === 'loads';
   return (
     <div data-testid="my-work">
@@ -92,6 +96,13 @@ export const MyWork: React.FC<{ job: Job }> = ({ job }) => {
                       {item.unit === 'loads' ? `${item.targetQuantity} loads assigned` : 'Complete the required tasks'}
                       {report && item.unit === 'loads' ? ` · ${report.quantity} reported` : ''}
                     </small>
+                    {item.unit === 'loads' && (
+                      <small data-testid="my-progress">
+                        Progress: {report ? report.quantity : 0} of {item.targetQuantity} loads (
+                        {Math.round(((report ? report.quantity : 0) / Math.max(1, item.targetQuantity)) * 100)}%) ·
+                        Hours worked: {hoursOnDay(data, job.id, me, item.date)}
+                      </small>
+                    )}
                   </div>
                   <span className={report?.status === 'verified' ? 'badge ok' : 'badge'}>
                     {report ? (report.status === 'verified' ? 'Verified' : 'Waiting for the Foreman') : 'Not reported'}
@@ -115,6 +126,25 @@ export const MyWork: React.FC<{ job: Job }> = ({ job }) => {
               Note for the Foreman
               <input type="text" value={note} onChange={(event) => setNote(event.target.value)} />
             </label>
+            {openTasks.length > 0 && (
+              <fieldset className="field wide" style={{ border: 0, padding: 0 }}>
+                <legend className="muted">Tasks not finished today (optional)</legend>
+                {openTasks.map((item) => (
+                  <label key={item.id} style={{ display: 'block' }}>
+                    <input
+                      type="checkbox"
+                      checked={undone.includes(item.id)}
+                      onChange={() =>
+                        setUndone((list) =>
+                          list.includes(item.id) ? list.filter((id) => id !== item.id) : [...list, item.id],
+                        )
+                      }
+                    />{' '}
+                    {item.label}
+                  </label>
+                ))}
+              </fieldset>
+            )}
             <label className="field wide">
               Report an issue (optional)
               <input type="text" value={issue} onChange={(event) => setIssue(event.target.value)} />
@@ -135,6 +165,7 @@ export const MyWork: React.FC<{ job: Job }> = ({ job }) => {
                   quantity: counted ? Number(quantity) : 0,
                   note,
                   issue,
+                  incompleteTasks: undone,
                 },
                 'Work report submitted.',
               );
@@ -142,6 +173,7 @@ export const MyWork: React.FC<{ job: Job }> = ({ job }) => {
                 setQuantity('');
                 setNote('');
                 setIssue('');
+                setUndone([]);
               }
             }}
           >
@@ -240,6 +272,8 @@ export const ReportsReview: React.FC<{ job: Job; compact?: boolean }> = ({ job, 
           <input type="text" value={comment} onChange={(event) => setComment(event.target.value)} />
         </label>
       )}
+      {!compact && <CrewRoster job={job} />}
+      {!compact && <IssueLog job={job} />}
     </div>
   );
 };

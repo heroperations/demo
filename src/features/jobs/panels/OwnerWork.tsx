@@ -7,6 +7,17 @@ import { useCan, useData } from '../../../stores/useHerOpsStore';
 import { act } from '../../shell/ui';
 
 import { Shortfalls } from './Shortfalls';
+import { AssignmentHistory, TargetAdjust, Workload } from './TargetAdjust';
+
+/** The Owner's view of who is assigned, how much, and what has changed. */
+const Assignments: React.FC<{ job: Job }> = ({ job }) => (
+  <>
+    <Workload job={job} />
+    <TargetAdjust job={job} />
+    <Reassign job={job} />
+    <AssignmentHistory job={job} />
+  </>
+);
 
 /** Management schedules whatever is still outstanding, with the same or different people. */
 export const FollowUp: React.FC<{ job: Job }> = ({ job }) => {
@@ -17,13 +28,13 @@ export const FollowUp: React.FC<{ job: Job }> = ({ job }) => {
   const [quantity, setQuantity] = useState(String(left.remaining));
   const [chosen, setChosen] = useState<string[]>([]);
   if (!allowed) return null;
-  if (left.remaining === 0 && left.openItems.length === 0) return <Reassign job={job} />;
+  if (left.remaining === 0 && left.openItems.length === 0) return <Assignments job={job} />;
   const crew = data.users.filter((user) => user.role === 'employee' && !user.driver);
   const toggle = (id: string) =>
     setChosen((list) => (list.includes(id) ? list.filter((item) => item !== id) : [...list, id]));
   return (
     <>
-      <Reassign job={job} />
+      <Assignments job={job} />
       <div data-testid="follow-up">
         <h3 style={{ fontSize: '0.95rem' }}>Assign more work</h3>
         <div className="fields">

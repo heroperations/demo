@@ -137,9 +137,15 @@ test('the excavation job runs from request to released invoice on phone screens'
   await button(page, 'Submit work report').click();
   await expect(page.getByRole('alert')).toContainText(/clock out/i);
   await button(page, 'Done').click();
+  // The one hand-operated employee finishes their own day; the rest of the crew is simulated for the Foreman.
   const demo = await openDemoControls(page);
-  await demo.getByRole('button', { name: 'Demo: finish shifts' }).click();
+  await demo.getByRole('button', { name: 'Demo: +4 hours' }).click();
   await closeDemoControls(page);
+  await action(page, 'Clock out').click();
+  await action(page, 'Report work').click();
+  await page.getByLabel('Loads completed').fill('18');
+  await button(page, 'Submit work report').click();
+  await button(page, 'Done').click();
 
   // Reported work is not finished work: the Foreman verifies each report first.
   await asRole(page, 'foreman');

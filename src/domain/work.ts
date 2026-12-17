@@ -132,6 +132,48 @@ export function hoursOnDay(data: AppData, jobId: string, userId: string, date: s
   return Math.round(total * 100) / 100;
 }
 
+export type RosterState = 'not started' | 'clocked in' | 'reported' | 'verified' | 'returned' | 'missing report';
+
+export interface RosterRow {
+  assignment: Assignment;
+  state: RosterState;
+  report?: WorkReport;
+  hours: number;
+  flags: string[];
+  simulated: boolean;
+}
+
+/** Everyone assigned, day by day, with where their work stands. Missing means the day passed with no report. */
+export function rosterOf(data: AppData, job: Job): RosterRow[] {
+  const today = data.now.slice(0, 10);
+  return assignmentsOf(data, job).map((assignment) => {
+    const report = currentReport(data, assignment);
+    const returned = data.workReports.some((r) => r.assignmentId === assignment.id && r.status === 'returned');
+    const entries = data.timeEntries.filter(
+      (e) => e.jobId === job.id && e.userId === assignment.userId && e.clockIn.slice(0, 10) === assignment.date,
+    );
+    const state: RosterState = report
+      ? report.status === 'verified'
+        ? 'verified'
+        : 'reported'
+      : returned
+        ? 'returned'
+        : entries.some((e) => !e.clockOut)
+          ? 'clocked in'
+          : assignment.date < today
+            ? 'missing report'
+            : 'not started';
+    return {
+      assignment,
+      state,
+      report,
+      hours: hoursOnDay(data, job.id, assignment.userId, assignment.date),
+      flags: report ? reportFlags(data, report) : [],
+      simulated: Boolean(report?.simulated) || entries.some((e) => e.simulated),
+    };
+  });
+}
+
 /** What the Foreman should look at on a report. Flags never block anything. */
 export function reportFlags(data: AppData, report: WorkReport): string[] {
   const assignment = data.assignments.find((item) => item.id === report.assignmentId);

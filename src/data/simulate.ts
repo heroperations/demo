@@ -48,13 +48,10 @@ const crewSteps = (data: AppData, job: Job, assignmentId: string): Step[] => {
   const end = new Date(start.getTime() + hours * 3_600_000).toISOString();
   const missingPhoto = roll % 4 === 0;
   const counted = item.unit === 'loads';
-  const share = 0.7 + (roll % 31) / 100; // 70% to 100% of the target
   const already = data.workReports
     .filter((r) => r.jobId === jobId && r.date === date && r.status !== 'returned')
     .reduce((sum, r) => sum + r.quantity, 0);
-  const quantity = counted
-    ? Math.max(1, Math.min(Math.round(item.targetQuantity * share), dailyLoadLimit(job) - already))
-    : 0;
+  const quantity = counted ? Math.max(1, Math.min(item.targetQuantity, dailyLoadLimit(job) - already)) : 0;
   return [
     { actorId: userId, command: { type: 'clockIn', jobId } as Command, at: start.toISOString() },
     ...(missingPhoto

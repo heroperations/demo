@@ -88,6 +88,14 @@ export async function jumpTo(page: Page, stage: string): Promise<void> {
   await settled(page);
 }
 
+/** Turns guided demo mode on for the job already loaded, as the presenter does with Resume guided demo. */
+export async function resumeGuided(page: Page): Promise<void> {
+  const panel = await openDemoControls(page);
+  await panel.getByRole('button', { name: 'Resume guided demo' }).click();
+  await expect(panel).toBeHidden();
+  if (isPhone(page)) await settled(page);
+}
+
 export async function expectNoSidewaysScroll(page: Page): Promise<void> {
   const overflow = await page.evaluate(() => {
     const roots = [document.documentElement];
@@ -111,9 +119,10 @@ export async function verifyAll(page: Page): Promise<void> {
  * One employee finishes a short day: four hours on site, ten loads reported, nothing else assigned or verified.
  * Leaves the job on site with most of the work outstanding.
  */
-export async function partialDay(page: Page): Promise<void> {
+export async function partialDay(page: Page, guided = false): Promise<void> {
   await page.goto('./app/dashboard');
   await jumpTo(page, 'in_progress');
+  if (guided) await resumeGuided(page);
   await asRole(page, 'employee');
   const demo = isPhone(page) ? await openDemoControls(page) : page;
   await demo.getByRole('button', { name: 'Demo: +4 hours' }).click();
