@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { dateTime } from '../../../domain/format';
 import { unpricedLines } from '../../../domain/scope';
 import type { Job } from '../../../domain/types';
-import { useHerOpsStore } from '../../../stores/useHerOpsStore';
+import { useCan, useHerOpsStore } from '../../../stores/useHerOpsStore';
 import { NeedsRole, Panel } from '../../shell/Common';
 import { act } from '../../shell/ui';
 
@@ -41,26 +41,35 @@ export const AnalyzePanel: React.FC<{ job: Job }> = ({ job }) => {
 };
 
 /** Scope nobody has priced is called out and blocks approval until it has a number. */
-export const Unpriced: React.FC<{ job: Job; editable: boolean }> = ({ job, editable }) => {
+export const Unpriced: React.FC<{ job: Job }> = ({ job }) => {
   const [prices, setPrices] = useState<Record<string, string>>({});
+  const canPrice = useCan('act.price', job.companyId) && job.stage !== 'analyzed' && job.stage !== 'estimated';
   const lines = unpricedLines(job);
   if (lines.length === 0) return null;
   return (
     <div className="warning" data-testid="unpriced">
-      <strong>Not in the price yet. Approval is blocked.</strong>
+      <strong>
+        {canPrice
+          ? 'Not in the price yet. Submitting the price is blocked.'
+          : 'Added scope. The Estimator will price it.'}
+      </strong>
       {lines.map((line) => (
         <div className="inline-form" key={line}>
-          <label className="field">
-            {line}: price in dollars (0 if no charge)
-            <input
-              type="number"
-              min="0"
-              inputMode="decimal"
-              value={prices[line] ?? ''}
-              onChange={(event) => setPrices({ ...prices, [line]: event.target.value })}
-            />
-          </label>
-          {editable && (
+          {canPrice ? (
+            <label className="field">
+              {line}: price in dollars (0 if no charge)
+              <input
+                type="number"
+                min="0"
+                inputMode="decimal"
+                value={prices[line] ?? ''}
+                onChange={(event) => setPrices({ ...prices, [line]: event.target.value })}
+              />
+            </label>
+          ) : (
+            <span>{line}</span>
+          )}
+          {canPrice && (
             <IonButton
               onClick={() =>
                 act(
@@ -125,7 +134,7 @@ export const AnalysisPanel: React.FC<{ job: Job; editable: boolean }> = ({ job, 
           </div>
         </div>
       )}
-      <Unpriced job={job} editable={editable} />
+      <Unpriced job={job} />
       <details>
         <summary>Assumptions and next steps</summary>
         <ul>

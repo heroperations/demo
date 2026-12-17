@@ -6,7 +6,7 @@ import { dateTime, day } from '../../domain/format';
 import { canSee, visibleJobs } from '../../domain/permissions';
 import { awaitingCustomer, STAGE_INFO, stageIndex } from '../../domain/stages';
 import type { Job } from '../../domain/types';
-import { useActorId, useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useActorId, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import InvoiceView from '../invoicing/InvoiceView';
 import { NeedsRole, Page, Panel, StageBadge } from '../shell/Common';
 import { customerName, userName } from '../shell/names';
@@ -41,7 +41,7 @@ const PrepareInvoice: React.FC<{ job: Job }> = ({ job }) => {
 
 /** The one panel that moves this job forward from its current stage. */
 const StagePanel: React.FC<{ job: Job }> = ({ job }) => {
-  const invoice = useHerOpsStore((state) => state.data.invoices.find((item) => item.jobId === job.id));
+  const invoice = useData().invoices.find((item) => item.jobId === job.id);
   const role = useHerOpsStore((state) => state.role);
   const me = useActorId();
   const officeOnly =
@@ -62,6 +62,7 @@ const StagePanel: React.FC<{ job: Job }> = ({ job }) => {
     case 'analyzed':
       return <InspectionPanel key={job.revision} job={job} primary />;
     case 'estimated':
+    case 'pricing':
     case 'owner_review':
       return <ApprovalPanel key={job.stage} job={job} />;
     case 'approved':
@@ -81,7 +82,7 @@ const StagePanel: React.FC<{ job: Job }> = ({ job }) => {
 };
 
 export const Activity: React.FC<{ job: Job }> = ({ job }) => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const events = data.audit.filter((event) => event.jobId === job.id);
   return (
     <Panel title="Audit history" testId="audit">
@@ -108,7 +109,7 @@ export const Activity: React.FC<{ job: Job }> = ({ job }) => {
 };
 
 export const AssignedResources: React.FC<{ job: Job }> = ({ job }) => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   if (!job.dispatch) return null;
   return (
     <Panel title="Assigned resources">
@@ -130,7 +131,7 @@ const BACK = { to: '/app/jobs', label: 'All jobs' };
 
 const JobPage: React.FC = () => {
   const { jobId = '' } = useParams();
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
   const me = useActorId();
   const simulateRequest = useHerOpsStore((state) => state.simulateRequest);

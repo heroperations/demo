@@ -3,13 +3,13 @@ import { IonButton } from '@ionic/react';
 import { COMPANY } from '../../data/catalog';
 import { dateTime, money } from '../../domain/format';
 import type { Invoice } from '../../domain/types';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { Facts, NeedsRole, Panel } from '../shell/Common';
 import { customerName, userName } from '../shell/names';
 import { act } from '../shell/ui';
 
 const InvoiceView: React.FC<{ invoice: Invoice; action?: boolean }> = ({ invoice, action }) => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
   const job = data.jobs.find((item) => item.id === invoice.jobId)!;
   const released = invoice.status === 'released';
@@ -46,8 +46,8 @@ const InvoiceView: React.FC<{ invoice: Invoice; action?: boolean }> = ({ invoice
         </tfoot>
       </table>
       <p className="hint">
-        Line amounts include the approved contingency and margin. Demonstration invoice: releasing it sends nothing and
-        takes no payment.
+        Line amounts include the approved contingency. Demonstration invoice: releasing it sends nothing and takes no
+        payment.
       </p>
       {released ? (
         <p className="hint">This invoice is released and cannot be released again.</p>

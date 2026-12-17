@@ -14,7 +14,7 @@ import { dueDate, isStormDay, recommend } from '../weather';
 
 import { advanceClock, apply } from './apply';
 
-const { owner, foreman, employee, accounting } = PERSONA;
+const { owner, estimator, foreman, employee, accounting } = PERSONA;
 const site = SCENARIO_PLAN.inspection;
 const jobOf = (data: AppData, id: string = ID) => data.jobs.find((job) => job.id === id)!;
 
@@ -77,25 +77,36 @@ describe('excavation estimate', () => {
 });
 
 describe('approval rules', () => {
-  it('requires Foreman approval before Owner approval', () => {
-    const data = buildStage('estimated');
-    expect(blocked(data, owner, { type: 'ownerApprove', jobId: ID, comment: '' })).toMatch(/Foreman must approve/);
+  it('takes scope, then pricing, then financial approval, in that order', () => {
+    const scoping = buildStage('estimated');
+    expect(blocked(scoping, estimator, { type: 'submitPricing', jobId: ID, comment: '' })).toMatch(/approve the scope/);
+    expect(blocked(scoping, owner, { type: 'approveFinancial', jobId: ID, comment: '' })).toMatch(/approve the scope/);
+    const pricing = ok(scoping, foreman, { type: 'approveScope', jobId: ID, comment: 'Matches the site' });
+    expect(jobOf(pricing).stage).toBe('pricing');
+    expect(blocked(pricing, owner, { type: 'approveFinancial', jobId: ID, comment: '' })).toMatch(/submit the price/);
+    const review = ok(pricing, estimator, { type: 'submitPricing', jobId: ID, comment: '' });
+    expect(jobOf(review).stage).toBe('owner_review');
+    expect(jobOf(ok(review, owner, { type: 'approveFinancial', jobId: ID, comment: '' })).stage).toBe('approved');
   });
 
-  it('records the estimate revision on both approvals', () => {
+  it('records the revision on all three approvals', () => {
     const job = jobOf(buildStage('approved'));
-    expect([job.foremanApproval?.revision, job.ownerApproval?.revision]).toEqual([job.revision, job.revision]);
+    expect([job.scopeApproval, job.pricingApproval, job.financialApproval].map((item) => item?.revision)).toEqual([
+      job.revision,
+      job.revision,
+      job.revision,
+    ]);
   });
 
-  it.each(['owner_review', 'approved', 'scheduled'] as const)(
-    'withdraws approvals when measurements change at %s',
+  it.each(['pricing', 'owner_review', 'approved', 'scheduled'] as const)(
+    'withdraws every approval when measurements change at %s',
     (stage) => {
       const data = ok(buildStage(stage), foreman, inspect({ lengthFt: 800 }));
       const job = jobOf(data);
       expect(job.stage).toBe('estimated');
-      expect(job.foremanApproval ?? job.ownerApproval ?? job.schedule).toBeUndefined();
+      expect(job.scopeApproval ?? job.pricingApproval ?? job.financialApproval ?? job.schedule).toBeUndefined();
       expect(job.revision).toBe(2);
-      expect(blocked(data, owner, { type: 'ownerApprove', jobId: ID, comment: '' })).toMatch(/Foreman/);
+      expect(blocked(data, owner, { type: 'approveFinancial', jobId: ID, comment: '' })).toMatch(/Foreman/);
     },
   );
 
@@ -111,25 +122,50 @@ describe('approval rules', () => {
     expect(jobOf(rescoped).stage).toBe('estimated');
   });
 
-  it('locks a dispatched job until the Owner opens a revision', () => {
-    const data = buildStage('dispatched');
-    expect(blocked(data, foreman, inspect({ lengthFt: 130 }))).toMatch(/open a revision/);
-    const revised = ok(data, owner, { type: 'openRevision', jobId: ID, reason: 'Client enlarged the pad' });
-    expect(jobOf(revised)).toMatchObject({ stage: 'analyzed', dispatch: undefined, schedule: undefined });
-    expect(blocked(buildStage('in_progress'), owner, { type: 'openRevision', jobId: ID, reason: 'Too late' })).toMatch(
-      /dispatched|Work has started|On site/,
-    );
+  it('keeps the scope approval when only the price changes', () => {
+    const line = 'Haul away the old slab';
+    const base = buildStage('estimated');
+    const added = ok(base, owner, { type: 'updateScope', jobId: ID, scope: [...jobOf(base).scope, line] });
+    const priced = ok(ok(added, foreman, { type: 'approveScope', jobId: ID, comment: '' }), estimator, {
+      type: 'priceScopeLine',
+      jobId: ID,
+      line,
+      amountCents: 90000,
+    });
+    const job = jobOf(priced);
+    expect(job).toMatchObject({ stage: 'pricing', pricingApproval: undefined, financialApproval: undefined });
+    expect(job.scopeApproval?.revision).toBe(job.revision);
   });
 
-  it('returns a rejected estimate and needs a new revision', () => {
+  it('lets a financial reviewer send the price back without losing the scope approval', () => {
     const returned = ok(buildStage('owner_review'), owner, {
       type: 'returnForRevision',
       jobId: ID,
-      comment: 'Check the depth',
+      comment: 'Check the trucking',
     });
-    expect(jobOf(returned).stage).toBe('analyzed');
+    const job = jobOf(returned);
+    expect(job).toMatchObject({ stage: 'pricing', pricingApproval: undefined });
+    expect(job.scopeApproval?.revision).toBe(job.revision);
+    expect(jobOf(ok(returned, estimator, { type: 'submitPricing', jobId: ID, comment: '' })).stage).toBe(
+      'owner_review',
+    );
+  });
+
+  it('returns a rejected scope to planning and needs a new revision', () => {
+    const returned = ok(buildStage('estimated'), foreman, {
+      type: 'returnForRevision',
+      jobId: ID,
+      comment: 'The depth is wrong',
+    });
+    expect(jobOf(returned)).toMatchObject({ stage: 'analyzed', scopeApproval: undefined });
     const resaved = ok(returned, foreman, inspect({}));
     expect(jobOf(resaved)).toMatchObject({ stage: 'estimated', revision: 2 });
+  });
+
+  it('keeps the Foreman out of the price stages', () => {
+    const note: Command = { type: 'returnForRevision', jobId: ID, comment: 'Too high' };
+    expect(blocked(buildStage('pricing'), foreman, note)).toMatch(/is at "Pricing"/);
+    expect(blocked(buildStage('estimated'), owner, note)).toMatch(/is at "Scope review"/);
   });
 });
 
@@ -137,7 +173,7 @@ describe('operational guards', () => {
   const schedule: Command = { type: 'schedule', jobId: ID, date: '2026-12-17', startTime: '07:00', truckCount: 3 };
 
   it('cannot schedule or dispatch early', () => {
-    expect(blocked(buildStage('owner_review'), owner, schedule)).toMatch(/both approvals/);
+    expect(blocked(buildStage('owner_review'), owner, schedule)).toMatch(/scope, pricing and financial/);
     const early: Command = {
       type: 'dispatch',
       jobId: ID,
@@ -177,10 +213,10 @@ describe('operational guards', () => {
       truckCount: 6,
     });
     expect(jobOf(data)).toMatchObject({ stage: 'scheduled', dispatch: undefined });
-    expect(jobOf(data).ownerApproval?.revision).toBe(jobOf(data).revision);
+    expect(jobOf(data).financialApproval?.revision).toBe(jobOf(data).revision);
   });
 
-  it('blocks approval of added scope until it is priced', () => {
+  it('lets the Foreman approve added scope, but the price waits until the Estimator prices it', () => {
     const before = jobOf(buildStage('estimated')).estimate!.totalCents;
     const line = 'Demolish the old slab';
     const added = ok(buildStage('estimated'), owner, {
@@ -188,10 +224,14 @@ describe('operational guards', () => {
       jobId: ID,
       scope: [...jobOf(buildStage('estimated')).scope, line],
     });
-    expect(blocked(added, foreman, { type: 'foremanApprove', jobId: ID, comment: '' })).toMatch(/Price or remove/);
-    const priced = ok(added, owner, { type: 'priceScopeLine', jobId: ID, line, amountCents: 420000 });
+    const pricing = ok(added, foreman, { type: 'approveScope', jobId: ID, comment: '' });
+    expect(blocked(pricing, estimator, { type: 'submitPricing', jobId: ID, comment: '' })).toMatch(/Price or remove/);
+    expect(blocked(pricing, foreman, { type: 'priceScopeLine', jobId: ID, line, amountCents: 420000 })).toMatch(
+      /Estimator/,
+    );
+    const priced = ok(pricing, estimator, { type: 'priceScopeLine', jobId: ID, line, amountCents: 420000 });
     expect(jobOf(priced).estimate!.totalCents).toBeGreaterThan(before + 420000);
-    ok(priced, foreman, { type: 'foremanApprove', jobId: ID, comment: '' });
+    ok(priced, estimator, { type: 'submitPricing', jobId: ID, comment: '' });
   });
 
   it('records a believable job: multiple days, capped loads, no overlapping time', () => {
@@ -288,10 +328,10 @@ describe('operational guards', () => {
   });
 
   it.each([
-    [accounting, { type: 'ownerApprove', jobId: ID, comment: '' }],
-    [employee, { type: 'foremanApprove', jobId: ID, comment: '' }],
-    [owner, { type: 'foremanApprove', jobId: ID, comment: '' }],
-    [foreman, { type: 'ownerApprove', jobId: ID, comment: '' }],
+    [accounting, { type: 'approveFinancial', jobId: ID, comment: '' }],
+    [employee, { type: 'approveScope', jobId: ID, comment: '' }],
+    [owner, { type: 'approveScope', jobId: ID, comment: '' }],
+    [foreman, { type: 'approveFinancial', jobId: ID, comment: '' }],
     [employee, { type: 'analyze', jobId: ID }],
     ['nobody', { type: 'analyze', jobId: ID }],
   ] as [string, Command][])('refuses %s performing %o', (actor, command) => {
@@ -310,7 +350,7 @@ describe('demo states', () => {
     const data = buildStage(stage);
     const job = jobOf(data);
     expect(job.stage).toBe(stage);
-    if (job.ownerApproval) expect(job.foremanApproval?.revision).toBe(job.revision);
+    if (job.financialApproval) expect(job.scopeApproval?.revision).toBe(job.revision);
     const invoices = data.invoices.filter((item) => item.jobId === ID);
     expect(invoices.length).toBe(stage === 'invoiced' || stage === 'released' ? 1 : 0);
     expect(data.audit.length).toBeGreaterThan(10);
@@ -374,7 +414,8 @@ describe('workflow integrity', () => {
       accepted: false,
       note: 'Price is too high',
     });
-    expect(jobOf(declined)).toMatchObject({ stage: 'analyzed', ownerApproval: undefined });
+    expect(jobOf(declined)).toMatchObject({ stage: 'pricing', financialApproval: undefined });
+    expect(jobOf(declined).scopeApproval?.revision).toBe(jobOf(declined).revision);
     expect(jobOf(declined).returnNote).toMatch(/Customer declined: Price/);
     const changed = ok(accepted, foreman, inspect({ lengthFt: 140 }));
     expect(jobOf(changed).acceptance).toBeUndefined();

@@ -5,14 +5,14 @@ import type { Job } from '../../domain/types';
 import { Facts } from '../../features/shell/Common';
 import { customerName } from '../../features/shell/names';
 import { act } from '../../features/shell/ui';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 
 import { JobFrame } from './JobFrame';
 import { ContinueAs, Step, Waiting } from './common';
 
 export const CompletedStep: React.FC<{ job: Job }> = ({ job }) => {
   const role = useHerOpsStore((state) => state.role);
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   return (
     <JobFrame
       job={job}
@@ -44,7 +44,7 @@ export const CompletedStep: React.FC<{ job: Job }> = ({ job }) => {
 
 export const InvoiceStep: React.FC<{ job: Job }> = ({ job }) => {
   const role = useHerOpsStore((state) => state.role);
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const invoice = data.invoices.find((item) => item.jobId === job.id)!;
   const released = invoice.status === 'released';
   return (

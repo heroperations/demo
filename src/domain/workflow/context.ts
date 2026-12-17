@@ -13,8 +13,16 @@ export function nextId(data: AppData, prefix: string): string {
   return `${prefix}-${data.seq}`;
 }
 
-export function log(data: AppData, actor: User, summary: string, jobId?: string): void {
-  data.audit.unshift({ id: nextId(data, 'aud'), at: data.now, userId: actor.id, jobId, summary });
+/** Pass `restricted` when the summary states an amount. Roles that may not see money never read it. */
+export function log(data: AppData, actor: User, summary: string, jobId?: string, restricted = false): void {
+  data.audit.unshift({
+    id: nextId(data, 'aud'),
+    at: data.now,
+    userId: actor.id,
+    jobId,
+    summary,
+    ...(restricted ? { restricted } : {}),
+  });
 }
 
 export function findJob(data: AppData, jobId: string): Job {

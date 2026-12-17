@@ -2,11 +2,12 @@ import { Link } from 'react-router-dom';
 
 import { money } from '../../domain/format';
 import { EROSION_LINE } from '../../domain/scope';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useCan, useData } from '../../stores/useHerOpsStore';
 import { Page, Panel } from '../shell/Common';
 
 const SuppliersPage: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
+  const seesMoney = useCan('data.finance');
   const needs = data.jobs.filter(
     (job) => job.estimate && job.inspection && !['completed', 'invoiced', 'released'].includes(job.stage),
   );
@@ -25,7 +26,8 @@ const SuppliersPage: React.FC = () => {
                   <div className="row">
                     <div>{material.name}</div>
                     <strong>
-                      {money(material.priceCents)} / {material.unit}
+                      {seesMoney ? `${money(material.priceCents)} / ` : 'per '}
+                      {material.unit}
                     </strong>
                   </div>
                 </li>

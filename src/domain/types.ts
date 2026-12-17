@@ -18,10 +18,13 @@ export type ModuleKey =
 /** What a role may do. Every command needs one `act.*` capability; every module needs its `module.*` one. */
 export type Capability =
   | `module.${ModuleKey}`
+  /** May see prices, estimates, invoices and the amounts in the audit history. */
+  | 'data.finance'
   | 'act.plan'
   | 'act.inspect'
   | 'act.evidence'
   | 'act.scopeApprove'
+  | 'act.price'
   | 'act.financialApprove'
   | 'act.returnForRevision'
   | 'act.customerDecision'
@@ -63,6 +66,7 @@ export type Stage =
   | 'received'
   | 'analyzed'
   | 'estimated'
+  | 'pricing'
   | 'owner_review'
   | 'approved'
   | 'scheduled'
@@ -162,7 +166,7 @@ export interface Inspection {
 }
 
 export interface EstimateLine {
-  key: 'labor' | 'equipment' | 'haul' | 'materials' | 'mobilization' | 'extra' | 'contingency' | 'margin';
+  key: 'labor' | 'equipment' | 'haul' | 'materials' | 'mobilization' | 'extra' | 'contingency';
   label: string;
   detail: string;
   amountCents: number;
@@ -174,6 +178,8 @@ export interface Estimate {
   looseYd3: number;
   loads: number;
   truckCapacityYd3: number;
+  /** The rate sheet the price was calculated from. */
+  pricingVersion: string;
   laborHours: number;
   equipmentHours: number;
   lines: EstimateLine[];
@@ -225,8 +231,12 @@ export interface Job {
   estimate?: Estimate;
   revision: number;
   revisions: { revision: number; totalCents: number; at: string; byId: string; reason: string }[];
-  foremanApproval?: Approval;
-  ownerApproval?: Approval;
+  /** The Foreman's approval of the work to be done. It carries no price. */
+  scopeApproval?: Approval;
+  /** The Estimator's confirmation that the price is complete. */
+  pricingApproval?: Approval;
+  /** Authorized approval of the price, by a role that holds the financial approval capability. */
+  financialApproval?: Approval;
   returnNote?: string;
   schedule?: Schedule;
   dispatch?: Dispatch;
@@ -276,6 +286,8 @@ export interface AuditEvent {
   userId: string;
   jobId?: string;
   summary: string;
+  /** The summary states an amount, so only roles that may see money can read it. */
+  restricted?: boolean;
 }
 
 export interface AppData {
@@ -304,8 +316,9 @@ export type Command =
   | { type: 'updateScope'; jobId: string; scope: string[] }
   | { type: 'saveInspection'; jobId: string; inspection: Inspection }
   | { type: 'addEvidence'; jobId: string; label: string; image: string }
-  | { type: 'foremanApprove'; jobId: string; comment: string }
-  | { type: 'ownerApprove'; jobId: string; comment: string }
+  | { type: 'approveScope'; jobId: string; comment: string }
+  | { type: 'submitPricing'; jobId: string; comment: string }
+  | { type: 'approveFinancial'; jobId: string; comment: string }
   | { type: 'returnForRevision'; jobId: string; comment: string }
   | { type: 'schedule'; jobId: string; date: string; startTime: string; truckCount: number }
   | { type: 'priceScopeLine'; jobId: string; line: string; amountCents: number }

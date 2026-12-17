@@ -4,11 +4,12 @@ import { RATES } from '../../domain/estimate';
 import { money } from '../../domain/format';
 import { ROLE_LABEL } from '../../domain/permissions';
 import { actualHours } from '../../domain/reports';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useCan, useData } from '../../stores/useHerOpsStore';
 import { Page, Panel } from '../shell/Common';
 
 const WorkforcePage: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
+  const seesMoney = useCan('data.finance');
   return (
     <Page title="Workforce" lede="Who is available, where they are assigned and the hours logged.">
       <div className="cards">
@@ -39,7 +40,7 @@ const WorkforcePage: React.FC = () => {
               <p className="muted">
                 {user.title}
                 {hours > 0
-                  ? ` · ${Math.round(hours * 100) / 100} hours logged · ${money(hours * RATES.laborCentsPerHour)} labor (illustrative)`
+                  ? ` · ${Math.round(hours * 100) / 100} hours logged${seesMoney ? ` · ${money(hours * RATES.laborCentsPerHour)} labor (illustrative)` : ''}`
                   : ''}
               </p>
               {assigned.length > 0 && (

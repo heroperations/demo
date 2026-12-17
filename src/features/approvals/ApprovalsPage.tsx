@@ -1,18 +1,18 @@
 import { Link } from 'react-router-dom';
 
 import { dateTime } from '../../domain/format';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { JobRows, Page, Panel } from '../shell/Common';
 import { userName } from '../shell/names';
 
 const ApprovalsPage: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
   const history = data.jobs
     .flatMap((job) =>
       [
-        job.foremanApproval && { job, kind: 'Foreman', ...job.foremanApproval },
-        job.ownerApproval && { job, kind: 'Management', ...job.ownerApproval },
+        job.scopeApproval && { job, kind: 'Foreman', ...job.scopeApproval },
+        job.financialApproval && { job, kind: 'Management', ...job.financialApproval },
       ].filter((item) => item !== undefined),
     )
     .sort((a, b) => b.at.localeCompare(a.at));

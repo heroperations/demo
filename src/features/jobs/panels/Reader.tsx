@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 
 import { draftReply, type Finding, findings, gapsIn } from '../../../domain/extract';
 import type { Job } from '../../../domain/types';
-import { useHerOpsStore } from '../../../stores/useHerOpsStore';
+import { useData, useHerOpsStore } from '../../../stores/useHerOpsStore';
 import { userName } from '../../shell/names';
 import { act } from '../../shell/ui';
 
@@ -25,7 +25,7 @@ function highlighted(body: string, found: Finding[]): ReactNode[] {
 
 const Reply: React.FC<{ job: Job; gaps: string[] }> = ({ job, gaps }) => {
   const role = useHerOpsStore((state) => state.role);
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const contact = job.request.from.split(' <')[0];
   const [text, setText] = useState(() => draftReply(contact, job.request.subject, gaps));
   if (job.reply) {

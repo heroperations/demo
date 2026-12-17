@@ -1,6 +1,6 @@
 import { MIN_HOURS_SHARE, shortfalls } from '../../../domain/completion';
 import type { Job } from '../../../domain/types';
-import { useHerOpsStore } from '../../../stores/useHerOpsStore';
+import { useData, useHerOpsStore } from '../../../stores/useHerOpsStore';
 
 /** What the field record is missing. With `setReason`, the Owner can give a reason here to accept it anyway. */
 export const Shortfalls: React.FC<{ job: Job; reason?: string; setReason?: (reason: string) => void }> = ({
@@ -8,7 +8,7 @@ export const Shortfalls: React.FC<{ job: Job; reason?: string; setReason?: (reas
   reason,
   setReason,
 }) => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
   const short = shortfalls(data, job);
   if (short.length === 0) return <p className="muted">Recorded work covers the approved scope.</p>;

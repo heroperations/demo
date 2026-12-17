@@ -2,12 +2,12 @@ import { Link } from 'react-router-dom';
 
 import { dateTime, money } from '../../domain/format';
 import { visibleJobs } from '../../domain/permissions';
-import { useActorId, useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useActorId, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { Page, Panel, StageBadge } from '../shell/Common';
 import { customerName, userName } from '../shell/names';
 
 const EstimatesPage: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
   const me = useActorId();
   const jobs = visibleJobs(data.jobs, me, role).filter((job) => job.estimate);

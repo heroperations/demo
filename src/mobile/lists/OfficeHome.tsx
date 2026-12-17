@@ -2,14 +2,14 @@ import { day, money } from '../../domain/format';
 import { alerts, summary } from '../../domain/reports';
 import { STAGE_INFO } from '../../domain/stages';
 import { userName } from '../../features/shell/names';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { jobPath } from '../ui';
 
 import { Group, JobList, ListPage, Row } from './common';
 
 /** The Owner opens on what needs deciding; figures follow. */
 const OwnerHome: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const totals = summary(data);
   const mine = data.jobs.filter((job) => STAGE_INFO[job.stage].role === 'owner' && job.stage !== 'received');
   const active = data.jobs.filter((job) => ['scheduled', 'dispatched', 'in_progress'].includes(job.stage));
@@ -67,7 +67,7 @@ const OwnerHome: React.FC = () => {
 };
 
 const OfficeHome: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
   if (role === 'owner') return <OwnerHome />;
   const at = (...stages: string[]) => data.jobs.filter((job) => stages.includes(job.stage));

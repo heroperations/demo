@@ -2,11 +2,11 @@ import { Link } from 'react-router-dom';
 
 import { money } from '../../domain/format';
 import { finishedJobs, jobCosts, summary } from '../../domain/reports';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useData } from '../../stores/useHerOpsStore';
 import { Bars, Page, Panel, Stat } from '../shell/Common';
 
 const FinancialsPage: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const totals = summary(data);
   const rows = finishedJobs(data).map((job) => ({ job, costs: jobCosts(data, job)! }));
   const estimated = data.jobs.reduce((sum, job) => sum + (job.estimate?.totalCents ?? 0), 0);

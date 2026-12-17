@@ -126,12 +126,12 @@ test('stage jumps load working states and reset restores the start', async ({ pa
   desktopOnly(page);
   await page.goto('./app/dashboard');
   await jumpTo(page, 'completed');
-  await expect(page.getByTestId('guide')).toContainText('step 10 of 12');
+  await expect(page.getByTestId('guide')).toContainText('step 11 of 13');
   await asRole(page, 'accounting');
   await button(page, 'Prepare invoice').click();
   await expect(page.getByTestId('invoice')).toContainText('Draft');
   await jumpTo(page, 'received');
-  await expect(page.getByTestId('guide')).toContainText('step 1 of 12');
+  await expect(page.getByTestId('guide')).toContainText('step 1 of 13');
 
   await openDemoControls(page);
   await button(page, 'Reset demonstration data').click();

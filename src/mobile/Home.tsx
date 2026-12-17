@@ -3,10 +3,10 @@ import { IonButton, IonItem, IonLabel, IonList, IonPage, useIonRouter } from '@i
 import { SCENARIO_JOB_ID } from '../data/requests';
 import { day } from '../domain/format';
 import { visibleJobs } from '../domain/permissions';
-import { STAGE_INFO, stageIndex } from '../domain/stages';
+import { STAGE_INFO, STAGES, stageIndex } from '../domain/stages';
 import { customerName } from '../features/shell/names';
 import { act } from '../features/shell/ui';
-import { useActorId, useHerOpsStore } from '../stores/useHerOpsStore';
+import { useActorId, useData, useHerOpsStore } from '../stores/useHerOpsStore';
 
 import { MobileScreen } from './MobileScreen';
 import OfficeHome from './lists/OfficeHome';
@@ -19,7 +19,7 @@ const Guide: React.FC = () => {
   const router = useIonRouter();
   return (
     <div className="m-guide" data-testid="guide">
-      <span>{job ? `${job.number} · step ${stageIndex(job.stage) + 1} of 12` : 'Guided demo'}</span>
+      <span>{job ? `${job.number} · step ${stageIndex(job.stage) + 1} of ${STAGES.length}` : 'Guided demo'}</span>
       <button
         type="button"
         className="guide-button primary"
@@ -36,7 +36,7 @@ const Guide: React.FC = () => {
 
 /** What a crew member needs on arrival: where, when, what, and one button. */
 const FieldHome: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const me = useActorId();
   const router = useIonRouter();
   const open = visibleJobs(data.jobs, me, 'employee')

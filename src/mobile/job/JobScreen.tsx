@@ -5,7 +5,7 @@ import { SCENARIO_JOB_ID } from '../../data/requests';
 import { canSee, visibleJobs } from '../../domain/permissions';
 import { stageIndex } from '../../domain/stages';
 import type { Job } from '../../domain/types';
-import { useActorId, useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useActorId, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { MobileScreen } from '../MobileScreen';
 
 import { CompletedStep, InvoiceStep } from './BillSteps';
@@ -17,7 +17,7 @@ import { ContinueAs } from './common';
 /** Finds the job in the address and hands it on only to a role that may see it. */
 export const WithJob: React.FC<{ children: (job: Job) => React.ReactNode }> = ({ children }) => {
   const { jobId = '' } = useParams();
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
   const me = useActorId();
   const simulateRequest = useHerOpsStore((state) => state.simulateRequest);
@@ -68,6 +68,7 @@ const StageStep: React.FC<{ job: Job }> = ({ job }) => {
     case 'analyzed':
       return <AnalyzedStep job={job} />;
     case 'estimated':
+    case 'pricing':
     case 'owner_review':
       return <ApprovalStep key={job.stage} job={job} />;
     case 'approved':

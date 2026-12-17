@@ -231,6 +231,7 @@ export const JUMP_TARGETS: Stage[] = [
   'received',
   'analyzed',
   'estimated',
+  'pricing',
   'owner_review',
   'approved',
   'scheduled',

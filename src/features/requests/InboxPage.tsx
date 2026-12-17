@@ -4,13 +4,13 @@ import { Link } from 'react-router-dom';
 import { SCENARIO_JOB_ID } from '../../data/requests';
 import { hasScenarioJob } from '../../data/seed';
 import { dateTime } from '../../domain/format';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { Page, Panel } from '../shell/Common';
 import { customerName } from '../shell/names';
 import { notify } from '../shell/ui';
 
 const InboxPage: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const simulateRequest = useHerOpsStore((state) => state.simulateRequest);
   const requests = [...data.jobs].sort((a, b) => b.request.receivedAt.localeCompare(a.request.receivedAt));
   return (

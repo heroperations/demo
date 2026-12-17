@@ -2,11 +2,11 @@ import { IonItem, IonLabel, IonList } from '@ionic/react';
 import type { ReactNode } from 'react';
 
 import { day } from '../../domain/format';
-import { stageIndex } from '../../domain/stages';
+import { STAGES, stageIndex } from '../../domain/stages';
 import type { Job } from '../../domain/types';
 import { StageBadge } from '../../features/shell/Common';
 import { customerName } from '../../features/shell/names';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { MobileScreen } from '../MobileScreen';
 import { jobPath } from '../ui';
 
@@ -18,7 +18,7 @@ export const JobFrame: React.FC<{ job: Job; footer?: ReactNode; children: ReactN
   footer,
   children,
 }) => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
   const sections = sectionsFor(
     job,
@@ -32,7 +32,7 @@ export const JobFrame: React.FC<{ job: Job; footer?: ReactNode; children: ReactN
         <p className="m-status">
           <StageBadge stage={job.stage} />
           <span>
-            {stageIndex(job.stage) + 1} of 12 · {customerName(data, job)}
+            {stageIndex(job.stage) + 1} of {STAGES.length} · {customerName(data, job)}
             {job.schedule ? ` · ${day(job.schedule.date)}` : ''}
           </span>
         </p>

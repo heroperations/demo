@@ -12,9 +12,11 @@ export const RATES = {
   disposalCentsPerLoad: 4500,
   erosionControlCentsPerFt: 210,
   mobilizationCents: 85000,
-  contingency: 0.08,
-  margin: 0.15,
+  contingency: 0.1,
 } as const;
+
+/** Which rate sheet a price came from. Change it whenever a rate above changes. */
+export const PRICING_VERSION = 'demo-rates-2026-12';
 
 export const DIFFICULTY: Record<Difficulty, { label: string; factor: number }> = {
   standard: { label: 'Standard access', factor: 1 },
@@ -102,11 +104,14 @@ export function computeEstimate(
   ];
   const directCents = direct.reduce((sum, line) => sum + line.amountCents, 0);
   const contingencyCents = Math.round(directCents * RATES.contingency);
-  const marginCents = Math.round((directCents + contingencyCents) * RATES.margin);
   const lines: EstimateLine[] = [
     ...direct,
-    { key: 'contingency', label: 'Contingency', detail: '8% of direct cost', amountCents: contingencyCents },
-    { key: 'margin', label: 'Demonstration margin', detail: '15%', amountCents: marginCents },
+    {
+      key: 'contingency',
+      label: 'Contingency',
+      detail: `${Math.round(RATES.contingency * 100)}% of direct cost, a demonstration assumption`,
+      amountCents: contingencyCents,
+    },
   ];
 
   return {
@@ -115,9 +120,10 @@ export function computeEstimate(
     looseYd3: round1(looseRaw),
     loads,
     truckCapacityYd3: RATES.truckCapacityYd3,
+    pricingVersion: PRICING_VERSION,
     laborHours,
     equipmentHours,
     lines,
-    totalCents: directCents + contingencyCents + marginCents,
+    totalCents: directCents + contingencyCents,
   };
 }

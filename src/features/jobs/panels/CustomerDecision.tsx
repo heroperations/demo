@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { money } from '../../../domain/format';
 import type { Job } from '../../../domain/types';
-import { useHerOpsStore } from '../../../stores/useHerOpsStore';
+import { useCan, useData, useHerOpsStore } from '../../../stores/useHerOpsStore';
 import { NeedsRole, Panel } from '../../shell/Common';
 import { customerName } from '../../shell/names';
 
@@ -11,11 +11,12 @@ import { decide } from './customer';
 
 /** The customer's answer to the approved price. Simulated: nothing is sent to anyone. */
 export const CustomerPrice: React.FC<{ job: Job }> = ({ job }) => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
+  const seesMoney = useCan('data.finance', job.companyId);
   return (
     <>
       <span className="sim">Simulated · nothing is sent</span>
-      <p className="m-total">{money(job.estimate!.totalCents)}</p>
+      {seesMoney && <p className="m-total">{money(job.estimate!.totalCents)}</p>}
       <p>
         Has {customerName(data, job)} accepted revision {job.revision} of this price? Work is not scheduled until they
         do.

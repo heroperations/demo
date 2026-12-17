@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 
 import { day, money } from '../../domain/format';
 import type { Job } from '../../domain/types';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useCan, useData } from '../../stores/useHerOpsStore';
 import { Page, Panel } from '../shell/Common';
 
 const Assignment: React.FC<{ jobs: Job[] }> = ({ jobs }) =>
@@ -19,7 +19,8 @@ const Assignment: React.FC<{ jobs: Job[] }> = ({ jobs }) =>
   );
 
 const EquipmentPage: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
+  const seesMoney = useCan('data.finance');
   const active = data.jobs.filter((job) => ['dispatched', 'in_progress'].includes(job.stage));
   const holding = (id: string) =>
     active.filter((job) => job.dispatch?.equipmentIds.includes(id) || job.dispatch?.truckIds.includes(id));
@@ -33,7 +34,8 @@ const EquipmentPage: React.FC = () => {
                 <div>
                   <strong>{item.name}</strong>
                   <small>
-                    {item.type} · {money(item.hourlyRateCents)} per hour (illustrative)
+                    {item.type}
+                    {seesMoney ? ` · ${money(item.hourlyRateCents)} per hour (illustrative)` : ''}
                   </small>
                   {item.maintenance.map((record) => (
                     <small key={record.date}>

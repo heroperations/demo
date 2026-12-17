@@ -5,7 +5,7 @@ import { day, money } from '../../domain/format';
 import type { Job } from '../../domain/types';
 import { StageBadge } from '../../features/shell/Common';
 import { customerName } from '../../features/shell/names';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useCan, useData } from '../../stores/useHerOpsStore';
 import { jobPath } from '../ui';
 
 /** A list screen. The header names it on screen; the heading is for screen readers. */
@@ -48,8 +48,8 @@ export const Row: React.FC<{ to: string; title: string; sub?: ReactNode; end?: R
 );
 
 export const JobList: React.FC<{ title?: string; empty?: string; jobs: Job[] }> = ({ title, empty, jobs }) => {
-  const data = useHerOpsStore((state) => state.data);
-  const role = useHerOpsStore((state) => state.role);
+  const data = useData();
+  const seesMoney = useCan('data.finance');
   return (
     <Group title={title} empty={empty}>
       {jobs.map((job) => (
@@ -61,7 +61,7 @@ export const JobList: React.FC<{ title?: string; empty?: string; jobs: Job[] }> 
             job.number,
             customerName(data, job),
             job.schedule ? day(job.schedule.date) : '',
-            job.estimate && role !== 'employee' ? money(job.estimate.totalCents) : '',
+            job.estimate && seesMoney ? money(job.estimate.totalCents) : '',
           ]
             .filter(Boolean)
             .join(' · ')}

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { asRole, button, desktopOnly, expect, test } from './helpers';
 
 const step = (page: Parameters<typeof button>[0], n: number) =>
-  expect(page.getByTestId('guide')).toContainText(`step ${n} of 12`);
+  expect(page.getByTestId('guide')).toContainText(`step ${n} of 13`);
 
 const ENTRIES = {
   'the homepage': async (page: Page) => {
@@ -41,28 +41,39 @@ for (const [entry, open] of Object.entries(ENTRIES))
     await button(page, 'Save inspection and estimate').click();
     await expect(page.getByTestId('estimate')).toContainText('800 yd³');
     await expect(page.getByTestId('estimate')).toContainText('84');
+    // The Foreman sees the quantities but no prices.
+    await expect(page.getByTestId('estimate-total')).toHaveCount(0);
+    await expect(page.getByTestId('estimate')).not.toContainText('$');
+    await asRole(page, 'estimator');
     const firstTotal = await page.getByTestId('estimate-total').innerText();
 
-    // Management cannot approve ahead of the Foreman.
+    // Nobody can get ahead of the Foreman's scope approval, then the Estimator, then the Owner.
+    await expect(button(page, 'Approve scope')).toHaveCount(0);
     await asRole(page, 'owner');
-    await expect(button(page, 'Approve estimate')).toBeDisabled();
+    await expect(button(page, 'Approve price')).toHaveCount(0);
     await asRole(page, 'foreman');
-    await button(page, 'Approve estimate').click();
+    await button(page, 'Approve scope').click();
+    await asRole(page, 'estimator');
+    await button(page, 'Submit price').click();
     await asRole(page, 'owner');
-    await button(page, 'Approve estimate').click();
-    await step(page, 5);
+    await button(page, 'Approve price').click();
+    await step(page, 6);
 
-    // A material change withdraws both approvals and reprices the job.
+    // A material change withdraws every approval and reprices the job.
     await asRole(page, 'foreman');
     await page.getByTestId('inspection').getByLabel('Length (ft)').fill('150');
     await button(page, 'Save inspection and estimate').click();
     await step(page, 3);
     await expect(page.getByTestId('approval')).toContainText('Not yet given');
+    await asRole(page, 'estimator');
     await expect(page.getByTestId('estimate-total')).not.toHaveText(firstTotal);
     const total = await page.getByTestId('estimate-total').innerText();
-    await button(page, 'Approve estimate').click();
+    await asRole(page, 'foreman');
+    await button(page, 'Approve scope').click();
+    await asRole(page, 'estimator');
+    await button(page, 'Submit price').click();
     await asRole(page, 'owner');
-    await button(page, 'Approve estimate').click();
+    await button(page, 'Approve price').click();
 
     // Nothing is scheduled until the customer accepts the price.
     await expect(page.getByTestId('acceptance')).toContainText('not scheduled until they do');
@@ -76,12 +87,12 @@ for (const [entry, open] of Object.entries(ENTRIES))
     await expect(advice).toContainText('start Fri, Dec 18');
     await expect(advice).toContainText('avoids about $5,700.00');
     await button(page, 'Confirm schedule').click();
-    await step(page, 6);
+    await step(page, 7);
     await button(page, 'Dispatch job').click();
     await expect(page.getByRole('alert')).toContainText('utility locate');
     await button(page, 'Confirm locate').click();
     await button(page, 'Dispatch job').click();
-    await step(page, 7);
+    await step(page, 8);
 
     // Field work.
     await asRole(page, 'employee');
@@ -97,7 +108,7 @@ for (const [entry, open] of Object.entries(ENTRIES))
     await button(page, 'Submit completed work').click();
     await expect(page.getByRole('alert')).toContainText('clock out');
     await button(page, 'Demo: finish shifts').click();
-    await step(page, 9);
+    await step(page, 10);
     // The crew never sees prices.
     await expect(page.getByTestId('office')).toBeVisible();
     await expect(page.getByText('$')).toHaveCount(0);
@@ -105,7 +116,7 @@ for (const [entry, open] of Object.entries(ENTRIES))
     await asRole(page, 'foreman');
     await expect(page.getByTestId('completion')).toContainText('105 of 105');
     await button(page, 'Approve completion').click();
-    await step(page, 10);
+    await step(page, 11);
 
     // Invoicing: Accounting prepares, only the Owner releases.
     await asRole(page, 'accounting');
@@ -114,18 +125,18 @@ for (const [entry, open] of Object.entries(ENTRIES))
     await expect(button(page, 'Authorize and release')).toBeDisabled();
     await asRole(page, 'owner');
     await button(page, 'Authorize and release').click();
-    await step(page, 12);
+    await step(page, 13);
     await expect(button(page, 'Authorize and release')).toHaveCount(0);
     await expect(page.getByTestId('invoice')).toContainText('cannot be released again');
     await expect(page.getByTestId('audit')).toContainText('nothing was sent');
 
     // Progress survives a refresh and a visit to the homepage.
     await page.reload();
-    await step(page, 12);
+    await step(page, 13);
     await expect(page.getByTestId('invoice-total')).toHaveText(total);
     await page.goto('./');
     await button(page, /Launch Interactive Demo/)
       .first()
       .click();
-    await step(page, 12);
+    await step(page, 13);
   });

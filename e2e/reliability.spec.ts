@@ -83,5 +83,5 @@ test('a thin record needs the Owner and a reason before it can be billed', async
   await asRole(page, 'owner');
   await page.getByLabel('Reason for accepting the shortfall').fill('Customer signed off on site');
   await button(page, 'Approve completion').click();
-  await expect(page.getByTestId('guide')).toContainText('step 10 of 12');
+  await expect(page.getByTestId('guide')).toContainText('step 11 of 13');
 });
