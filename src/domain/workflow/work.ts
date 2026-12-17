@@ -43,10 +43,12 @@ export function completeChecklistItem(data: AppData, actor: User, command: Of<'c
   ensure(!item.done, `"${item.label}" is already done.`);
   if (item.kind === 'evidence') {
     // Without a named photo, the newest field photo not yet used by another item counts.
+    const fits = (photo: { category?: string }) => !item.category || photo.category === item.category;
     const photo = command.evidenceId
       ? job.evidence.find((entry) => entry.id === command.evidenceId)
-      : unlinkedEvidence(job)[0];
-    ensure(photo, `Add a photo before marking "${item.label}" done.`);
+      : unlinkedEvidence(job).find(fits);
+    ensure(photo, `Add ${item.category ? `a "${item.category}" ` : 'a '}photo before marking "${item.label}" done.`);
+    ensure(fits(photo), `"${item.label}" needs a photo categorised "${item.category}".`);
     ensure(
       !job.checklist.some((other) => other.evidenceId === photo.id),
       'That photo is already attached to another item.',
@@ -400,6 +402,7 @@ export function closeJob(data: AppData, actor: User, command: Of<'closeJob'>): v
     variance: shortfalls(data, job).join('; ') || undefined,
   };
   job.stage = 'completed';
+  job.closedAt = data.now;
   log(data, actor, `Closed ${job.number}`, job.id);
   if (job.servicePrice?.complimentary) {
     // Nothing is billed, so there is no invoice step: the job is finished.

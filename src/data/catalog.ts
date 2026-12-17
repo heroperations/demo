@@ -1,5 +1,11 @@
 import { defaultPermissions } from '../domain/permissions';
-import { CONSTRUCTION_TEMPLATE, HOA_SNOW_TEMPLATE, STANDARD_SERVICE_TEMPLATE } from '../domain/services';
+import {
+  CONSTRUCTION_TEMPLATE,
+  HOA_LANDSCAPE_TEMPLATE,
+  HOA_SNOW_TEMPLATE,
+  HOA_YARD_TEMPLATE,
+  STANDARD_SERVICE_TEMPLATE,
+} from '../domain/services';
 import type {
   Community,
   Company,
@@ -24,6 +30,8 @@ export const SERVICE_IDS = {
   excavation: 'svc-excavation',
   driveway: 'svc-driveway-clearing',
   snow: 'svc-snow-clearing',
+  landscape: 'svc-landscaping',
+  yard: 'svc-yard-maintenance',
 } as const;
 
 export const SERVICES: Service[] = [
@@ -39,19 +47,48 @@ export const SERVICES: Service[] = [
 SERVICES.push({
   id: SERVICE_IDS.snow,
   companyId: COMPANY_ID,
-  name: 'Driveway snow clearing',
+  name: 'Driveway clearing (snow)',
   templateId: HOA_SNOW_TEMPLATE.id,
   // A sample figure. The real price is not decided.
   priceCents: 6500,
 });
 
-export const TEMPLATES: WorkflowTemplate[] = [CONSTRUCTION_TEMPLATE, STANDARD_SERVICE_TEMPLATE, HOA_SNOW_TEMPLATE];
+// Invented sample prices for the demonstration. None is a decision.
+SERVICES.push(
+  {
+    id: SERVICE_IDS.landscape,
+    companyId: COMPANY_ID,
+    name: 'Landscaping visit',
+    templateId: HOA_LANDSCAPE_TEMPLATE.id,
+    priceCents: 8500,
+  },
+  {
+    id: SERVICE_IDS.yard,
+    companyId: COMPANY_ID,
+    name: 'Yard maintenance',
+    templateId: HOA_YARD_TEMPLATE.id,
+    priceCents: 5500,
+  },
+);
+
+export const TEMPLATES: WorkflowTemplate[] = [
+  CONSTRUCTION_TEMPLATE,
+  STANDARD_SERVICE_TEMPLATE,
+  HOA_SNOW_TEMPLATE,
+  HOA_LANDSCAPE_TEMPLATE,
+  HOA_YARD_TEMPLATE,
+];
 
 /** All names, streets and phone digits below are invented. */
 export const COMMUNITY_ID = 'comm-brampton';
 
 export const COMMUNITIES: Community[] = [
-  { id: COMMUNITY_ID, name: 'Brampton Municipal HOA', customerId: 'brampton', serviceIds: [SERVICE_IDS.snow] },
+  {
+    id: COMMUNITY_ID,
+    name: 'Brampton Municipal HOA',
+    customerId: 'brampton',
+    serviceIds: [SERVICE_IDS.snow, SERVICE_IDS.landscape, SERVICE_IDS.yard],
+  },
 ];
 
 const household = (id: string, name: string, address: string, phonePrefix: string): Household => ({

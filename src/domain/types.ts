@@ -56,6 +56,8 @@ export interface ChecklistTemplateItem {
   label: string;
   required: boolean;
   kind: 'task' | 'evidence';
+  /** For a photo item: the only photo category it accepts. */
+  category?: EvidenceCategory;
 }
 
 export interface ChecklistItem extends ChecklistTemplateItem {
@@ -350,6 +352,8 @@ export interface Job {
   reply?: { text: string; byId: string; at: string };
   /** The resident household that ordered this service. */
   householdId?: string;
+  /** When management closed the job (final closure). */
+  closedAt?: string;
   /** Operational issues and incomplete work recorded by the crew, Foreman or management. */
   issues?: JobIssue[];
   /** The configured price of a fixed-price service. A complimentary service is charged nothing. */

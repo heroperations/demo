@@ -11,6 +11,12 @@ export function actualHours(data: AppData, jobId: string, userId?: string): numb
   return Math.round(total * 100) / 100;
 }
 
+/** What a fixed-price visit cost: recorded crew hours at the sample labor rate. Null until hours are recorded. */
+export function serviceCost(data: AppData, job: Job): number | null {
+  const hours = actualHours(data, job.id);
+  return hours > 0 ? Math.round(hours * RATES.laborCentsPerHour) : null;
+}
+
 export interface JobCosts {
   estimatedCents: number;
   estimatedHours: number;

@@ -1,4 +1,5 @@
 import type { Job } from '../../domain/types';
+import { BeforeAfterPhotos, ComplimentaryCost } from '../../features/hoa/BeforeAfter';
 import { ServicePlan } from '../../features/hoa/ServicePlan';
 import { useHerOpsStore } from '../../stores/useHerOpsStore';
 
@@ -25,6 +26,8 @@ export const ServiceDoneStep: React.FC<{ job: Job }> = ({ job }) => (
         {job.number} was closed at no charge, so there is no invoice. The resident can request the service again at the
         standard price.
       </p>
+      <ComplimentaryCost job={job} />
+      <BeforeAfterPhotos job={job} />
     </Step>
   </JobFrame>
 );

@@ -8,6 +8,7 @@ import { templateOf } from '../../domain/services';
 import { awaitingCustomer, STAGE_INFO, stageIndex } from '../../domain/stages';
 import type { Job } from '../../domain/types';
 import { useActorId, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
+import { BeforeAfterPhotos, ComplimentaryDone } from '../hoa/BeforeAfter';
 import { ServicePlan } from '../hoa/ServicePlan';
 import InvoiceView from '../invoicing/InvoiceView';
 import { NeedsRole, Page, Panel, StageBadge } from '../shell/Common';
@@ -98,12 +99,19 @@ const StagePanel: React.FC<{ job: Job }> = ({ job }) => {
     case 'completed':
       return <PrepareInvoice job={job} />;
     default:
-      if (invoice) return <InvoiceView invoice={invoice} action={job.stage === 'invoiced'} />;
-      return job.servicePrice?.complimentary ? (
-        <Panel title="Complimentary service complete" testId="complimentary">
-          <p>Closed at no charge, so there is no invoice.</p>
-        </Panel>
-      ) : null;
+      if (invoice) {
+        return (
+          <>
+            {job.householdId && (
+              <Panel title="Before and after">
+                <BeforeAfterPhotos job={job} />
+              </Panel>
+            )}
+            <InvoiceView invoice={invoice} action={job.stage === 'invoiced'} />
+          </>
+        );
+      }
+      return job.servicePrice?.complimentary ? <ComplimentaryDone job={job} /> : null;
   }
 };
 

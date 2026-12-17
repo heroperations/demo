@@ -119,14 +119,37 @@ export function simulateCrew(data: AppData, jobId: string = SCENARIO_JOB_ID): Ap
     const needsPhoto =
       left.some((i) => i.kind === 'evidence') &&
       unlinkedEvidence(open).length < left.filter((i) => i.kind === 'evidence').length;
-    next = tryGroup(next, [
-      ...(needsPhoto ? [{ actorId: lead, command: sitePhoto(jobId) }] : []),
-      ...checklistSteps(
-        jobId,
-        lead,
-        left.map((i) => i.id),
-      ),
-    ]);
+    const categorised = left.some((i) => i.kind === 'evidence' && i.category);
+    next = tryGroup(
+      next,
+      categorised
+        ? // Each photo item gets a photo of the category it asks for, taken just before it is ticked.
+          left.flatMap((item): Step[] => [
+            ...(item.kind === 'evidence' && item.category
+              ? [
+                  {
+                    actorId: lead,
+                    command: {
+                      type: 'addEvidence',
+                      jobId,
+                      label: item.label,
+                      image: item.category === 'Before' ? 'site' : 'grade',
+                      category: item.category,
+                    } as Command,
+                  },
+                ]
+              : []),
+            ...checklistSteps(jobId, lead, [item.id]),
+          ])
+        : [
+            ...(needsPhoto ? [{ actorId: lead, command: sitePhoto(jobId) }] : []),
+            ...checklistSteps(
+              jobId,
+              lead,
+              left.map((i) => i.id),
+            ),
+          ],
+    );
   }
 
   const done = next.jobs.find((j) => j.id === jobId)!;

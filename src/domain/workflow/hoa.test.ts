@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { COMMUNITY_ID, PERSONA, SERVICE_IDS } from '../../data/catalog';
 import { createSeed } from '../../data/seed';
+import { campaignStats } from '../campaign';
+import { serviceCost } from '../reports';
 import type { AppData, Command, ResidentCommand } from '../types';
 import { viewFor } from '../visibility';
 
@@ -210,5 +212,125 @@ describe('service rules', () => {
     expect(jobsOf(viewFor(paid, 'foreman'))[1].servicePrice?.cents).toBe(0);
     expect(viewFor(paid, 'foreman').services.every((item) => !item.priceCents)).toBe(true);
     expect(jobsOf(viewFor(paid, 'accounting'))[1].servicePrice?.cents).toBe(6500);
+  });
+});
+
+const requestOf = (serviceId: string, householdId = 'hh-1'): ResidentCommand => ({
+  type: 'requestService',
+  householdId,
+  serviceId,
+});
+
+/** Dispatches a household's open job to the crew and leaves it in progress with one hour recorded. */
+function startWork(start: AppData, jobId: string): AppData {
+  const date = start.now.slice(0, 10);
+  let data = ok(start, owner, { type: 'schedule', jobId, date, startTime: '06:00', truckCount: 0 });
+  data = ok(data, owner, {
+    type: 'dispatch',
+    jobId,
+    foremanId: foreman,
+    employeeIds: [employee],
+    truckIds: [],
+    driverIds: [],
+    equipmentIds: [],
+  });
+  data = ok(data, employee, { type: 'clockIn', jobId });
+  return ok(advanceClock(data, 120), employee, { type: 'clockOut', jobId });
+}
+
+describe('residential service catalog', () => {
+  it('offers driveway clearing, landscaping and yard maintenance at sample prices', () => {
+    const data = createSeed();
+    const offered = data.communities[0].serviceIds.map((id) => data.services.find((s) => s.id === id)!);
+    expect(offered.map((s) => [s.name, s.priceCents])).toEqual([
+      ['Driveway clearing (snow)', 6500],
+      ['Landscaping visit', 8500],
+      ['Yard maintenance', 5500],
+    ]);
+  });
+
+  it.each([SERVICE_IDS.snow, SERVICE_IDS.landscape, SERVICE_IDS.yard])(
+    'gives the one complimentary service to whichever service is asked for first (%s)',
+    (serviceId) => {
+      let data = register(createSeed());
+      data = resident(data, requestOf(serviceId));
+      expect(jobsOf(data)[0].servicePrice).toEqual({ cents: 0, complimentary: true });
+      // Used up for every service, so any other request is paid.
+      const other = [SERVICE_IDS.snow, SERVICE_IDS.landscape, SERVICE_IDS.yard].find((id) => id !== serviceId)!;
+      data = resident(data, requestOf(other));
+      expect(jobsOf(data)[1].servicePrice?.complimentary).toBe(false);
+      expect(residentBlocked(data, requestOf(serviceId))).toMatch(/already have an open request/);
+    },
+  );
+
+  it('prices each paid service from the catalog', () => {
+    let data = register(createSeed());
+    data = resident(data, requestOf(SERVICE_IDS.snow));
+    data = resident(data, requestOf(SERVICE_IDS.landscape));
+    data = resident(data, requestOf(SERVICE_IDS.yard));
+    expect(jobsOf(data).map((job) => job.servicePrice?.cents)).toEqual([0, 8500, 5500]);
+  });
+});
+
+describe('before and after photos', () => {
+  it('accepts a photo item only with a photo of its own category', () => {
+    let data = register(createSeed());
+    data = resident(data, requestOf(SERVICE_IDS.landscape));
+    const jobId = jobsOf(data)[0].id;
+    data = startWork(data, jobId);
+    data = ok(data, employee, { type: 'addEvidence', jobId, label: 'Mid-work', image: 'trench', category: 'Progress' });
+    expect(blocked(data, employee, { type: 'completeChecklistItem', jobId, itemId: 'before' })).toMatch(/Before/);
+    expect(blocked(data, employee, { type: 'completeChecklistItem', jobId, itemId: 'after' })).toMatch(/Finished/);
+    data = ok(data, employee, { type: 'addEvidence', jobId, label: 'Before', image: 'site', category: 'Before' });
+    data = ok(data, employee, { type: 'completeChecklistItem', jobId, itemId: 'before' });
+    const job = data.jobs.find((item) => item.id === jobId)!;
+    const used = job.evidence.find((e) => e.id === job.checklist.find((i) => i.id === 'before')?.evidenceId);
+    expect(used?.category).toBe('Before');
+    // The finished photo cannot be used as the before photo.
+    data = ok(data, employee, { type: 'addEvidence', jobId, label: 'Done', image: 'grade', category: 'Finished' });
+    const finished = data.jobs.find((item) => item.id === jobId)!.evidence.at(-1)!;
+    expect(
+      blocked(data, employee, { type: 'completeChecklistItem', jobId, itemId: 'before', evidenceId: finished.id }),
+    ).toMatch(/already done|categorised/);
+  });
+});
+
+describe('complimentary expense and campaign figures', () => {
+  it('records the cost of a complimentary visit from recorded hours without charging or invoicing', () => {
+    let data = register(createSeed());
+    data = resident(data, requestOf(SERVICE_IDS.snow));
+    const job = jobsOf(data)[0];
+    expect(serviceCost(data, job)).toBeNull();
+    data = serve(data, job.id);
+    const closed = jobsOf(data)[0];
+    // About one recorded hour at the sample labor rate of $78.00.
+    const cost = serviceCost(data, closed)!;
+    expect(cost).toBeGreaterThanOrEqual(7800);
+    expect(cost).toBeLessThan(8400);
+    expect(closed.servicePrice).toEqual({ cents: 0, complimentary: true });
+    expect(invoicesOf(data)).toHaveLength(0);
+    expect(campaignStats(data)).toMatchObject({ complimentaryUsed: 1, costAbsorbedCents: cost, invoicedCents: 0 });
+  });
+
+  it('shows billed revenue and a labelled illustration, with no money for roles that may not see it', () => {
+    let data = register(createSeed());
+    data = resident(data, requestOf(SERVICE_IDS.snow));
+    data = serve(data, jobsOf(data)[0].id);
+    data = resident(data, requestOf(SERVICE_IDS.yard));
+    const stats = campaignStats(data);
+    // Registered households times the average of 65, 85 and 55 dollars.
+    expect(stats.illustrationCents).toBe(Math.round((6500 + 8500 + 5500) / 3) * stats.registered);
+    expect(stats.rows.find((row) => row.id === 'hh-1')).toMatchObject({
+      requests: 2,
+      complimentaryUsed: true,
+      paid: 1,
+      lastService: 'Yard maintenance',
+    });
+    for (const role of ['foreman', 'employee'] as const) {
+      const view = viewFor(data, role);
+      expect(view.jobs.flatMap((job) => (job.servicePrice ? [job.servicePrice.cents] : []))).toEqual([0, 0]);
+      expect(view.services.every((service) => !service.priceCents)).toBe(true);
+      expect(campaignStats(view).illustrationCents).toBe(0);
+    }
   });
 });

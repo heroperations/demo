@@ -6,6 +6,8 @@ import type { Household, Job } from '../../domain/types';
 import { findHousehold } from '../../domain/workflow/resident';
 import { useHerOpsStore } from '../../stores/useHerOpsStore';
 
+import { BeforeAfterPhotos } from './BeforeAfter';
+
 import './portal.css';
 
 const SESSION_KEY = 'herops-resident';
@@ -88,7 +90,7 @@ const Register: React.FC<{ communityId: string; onDone: (household: Household) =
 const Home: React.FC<{ householdId: string; onLeave: () => void }> = ({ householdId, onLeave }) => {
   const data = useHerOpsStore((state) => state.data);
   const runResident = useHerOpsStore((state) => state.runResident);
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ serviceId: string; text: string } | null>(null);
   const household = data.households.find((item) => item.id === householdId)!;
   const community = data.communities.find((item) => item.id === household.communityId)!;
   const jobs = data.jobs.filter((job) => job.householdId === household.id).reverse();
@@ -110,11 +112,14 @@ const Home: React.FC<{ householdId: string; onLeave: () => void }> = ({ househol
                 ? `Standard price: ${money(service.priceCents ?? 0)} (sample price, not decided).`
                 : 'Your first service is complimentary.'}
             </p>
-            {error && <p role="alert">{error}</p>}
+            {problem?.serviceId === serviceId && <p role="alert">{problem.text}</p>}
             <button
               type="button"
               className="portal-button"
-              onClick={() => setError(runResident({ type: 'requestService', householdId: household.id, serviceId }))}
+              onClick={() => {
+                const text = runResident({ type: 'requestService', householdId: household.id, serviceId });
+                setProblem(text ? { serviceId, text } : null);
+              }}
             >
               {jobs.length > 0 ? 'Request again' : 'Request this service'}
             </button>
@@ -136,7 +141,14 @@ const Home: React.FC<{ householdId: string; onLeave: () => void }> = ({ househol
                 <span className="portal-note">
                   {job.servicePrice?.complimentary ? 'Complimentary' : money(job.servicePrice?.cents ?? 0)} · requested{' '}
                   {dateTime(job.request.receivedAt)}
+                  {job.closedAt ? ` · completed ${dateTime(job.closedAt)}` : ''}
+                  {!job.servicePrice?.complimentary && ['invoiced', 'released'].includes(job.stage)
+                    ? job.stage === 'released'
+                      ? ' · invoice sent'
+                      : ' · invoice being prepared'
+                    : ''}
                 </span>
+                <BeforeAfterPhotos job={job} />
               </li>
             ))}
           </ul>
