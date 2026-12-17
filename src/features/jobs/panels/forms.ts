@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { driversFor } from '../../../data/scripts';
 import type { Difficulty, Job } from '../../../domain/types';
 import { dueDate, finishDate, recommend } from '../../../domain/weather';
-import { useHerOpsStore } from '../../../stores/useHerOpsStore';
+import { useData, useHerOpsStore } from '../../../stores/useHerOpsStore';
 import { act } from '../../shell/ui';
 
 export function useInspectionForm(job: Job) {
@@ -65,7 +65,7 @@ export function useScheduleForm(job: Job) {
 }
 
 export function useDispatchForm(job: Job) {
-  const { users, trucks } = useHerOpsStore((state) => state.data);
+  const { users, trucks } = useData();
   const foremen = users.filter((user) => user.role === 'foreman');
   const [foremanId, setForemanId] = useState(foremen[0]?.id ?? '');
   const [employeeIds, setEmployeeIds] = useState(['user-employee', 'user-hale']);

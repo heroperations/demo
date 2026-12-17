@@ -1,14 +1,14 @@
 import { useState } from 'react';
 
 import { money } from '../../domain/format';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useData } from '../../stores/useHerOpsStore';
 import { JobRows, Page, Panel } from '../shell/Common';
 import { customerName } from '../shell/names';
 
 import InvoiceView from './InvoiceView';
 
 const InvoicesPage: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const [selected, setSelected] = useState<string | null>(null);
   const invoice = data.invoices.find((item) => item.id === selected);
   return (

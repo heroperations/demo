@@ -3,13 +3,15 @@ import { useState } from 'react';
 
 import { type Finding, findings, gapsIn } from '../../domain/extract';
 import { money, plural } from '../../domain/format';
+import { can, rolesWith } from '../../domain/permissions';
 import type { Job } from '../../domain/types';
 import { TARGET_TRUCKS, workDaysFor } from '../../domain/weather';
+import { APPROVAL_STEPS } from '../../features/jobs/approvalSteps';
 import { ApprovalStamps } from '../../features/jobs/panels/EstimatePanels';
 import { Unpriced } from '../../features/jobs/panels/RequestPanels';
 import { Facts } from '../../features/shell/Common';
 import { act } from '../../features/shell/ui';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useCan, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { Sheet } from '../MobileScreen';
 import { jobPath } from '../ui';
 
@@ -81,51 +83,55 @@ export const AnalyzedStep: React.FC<{ job: Job }> = ({ job }) => {
 };
 
 export const ApprovalStep: React.FC<{ job: Job }> = ({ job }) => {
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
+  const seesMoney = useCan('data.finance', job.companyId);
   const [comment, setComment] = useState('');
   const [open, setOpen] = useState(false);
-  const step = job.stage === 'estimated' ? 'foreman' : 'owner';
+  const step = APPROVAL_STEPS[job.stage]!;
   const estimate = job.estimate!;
-  const margin = estimate.lines.find((line) => line.key === 'margin')?.amountCents ?? 0;
-  const approve = () =>
-    act(
-      { type: step === 'foreman' ? 'foremanApprove' : 'ownerApprove', jobId: job.id, comment },
-      `Revision ${job.revision} approved.`,
-    );
+  const canAct = can(data, role, step.capability, job.companyId);
+  const canReturn = can(data, role, 'act.returnForRevision', job.companyId);
+  const approve = () => act({ type: step.command, jobId: job.id, comment }, step.done);
+  const waitingRole = rolesWith(data, step.capability, job.companyId)[0] ?? 'owner';
   return (
     <JobFrame
       job={job}
       footer={
-        role === step ? (
+        canAct ? (
           <>
-            <IonButton fill="outline" onClick={() => setOpen(true)}>
-              Return…
-            </IonButton>
+            {canReturn && (
+              <IonButton fill="outline" onClick={() => setOpen(true)}>
+                Return…
+              </IonButton>
+            )}
             <IonButton expand="block" color="success" onClick={approve}>
-              Approve estimate
+              {step.action}
             </IonButton>
           </>
         ) : (
-          <ContinueAs role={step} />
+          <ContinueAs role={waitingRole} />
         )
       }
     >
-      <Step title={step === 'foreman' ? 'Foreman review' : 'Management approval'} testId="approval">
-        <p className="m-total" data-testid="estimate-total">
-          {money(estimate.totalCents)}
-        </p>
+      <Step title={step.title} testId="approval">
+        {seesMoney && (
+          <p className="m-total" data-testid="estimate-total">
+            {money(estimate.totalCents)}
+          </p>
+        )}
         <Facts
           items={[
             ['Work', plural(workDaysFor(estimate.loads, TARGET_TRUCKS), 'day')],
             ['Truck loads', estimate.loads],
-            ['Margin', money(margin)],
+            ['Crew hours', estimate.laborHours],
           ]}
         />
-        <Unpriced job={job} editable={role === 'owner' || role === 'foreman'} />
+        {job.stage === 'pricing' && <Unpriced job={job} />}
         <ApprovalStamps job={job} />
-        {role !== step && <Waiting role={step} />}
+        {!canAct && <Waiting role={waitingRole} />}
       </Step>
-      <Sheet title="Review the estimate" open={open} onClose={() => setOpen(false)}>
+      <Sheet title={step.title} open={open} onClose={() => setOpen(false)}>
         <label className="field">
           Comment (required to return for revision)
           <input type="text" value={comment} onChange={(event) => setComment(event.target.value)} />
@@ -141,14 +147,16 @@ export const ApprovalStep: React.FC<{ job: Job }> = ({ job }) => {
           >
             Return for revision
           </IonButton>
-          <IonButton
-            expand="block"
-            onClick={() => {
-              if (approve()) setOpen(false);
-            }}
-          >
-            Approve with comment
-          </IonButton>
+          {canAct && (
+            <IonButton
+              expand="block"
+              onClick={() => {
+                if (approve()) setOpen(false);
+              }}
+            >
+              {step.action} with comment
+            </IonButton>
+          )}
         </div>
       </Sheet>
     </JobFrame>

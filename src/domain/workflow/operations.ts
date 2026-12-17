@@ -17,8 +17,10 @@ export function schedule(data: AppData, actor: User, command: Of<'schedule'>): v
   const { approvalRequired } = templateOf(data, job);
   ensure(
     !approvalRequired ||
-      (job.ownerApproval?.revision === job.revision && job.foremanApproval?.revision === job.revision),
-    'Scheduling needs both approvals on the current estimate revision.',
+      (job.scopeApproval?.revision === job.revision &&
+        job.pricingApproval?.revision === job.revision &&
+        job.financialApproval?.revision === job.revision),
+    'Scheduling needs the scope, pricing and financial approvals on the current revision.',
   );
   // Weather or availability can move dispatched work, as long as nobody has started. Prices stay approved.
   requireStage(job, 'approved', 'scheduled', 'dispatched');
@@ -76,7 +78,7 @@ export function dispatch(data: AppData, actor: User, command: Of<'dispatch'>): v
   ensure(job.schedule, 'Schedule the job first.');
   const template = templateOf(data, job);
   ensure(
-    !template.approvalRequired || job.ownerApproval?.revision === job.revision,
+    !template.approvalRequired || job.financialApproval?.revision === job.revision,
     'The approved estimate is out of date.',
   );
   ensure(!template.locateRequired || job.locate, 'Confirm the utility locate before anyone is sent to dig.');
@@ -287,9 +289,9 @@ export function prepareInvoice(data: AppData, actor: User, command: Of<'prepareI
   ensure(!existing, `${existing?.number} already exists for ${job.number}.`);
   requireStage(job, 'completed');
   ensure(job.completion && job.estimate, 'Completion must be reviewed before invoicing.');
-  // Margin and contingency are part of the approved price, so they are spread across billable lines.
+  // Contingency is part of the approved price, so it is spread across billable lines.
   const { lines, totalCents } = job.estimate;
-  const overhead = lines.filter((l) => l.key === 'margin' || l.key === 'contingency');
+  const overhead = lines.filter((l) => l.key === 'contingency');
   const billable = lines.filter((l) => !overhead.includes(l));
   const directCents = billable.reduce((sum, l) => sum + l.amountCents, 0);
   let remaining = totalCents;
@@ -310,7 +312,7 @@ export function prepareInvoice(data: AppData, actor: User, command: Of<'prepareI
     preparedAt: data.now,
   });
   job.stage = 'invoiced';
-  log(data, actor, `Prepared a draft invoice for ${job.number}: ${money(totalCents)}`, job.id);
+  log(data, actor, `Prepared a draft invoice for ${job.number}: ${money(totalCents)}`, job.id, true);
 }
 
 export function releaseInvoice(data: AppData, actor: User, command: Of<'releaseInvoice'>): void {

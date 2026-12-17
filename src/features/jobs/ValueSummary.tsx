@@ -5,7 +5,7 @@ import { jobCosts } from '../../domain/reports';
 import { STAGE_INFO, STAGES, stageIndex } from '../../domain/stages';
 import type { Job, Stage } from '../../domain/types';
 import { recommend, STANDBY_CENTS_PER_TRUCK_DAY } from '../../domain/weather';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useData } from '../../stores/useHerOpsStore';
 import { Facts, Panel } from '../shell/Common';
 import { userName } from '../shell/names';
 
@@ -13,8 +13,9 @@ import { userName } from '../shell/names';
 const OFFICE_STEPS: { after: Stage; label: string; minutes: number }[] = [
   { after: 'analyzed', label: 'Check the read request', minutes: 5 },
   { after: 'estimated', label: 'Enter site measurements', minutes: 15 },
-  { after: 'owner_review', label: 'Foreman approval', minutes: 3 },
-  { after: 'approved', label: 'Management approval', minutes: 3 },
+  { after: 'pricing', label: 'Scope approval', minutes: 3 },
+  { after: 'owner_review', label: 'Price review', minutes: 3 },
+  { after: 'approved', label: 'Financial approval', minutes: 3 },
   { after: 'scheduled', label: 'Choose date and trucks', minutes: 5 },
   { after: 'dispatched', label: 'Assign crew and drivers', minutes: 8 },
   { after: 'completed', label: 'Review completed work', minutes: 10 },
@@ -27,7 +28,7 @@ const useAssumptions = create(() => ({ minutes: OFFICE_STEPS.map((step) => step.
 
 /** The business case for one job: time, money protected and who signed. */
 const ValueSummary: React.FC<{ job: Job }> = ({ job }) => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const { minutes, today } = useAssumptions();
   const setMinutes = (next: number[]) => useAssumptions.setState({ minutes: next });
   const total = minutes.reduce((sum, value) => sum + (value || 0), 0);
@@ -86,12 +87,14 @@ const ValueSummary: React.FC<{ job: Job }> = ({ job }) => {
           ['Current step', `${STAGE_INFO[job.stage].label} (${stageIndex(job.stage) + 1} of ${STAGES.length})`],
           [
             'Approved by',
-            job.ownerApproval
-              ? `${userName(data, job.foremanApproval!.byId)}, then ${userName(data, job.ownerApproval.byId)}`
+            job.financialApproval
+              ? [job.scopeApproval, job.pricingApproval, job.financialApproval]
+                  .map((approval) => userName(data, approval!.byId))
+                  .join(', then ')
               : 'Not yet',
           ],
           [
-            'Margin and contingency',
+            'Contingency',
             costs ? (costs.profitCents === null ? 'Unknown' : money(costs.profitCents)) : 'After field work',
           ],
           [

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { day, money, plural } from '../../../domain/format';
 import type { Job } from '../../../domain/types';
 import { EARLIEST_START, forecast, isStormDay, TRIPS_PER_TRUCK_PER_DAY } from '../../../domain/weather';
-import { useHerOpsStore } from '../../../stores/useHerOpsStore';
+import { useCan, useData, useHerOpsStore } from '../../../stores/useHerOpsStore';
 import { Facts, NeedsRole, Panel } from '../../shell/Common';
 import { userName } from '../../shell/names';
 import { act } from '../../shell/ui';
@@ -31,8 +31,9 @@ export const Forecast: React.FC = () => {
 };
 
 export const SchedulePanel: React.FC<{ job: Job; primary: boolean }> = ({ job, primary }) => {
+  const seesMoney = useCan('data.finance', job.companyId);
   const role = useHerOpsStore((state) => state.role);
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const { users, trucks } = data;
   const setWeatherRisk = useHerOpsStore((state) => state.setWeatherRisk);
   const estimate = job.estimate!;
@@ -48,7 +49,7 @@ export const SchedulePanel: React.FC<{ job: Job; primary: boolean }> = ({ job, p
         </strong>
         <span>
           {advice.delayDays > 0
-            ? `${day(EARLIEST_START)} is forecast for storms. Waiting ${plural(advice.delayDays, 'day')} avoids about ${money(advice.avoidedStandbyCents)} of trucks standing by (illustrative).`
+            ? `${day(EARLIEST_START)} is forecast for storms. Waiting ${plural(advice.delayDays, 'day')} avoids ${seesMoney ? `about ${money(advice.avoidedStandbyCents)} of ` : ''}trucks standing by${seesMoney ? ' (illustrative)' : ''}.`
             : `Dry forecast. ${estimate.loads} loads at ${TRIPS_PER_TRUCK_PER_DAY} trips per truck per day.`}
         </span>
         <span>
@@ -176,7 +177,7 @@ export const LocateCheck: React.FC<{ job: Job }> = ({ job }) => {
 
 export const DispatchPanel: React.FC<{ job: Job }> = ({ job }) => {
   const role = useHerOpsStore((state) => state.role);
-  const { trucks, equipment } = useHerOpsStore((state) => state.data);
+  const { trucks, equipment } = useData();
   const form = useDispatchForm(job);
   const { foremen, foremanId, setForemanId, employeeIds, setEmployeeIds, truckIds, driverIds, equipmentIds } = form;
 

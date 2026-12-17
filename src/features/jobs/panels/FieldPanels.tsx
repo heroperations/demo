@@ -5,7 +5,7 @@ import { PERSONA } from '../../../data/catalog';
 import { dateTime, hoursBetween, money } from '../../../domain/format';
 import { actualHours, jobCosts } from '../../../domain/reports';
 import type { Job } from '../../../domain/types';
-import { useActorId, useHerOpsStore } from '../../../stores/useHerOpsStore';
+import { useActorId, useCan, useData, useHerOpsStore } from '../../../stores/useHerOpsStore';
 import { Facts, NeedsRole, Panel } from '../../shell/Common';
 import { userName } from '../../shell/names';
 import { act } from '../../shell/ui';
@@ -14,7 +14,7 @@ import { EvidenceList, EvidencePicker } from './InspectionPanel';
 import { Shortfalls } from './Shortfalls';
 
 export const TimeEntries: React.FC<{ job: Job; userId?: string }> = ({ job, userId }) => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const entries = data.timeEntries.filter((e) => e.jobId === job.id && (!userId || e.userId === userId));
   if (entries.length === 0) return <p className="muted">No time recorded yet.</p>;
   return (
@@ -91,7 +91,7 @@ export const ProgressForm: React.FC<{ job: Job; note: string; setNote: (note: st
 };
 
 const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const me = useActorId();
   const setEmployee = useHerOpsStore((state) => state.setEmployee);
   const crew = job.dispatch?.employeeIds ?? [];
@@ -162,7 +162,7 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
 };
 
 export const ForemanCrewTime: React.FC<{ job: Job }> = ({ job }) => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const crew = job.dispatch?.employeeIds ?? [];
   const [userId, setUserId] = useState(crew.find((id) => id !== PERSONA.employee) ?? crew[0] ?? '');
   const [hours, setHours] = useState('8');
@@ -205,7 +205,7 @@ export const ForemanCrewTime: React.FC<{ job: Job }> = ({ job }) => {
 
 export const FieldPanel: React.FC<{ job: Job }> = ({ job }) => {
   const role = useHerOpsStore((state) => state.role);
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const [reason, setReason] = useState('');
   return (
     <Panel title="Field execution" action testId="field">
@@ -247,7 +247,8 @@ export const FieldPanel: React.FC<{ job: Job }> = ({ job }) => {
 };
 
 export const CostComparison: React.FC<{ job: Job }> = ({ job }) => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
+  const seesMoney = useCan('data.finance', job.companyId);
   const costs = jobCosts(data, job);
   if (!costs) return null;
   const known = (cents: number | null) => (cents === null ? 'Unknown' : money(cents));
@@ -257,19 +258,25 @@ export const CostComparison: React.FC<{ job: Job }> = ({ job }) => {
         items={[
           ['Estimated hours', costs.estimatedHours],
           ['Recorded hours', costs.actualHours],
-          ['Approved price', money(costs.estimatedCents)],
-          ['Cost, recorded plus assumed', known(costs.actualCents)],
-          ['Margin and contingency left', known(costs.profitCents)],
+          ...(seesMoney
+            ? ([
+                ['Approved price', money(costs.estimatedCents)],
+                ['Cost, recorded plus assumed', known(costs.actualCents)],
+                ['Contingency left', known(costs.profitCents)],
+              ] as [string, string][])
+            : []),
           ['Loads recorded', `${job.actualLoads ?? 0} of ${job.estimate?.loads}`],
         ]}
       />
       {job.completion?.override && (
         <p className="warning">Shortfall accepted by the Owner: {job.completion.override}</p>
       )}
-      <p className="hint">
-        Hours and loads come from field records. Equipment, materials and mobilization ({money(costs.assumedCents)}) are
-        not recorded and are assumed from the estimate.
-      </p>
+      {seesMoney && (
+        <p className="hint">
+          Hours and loads come from field records. Equipment, materials and mobilization ({money(costs.assumedCents)})
+          are not recorded and are assumed from the estimate.
+        </p>
+      )}
     </>
   );
 };

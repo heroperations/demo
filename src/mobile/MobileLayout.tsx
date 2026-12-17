@@ -14,7 +14,7 @@ import Icon from '../features/shell/Icon';
 import { MODULES } from '../features/shell/modules';
 import { userName } from '../features/shell/names';
 import { clearNotice, clearOldNotice } from '../features/shell/ui';
-import { useActorId, useHerOpsStore } from '../stores/useHerOpsStore';
+import { useActorId, useData, useHerOpsStore } from '../stores/useHerOpsStore';
 
 import HomeScreen from './Home';
 import { MobileScreen } from './MobileScreen';
@@ -38,7 +38,7 @@ const TABS: Record<Role, ModuleKey[]> = {
 /** An existing page inside the phone frame, limited to the roles that may see it. */
 const ModuleScreen: React.FC<{ module: ModuleKey; page: React.FC }> = ({ module, page: Content }) => {
   const role = useHerOpsStore((state) => state.role);
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const item = MODULES.find((entry) => entry.key === module)!;
   return (
     <IonPage>
@@ -62,7 +62,7 @@ const ModuleScreen: React.FC<{ module: ModuleKey; page: React.FC }> = ({ module,
 
 const MoreScreen: React.FC = () => {
   const role = useHerOpsStore((state) => state.role);
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const items = MODULES.filter((item) => canSee(data, role, item.key) && !TABS[role].includes(item.key));
   return (
     <IonPage>
@@ -90,7 +90,7 @@ const MoreScreen: React.FC = () => {
 
 /** Demonstration controls that have no place on a working screen. */
 const PhoneDemoControls: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
   const me = useActorId();
   const setEmployee = useHerOpsStore((state) => state.setEmployee);

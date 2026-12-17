@@ -65,8 +65,8 @@ const jobSchema = z.looseObject({
   estimate: z
     .looseObject({ totalCents: z.number(), lines: z.array(z.looseObject({ amountCents: z.number() })) })
     .optional(),
-  foremanApproval: approval.optional(),
-  ownerApproval: approval.optional(),
+  scopeApproval: approval.optional(),
+  financialApproval: approval.optional(),
   evidence: z.array(z.looseObject({ id: z.string() })),
   progress: z.number(),
   progressNotes: z.array(z.looseObject({ note: z.string() })),

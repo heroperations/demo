@@ -85,13 +85,20 @@ test('the excavation job runs from request to released invoice on phone screens'
   await screen(page).getByLabel('Length (ft)').fill('120');
   await action(page, 'Save inspection and estimate').click();
 
-  await ready(page, 'Approve estimate');
+  // The Foreman approves the scope and sees no price.
+  await ready(page, 'Approve scope');
   await short(page);
+  await expect(screen(page).getByTestId('estimate-total')).toHaveCount(0);
+  await action(page, 'Approve scope').click();
+  await ready(page, 'Continue as Estimator');
+  await action(page, 'Continue as Estimator').click();
+  await ready(page, 'Submit price');
   const total = await screen(page).getByTestId('estimate-total').innerText();
-  await action(page, 'Approve estimate').click();
+  await action(page, 'Submit price').click();
+  await ready(page, 'Continue as Owner / Manager');
   await action(page, 'Continue as Owner / Manager').click();
-  await ready(page, 'Approve estimate');
-  await action(page, 'Approve estimate').click();
+  await ready(page, 'Approve price');
+  await action(page, 'Approve price').click();
 
   await ready(page, 'Record acceptance');
   await short(page);

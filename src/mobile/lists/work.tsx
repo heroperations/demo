@@ -11,13 +11,13 @@ import { Forecast } from '../../features/jobs/panels/SchedulePanels';
 import { StageBadge } from '../../features/shell/Common';
 import { customerName, userName } from '../../features/shell/names';
 import { notify } from '../../features/shell/ui';
-import { useActorId, useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useActorId, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { jobPath } from '../ui';
 
 import { Group, JobList, ListPage, Row } from './common';
 
 export const PhoneJobs: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
   const me = useActorId();
   const [stage, setStage] = useState('all');
@@ -53,7 +53,7 @@ export const PhoneJobs: React.FC = () => {
 };
 
 export const PhoneInbox: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const simulateRequest = useHerOpsStore((state) => state.simulateRequest);
   const requests = [...data.jobs].sort((a, b) => b.request.receivedAt.localeCompare(a.request.receivedAt));
   return (
@@ -86,7 +86,7 @@ export const PhoneInbox: React.FC = () => {
 };
 
 export const PhoneEstimates: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
   const me = useActorId();
   const jobs = visibleJobs(data.jobs, me, role).filter((job) => job.estimate);
@@ -108,13 +108,13 @@ export const PhoneEstimates: React.FC = () => {
 };
 
 export const PhoneApprovals: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
   const history = data.jobs
     .flatMap((job) =>
       [
-        job.foremanApproval && { job, kind: 'Foreman', ...job.foremanApproval },
-        job.ownerApproval && { job, kind: 'Management', ...job.ownerApproval },
+        job.scopeApproval && { job, kind: 'Foreman', ...job.scopeApproval },
+        job.financialApproval && { job, kind: 'Management', ...job.financialApproval },
       ].filter((item) => item !== undefined),
     )
     .sort((a, b) => b.at.localeCompare(a.at));
@@ -148,7 +148,7 @@ export const PhoneApprovals: React.FC = () => {
 
 /** A day-by-day list; the desktop board is a wide table. */
 export const PhoneSchedule: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
   const me = useActorId();
   const jobs = visibleJobs(data.jobs, me, role);

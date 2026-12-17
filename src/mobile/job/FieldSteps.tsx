@@ -11,7 +11,7 @@ import { EvidenceList } from '../../features/jobs/panels/InspectionPanel';
 import { Shortfalls } from '../../features/jobs/panels/Shortfalls';
 import { Facts } from '../../features/shell/Common';
 import { act } from '../../features/shell/ui';
-import { useActorId, useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useActorId, useCan, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { Sheet } from '../MobileScreen';
 import { openDemoSheet } from '../ui';
 
@@ -19,7 +19,7 @@ import { JobFrame } from './JobFrame';
 import { ContinueAs, Step, Waiting } from './common';
 
 const EmployeeStep: React.FC<{ job: Job }> = ({ job }) => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const me = useActorId();
   const [note, setNote] = useState('');
   const [open, setOpen] = useState(false);
@@ -103,7 +103,7 @@ const EmployeeStep: React.FC<{ job: Job }> = ({ job }) => {
 /** Dispatched and on-site work. The crew clocks and reports; the office watches. */
 export const FieldStep: React.FC<{ job: Job }> = ({ job }) => {
   const role = useHerOpsStore((state) => state.role);
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const [open, setOpen] = useState(false);
   if (role === 'employee') return <EmployeeStep job={job} />;
   return (
@@ -132,8 +132,9 @@ export const FieldStep: React.FC<{ job: Job }> = ({ job }) => {
 };
 
 export const SubmittedStep: React.FC<{ job: Job }> = ({ job }) => {
+  const seesMoney = useCan('data.finance', job.companyId);
   const role = useHerOpsStore((state) => state.role);
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const [comment, setComment] = useState('');
   const [reason, setReason] = useState('');
   const [sheet, setSheet] = useState<'return' | 'accept' | null>(null);
@@ -182,11 +183,18 @@ export const SubmittedStep: React.FC<{ job: Job }> = ({ job }) => {
             items={[
               ['Hours', `${costs.actualHours} of ${costs.estimatedHours}`],
               ['Loads', `${job.actualLoads ?? 0} of ${job.estimate?.loads}`],
-              ['Margin left', costs.profitCents === null ? 'Unknown' : money(costs.profitCents)],
+              ...(seesMoney
+                ? ([['Contingency left', costs.profitCents === null ? 'Unknown' : money(costs.profitCents)]] as [
+                    string,
+                    string,
+                  ][])
+                : []),
             ]}
           />
         )}
-        {costs && <p className="hint">Margin assumes equipment, materials and mobilization as estimated.</p>}
+        {costs && seesMoney && (
+          <p className="hint">Contingency left assumes equipment, materials and mobilization as estimated.</p>
+        )}
         <EvidenceList job={job} />
         {!short && <Shortfalls job={job} />}
         {!reviewer && <Waiting role="foreman" />}

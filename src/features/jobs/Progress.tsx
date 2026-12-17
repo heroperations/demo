@@ -3,7 +3,7 @@ import type { Stage } from '../../domain/types';
 
 const PHASES: { label: string; stages: Stage[] }[] = [
   { label: 'Request', stages: ['received', 'analyzed'] },
-  { label: 'Price', stages: ['estimated', 'owner_review'] },
+  { label: 'Price', stages: ['estimated', 'pricing', 'owner_review'] },
   { label: 'Plan', stages: ['approved', 'scheduled'] },
   { label: 'Field', stages: ['dispatched', 'in_progress', 'submitted'] },
   { label: 'Bill', stages: ['completed', 'invoiced', 'released'] },

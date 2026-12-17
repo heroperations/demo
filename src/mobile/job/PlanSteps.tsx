@@ -10,7 +10,7 @@ import { Checks, Forecast, LocateCheck } from '../../features/jobs/panels/Schedu
 import { decide } from '../../features/jobs/panels/customer';
 import { useDispatchForm, useScheduleForm } from '../../features/jobs/panels/forms';
 import { userName } from '../../features/shell/names';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useCan, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { Sheet } from '../MobileScreen';
 
 import { JobFrame } from './JobFrame';
@@ -67,6 +67,7 @@ export const ApprovedStep: React.FC<{ job: Job }> = ({ job }) =>
   awaitingCustomer(job) ? <AcceptStep job={job} /> : <ScheduleStep job={job} />;
 
 const ScheduleStep: React.FC<{ job: Job }> = ({ job }) => {
+  const seesMoney = useCan('data.finance', job.companyId);
   const role = useHerOpsStore((state) => state.role);
   const trucks = useHerOpsStore((state) => state.data.trucks);
   const setWeatherRisk = useHerOpsStore((state) => state.setWeatherRisk);
@@ -101,7 +102,7 @@ const ScheduleStep: React.FC<{ job: Job }> = ({ job }) => {
           </strong>
           <span>
             {advice.delayDays > 0
-              ? `${day(EARLIEST_START)} is forecast for storms. Waiting ${plural(advice.delayDays, 'day')} avoids about ${money(advice.avoidedStandbyCents)} of trucks standing by (illustrative).`
+              ? `${day(EARLIEST_START)} is forecast for storms. Waiting ${plural(advice.delayDays, 'day')} avoids ${seesMoney ? `about ${money(advice.avoidedStandbyCents)} of ` : ''}trucks standing by${seesMoney ? ' (illustrative)' : ''}.`
               : `Dry forecast. ${job.estimate!.loads} loads at ${TRIPS_PER_TRUCK_PER_DAY} trips per truck per day.`}
           </span>
         </div>
@@ -146,7 +147,7 @@ type Picker = 'foreman' | 'crew' | 'trucks' | 'equipment';
 
 export const ScheduledStep: React.FC<{ job: Job }> = ({ job }) => {
   const role = useHerOpsStore((state) => state.role);
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const form = useDispatchForm(job);
   const [picker, setPicker] = useState<Picker | null>(null);
   const rows: { key: Picker; label: string; value: string }[] = [

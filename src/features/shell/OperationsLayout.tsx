@@ -21,7 +21,7 @@ import { canSee, type ModuleKey, ROLE_LABEL, rolesForModule } from '../../domain
 import MobileLayout from '../../mobile/MobileLayout';
 import { useIsPhone } from '../../mobile/useIsPhone';
 import { useStorageStatus } from '../../stores/persistence';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import ApprovalsPage from '../approvals/ApprovalsPage';
 import DashboardPage from '../dashboard/pages/DashboardPage';
 import EstimatesPage from '../estimates/EstimatesPage';
@@ -69,7 +69,7 @@ const GROUPS: Partial<Record<ModuleKey, string>> = {
 
 const Gate: React.FC<{ module: ModuleKey }> = ({ module }) => {
   const role = useHerOpsStore((state) => state.role);
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const Content = PAGES[module];
   if (canSee(data, role, module)) return <Content />;
   const label = MODULES.find((item) => item.key === module)!.label;
@@ -85,7 +85,7 @@ const Gate: React.FC<{ module: ModuleKey }> = ({ module }) => {
 
 const DesktopLayout: React.FC = () => {
   const role = useHerOpsStore((state) => state.role);
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const { saveFailed, recovered } = useStorageStatus();
   const notice = useNotice((state) => state.notice);
   const { pathname } = useLocation();

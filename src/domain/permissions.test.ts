@@ -11,19 +11,20 @@ import { apply } from './workflow/apply';
 
 const { owner, estimator, foreman, employee } = PERSONA;
 
-/** Who could run each command before roles became a configurable table. Behavior must not change. */
+/** Who may run each command. The Foreman approves scope and no longer prices; the Estimator prices. */
 const WHO: Record<Command['type'], Role[]> = {
   analyze: ['owner', 'foreman'],
   updateScope: ['owner', 'foreman'],
-  priceScopeLine: ['owner', 'foreman'],
+  priceScopeLine: ['estimator'],
   confirmLocate: ['owner', 'foreman'],
   approveReply: ['owner', 'foreman'],
   saveInspection: ['foreman'],
   addEvidence: ['foreman', 'employee'],
-  foremanApprove: ['foreman'],
-  ownerApprove: ['owner'],
+  approveScope: ['foreman'],
+  submitPricing: ['estimator'],
+  approveFinancial: ['owner'],
   recordCustomerDecision: ['owner'],
-  returnForRevision: ['owner', 'foreman'],
+  returnForRevision: ['owner', 'estimator', 'foreman'],
   schedule: ['owner'],
   dispatch: ['owner'],
   openRevision: ['owner'],
@@ -42,22 +43,34 @@ const WHO: Record<Command['type'], Role[]> = {
 describe('capability permissions', () => {
   const data = createSeed();
 
-  it('grants every command to the same roles as before', () => {
+  it('grants every command to the roles in the approval model', () => {
     for (const [type, roles] of Object.entries(WHO)) {
       const held = ROLES.filter((role) => can(data, role, COMMAND_CAPABILITY[type as Command['type']]));
       expect(held.sort(), type).toEqual([...roles].sort());
     }
   });
 
-  it('gives the Estimator no state changes yet, but the pricing screens', () => {
-    expect(Object.values(COMMAND_CAPABILITY).some((capability) => can(data, 'estimator', capability))).toBe(false);
+  it('lets the Estimator price and return work, and see money, but not approve scope or money', () => {
+    expect(can(data, 'estimator', 'act.price')).toBe(true);
+    expect(can(data, 'estimator', 'data.finance')).toBe(true);
+    expect(can(data, 'estimator', 'act.scopeApprove')).toBe(false);
+    expect(can(data, 'estimator', 'act.financialApprove')).toBe(false);
     expect(canSee(data, 'estimator', 'estimates')).toBe(true);
     expect(canSee(data, 'estimator', 'invoices')).toBe(false);
     expect(rolesForModule(data, 'estimates')).toContain('estimator');
   });
 
+  it('keeps prices and the pricing screens away from the Foreman and the field', () => {
+    for (const role of ['foreman', 'employee'] as const) {
+      expect(can(data, role, 'data.finance'), role).toBe(false);
+      expect(can(data, role, 'act.price'), role).toBe(false);
+      expect(canSee(data, role, 'estimates'), role).toBe(false);
+      expect(canSee(data, role, 'financials'), role).toBe(false);
+    }
+  });
+
   it('rejects an Estimator command with the roles that could run it', () => {
-    const result = apply(buildStage('estimated'), estimator, { type: 'foremanApprove', jobId: ID, comment: 'x' });
+    const result = apply(buildStage('estimated'), estimator, { type: 'approveScope', jobId: ID, comment: 'x' });
     expect(result).toEqual({ ok: false, reason: 'This action needs the Foreman role.' });
   });
 
@@ -94,8 +107,8 @@ describe('workflow templates', () => {
     const job = data.jobs.find((item) => item.id === ID)!;
     Object.assign(job, {
       serviceId,
-      foremanApproval: undefined,
-      ownerApproval: undefined,
+      scopeApproval: undefined,
+      financialApproval: undefined,
       acceptance: undefined,
       locate: undefined,
     });
@@ -113,7 +126,7 @@ describe('workflow templates', () => {
 
   it('still needs every approval for a construction job', () => {
     const result = apply(bare(SERVICE_IDS.excavation), owner, schedule);
-    expect(!result.ok && result.reason).toMatch(/both approvals/);
+    expect(!result.ok && result.reason).toMatch(/scope, pricing and financial/);
   });
 
   it('lets a standard service skip the approval chain and the locate', () => {

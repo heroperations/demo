@@ -76,7 +76,7 @@ export const sitePhoto = (jobId: string): Command => ({
 
 /** The steps that take a job from a new request to a released invoice, using real commands. */
 export function stepsThrough(jobId: string, plan: Plan, target: Stage): Step[] {
-  const { owner, foreman, accounting } = PERSONA;
+  const { owner, estimator, foreman, accounting } = PERSONA;
   const employee = plan.employeeIds[0];
   const estimate = computeEstimate(plan.inspection, EQUIPMENT);
   const stages: [Stage, Step[]][] = [
@@ -86,10 +86,14 @@ export function stepsThrough(jobId: string, plan: Plan, target: Stage): Step[] {
       [{ actorId: foreman, command: { type: 'saveInspection', jobId, inspection: plan.inspection }, waitMinutes: 45 }],
     ],
     [
-      'owner_review',
-      [{ actorId: foreman, command: { type: 'foremanApprove', jobId, comment: 'Quantities match the site.' } }],
+      'pricing',
+      [{ actorId: foreman, command: { type: 'approveScope', jobId, comment: 'Quantities match the site.' } }],
     ],
-    ['approved', [{ actorId: owner, command: { type: 'ownerApprove', jobId, comment: 'Approved to proceed.' } }]],
+    [
+      'owner_review',
+      [{ actorId: estimator, command: { type: 'submitPricing', jobId, comment: 'Rates and quantities checked.' } }],
+    ],
+    ['approved', [{ actorId: owner, command: { type: 'approveFinancial', jobId, comment: 'Approved to proceed.' } }]],
     [
       'scheduled',
       [

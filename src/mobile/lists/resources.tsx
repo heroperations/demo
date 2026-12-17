@@ -8,7 +8,7 @@ import { EROSION_LINE } from '../../domain/scope';
 import type { Job } from '../../domain/types';
 import { Bars } from '../../features/shell/Common';
 import { customerName } from '../../features/shell/names';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useCan, useData } from '../../stores/useHerOpsStore';
 import { jobPath } from '../ui';
 
 import { Group, JobList, ListPage, Row } from './common';
@@ -43,7 +43,8 @@ const JobLinks: React.FC<{ jobs: Job[] }> = ({ jobs }) => (
 );
 
 export const PhoneWorkforce: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
+  const seesMoney = useCan('data.finance');
   return (
     <ListPage title="Workforce">
       {data.users.map((user) => {
@@ -69,7 +70,7 @@ export const PhoneWorkforce: React.FC = () => {
             <p className="muted">
               {user.title}
               {hours > 0
-                ? ` · ${Math.round(hours * 100) / 100} hours logged · ${money(hours * RATES.laborCentsPerHour)} labor (illustrative)`
+                ? ` · ${Math.round(hours * 100) / 100} hours logged${seesMoney ? ` · ${money(hours * RATES.laborCentsPerHour)} labor (illustrative)` : ''}`
                 : ''}
             </p>
             <JobLinks jobs={assigned} />
@@ -81,7 +82,8 @@ export const PhoneWorkforce: React.FC = () => {
 };
 
 export const PhoneEquipment: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
+  const seesMoney = useCan('data.finance');
   const active = data.jobs.filter((job) => ['dispatched', 'in_progress'].includes(job.stage));
   const holding = (id: string) =>
     active.filter((job) => job.dispatch?.equipmentIds.includes(id) || job.dispatch?.truckIds.includes(id));
@@ -97,7 +99,7 @@ export const PhoneEquipment: React.FC = () => {
       name: item.name,
       sub: item.type,
       notes: [
-        `${money(item.hourlyRateCents)} per hour (illustrative)`,
+        ...(seesMoney ? [`${money(item.hourlyRateCents)} per hour (illustrative)`] : []),
         ...item.maintenance.map((record) => `Maintenance ${day(record.date)}: ${record.note}`),
       ],
     })),
@@ -125,7 +127,8 @@ export const PhoneEquipment: React.FC = () => {
 };
 
 export const PhoneSuppliers: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
+  const seesMoney = useCan('data.finance');
   const needs = data.jobs.filter(
     (job) => job.estimate && job.inspection && !['completed', 'invoiced', 'released'].includes(job.stage),
   );
@@ -142,7 +145,7 @@ export const PhoneSuppliers: React.FC = () => {
             .filter((material) => material.supplierId === supplier.id)
             .map((material) => (
               <p key={material.id}>
-                {material.name}: <strong>{money(material.priceCents)}</strong> / {material.unit}
+                {material.name}: {seesMoney ? <strong>{money(material.priceCents)}</strong> : null} / {material.unit}
               </p>
             ))}
         </Expand>
@@ -167,7 +170,7 @@ export const PhoneSuppliers: React.FC = () => {
 };
 
 export const PhoneInvoices: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   return (
     <ListPage title="Invoicing">
       <JobList
@@ -196,7 +199,7 @@ export const PhoneInvoices: React.FC = () => {
 };
 
 export const PhoneFinancials: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const totals = summary(data);
   const rows = finishedJobs(data).map((job) => ({ job, costs: jobCosts(data, job)! }));
   const figures = [

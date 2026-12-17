@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
@@ -15,7 +16,9 @@ import {
 } from '../data/catalog';
 import { SCENARIO_JOB_ID } from '../data/requests';
 import { buildStage, createSeed, deliverScenario, finishShifts } from '../data/seed';
-import type { AppData, Command, Role, Stage } from '../domain/types';
+import { can } from '../domain/permissions';
+import type { AppData, Capability, Command, Role, Stage } from '../domain/types';
+import { viewFor } from '../domain/visibility';
 import { advanceClock, apply, recordDemoEvent } from '../domain/workflow/apply';
 
 import { type Persisted, safeStorage, STORAGE_KEY, STORAGE_VERSION } from './persistence';
@@ -36,6 +39,23 @@ export interface HerOpsState extends Persisted {
 /** The demo person the current role acts as. Only the field role can be switched between people. */
 export const actorId = ({ role, employeeId }: Pick<Persisted, 'role' | 'employeeId'>): string =>
   role === 'employee' ? employeeId : PERSONA[role];
+
+/**
+ * The data the active role may read. Screens use this instead of the raw store data,
+ * so roles without finance access never receive prices, invoices or amounts in the history.
+ */
+export function useData(): AppData {
+  const data = useHerOpsStore((state) => state.data);
+  const role = useHerOpsStore((state) => state.role);
+  return useMemo(() => viewFor(data, role), [data, role]);
+}
+
+/** Whether the active role holds a capability in the given company (default: the active company). */
+export function useCan(capability: Capability, companyId?: string): boolean {
+  const data = useHerOpsStore((state) => state.data);
+  const role = useHerOpsStore((state) => state.role);
+  return can(data, role, capability, companyId);
+}
 
 export const useActorId = (): string => useHerOpsStore(actorId);
 

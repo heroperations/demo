@@ -5,13 +5,13 @@ import { dateTime, money } from '../../../domain/format';
 import { visibleJobs } from '../../../domain/permissions';
 import { alerts, summary } from '../../../domain/reports';
 import { STAGE_INFO } from '../../../domain/stages';
-import { useActorId, useHerOpsStore } from '../../../stores/useHerOpsStore';
+import { useActorId, useData, useHerOpsStore } from '../../../stores/useHerOpsStore';
 import ValueSummary from '../../jobs/ValueSummary';
 import { Bars, JobRows, Page, Panel, Stat } from '../../shell/Common';
 import { userName } from '../../shell/names';
 
 const OwnerDashboard: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const totals = summary(data);
   const story = data.jobs.find((job) => job.id === SCENARIO_JOB_ID);
   const notices = alerts(data);
@@ -86,7 +86,7 @@ const OwnerDashboard: React.FC = () => {
 };
 
 const DashboardPage: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const me = useActorId();
   const role = useHerOpsStore((state) => state.role);
   if (role === 'owner') return <OwnerDashboard />;

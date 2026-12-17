@@ -2,12 +2,12 @@ import { useState } from 'react';
 
 import { visibleJobs } from '../../domain/permissions';
 import { STAGE_INFO, STAGES } from '../../domain/stages';
-import { useActorId, useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useActorId, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { JobRows, Page, Panel } from '../shell/Common';
 import { customerName } from '../shell/names';
 
 const JobsPage: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
   const [stage, setStage] = useState('all');
   const [search, setSearch] = useState('');

@@ -3,18 +3,26 @@ import { useState } from 'react';
 
 import { RATES } from '../../../domain/estimate';
 import { dateTime, money } from '../../../domain/format';
+import { can, rolesWith } from '../../../domain/permissions';
 import type { Approval, Job } from '../../../domain/types';
-import { useHerOpsStore } from '../../../stores/useHerOpsStore';
+import { useCan, useData, useHerOpsStore } from '../../../stores/useHerOpsStore';
 import { Facts, NeedsRole, Panel } from '../../shell/Common';
 import { userName } from '../../shell/names';
 import { act } from '../../shell/ui';
+import { APPROVAL_STEPS } from '../approvalSteps';
+
+import { Unpriced } from './RequestPanels';
 
 export const EstimateView: React.FC<{ job: Job }> = ({ job }) => {
+  const seesMoney = useCan('data.finance', job.companyId);
   const estimate = job.estimate;
   if (!estimate || !job.inspection) return null;
   const { lengthFt, widthFt, depthFt } = job.inspection;
   return (
-    <Panel title={`Estimate · revision ${job.revision}`} testId="estimate">
+    <Panel
+      title={seesMoney ? `Estimate · revision ${job.revision}` : `Quantities · revision ${job.revision}`}
+      testId="estimate"
+    >
       <Facts
         items={[
           ['Dimensions', `${lengthFt} × ${widthFt} × ${depthFt} ft`],
@@ -25,36 +33,40 @@ export const EstimateView: React.FC<{ job: Job }> = ({ job }) => {
           ['Labor', `${estimate.laborHours} hours`],
         ]}
       />
-      <table className="lines">
-        <tbody>
-          {estimate.lines.map((line, index) => (
-            <tr key={`${line.key}-${index}`}>
-              <td>
-                {line.label}
-                <span className="muted">{line.detail}</span>
-              </td>
-              <td>{money(line.amountCents)}</td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td>Total estimate</td>
-            <td data-testid="estimate-total">{money(estimate.totalCents)}</td>
-          </tr>
-        </tfoot>
-      </table>
-      <p className="hint">
-        Fixed rules with demonstration rates, not production pricing. Volume is length × width × depth ÷ 27. Spoil
-        swells {Math.round((RATES.swell - 1) * 100)}% when dug. Each truck carries {estimate.truckCapacityYd3} yd³ and
-        loads round up.
-      </p>
+      {seesMoney && (
+        <>
+          <table className="lines">
+            <tbody>
+              {estimate.lines.map((line, index) => (
+                <tr key={`${line.key}-${index}`}>
+                  <td>
+                    {line.label}
+                    <span className="muted">{line.detail}</span>
+                  </td>
+                  <td>{money(line.amountCents)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>Total estimate</td>
+                <td data-testid="estimate-total">{money(estimate.totalCents)}</td>
+              </tr>
+            </tfoot>
+          </table>
+          <p className="hint">
+            Fixed rules with demonstration rates ({estimate.pricingVersion}), not production pricing. Volume is length ×
+            width × depth ÷ 27. Spoil swells {Math.round((RATES.swell - 1) * 100)}% when dug. Each truck carries{' '}
+            {estimate.truckCapacityYd3} yd³ and loads round up.
+          </p>
+        </>
+      )}
     </Panel>
   );
 };
 
 const Stamp: React.FC<{ label: string; approval?: Approval }> = ({ label, approval }) => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   return (
     <li>
       <div className="row">
@@ -72,22 +84,29 @@ const Stamp: React.FC<{ label: string; approval?: Approval }> = ({ label, approv
   );
 };
 
-export const ApprovalStamps: React.FC<{ job: Job }> = ({ job }) => (
-  <ul className="rows">
-    <Stamp label="Foreman approval" approval={job.foremanApproval} />
-    <Stamp label="Management approval" approval={job.ownerApproval} />
-  </ul>
-);
+export const ApprovalStamps: React.FC<{ job: Job }> = ({ job }) => {
+  const seesMoney = useCan('data.finance', job.companyId);
+  return (
+    <ul className="rows">
+      <Stamp label="Scope approval (Foreman)" approval={job.scopeApproval} />
+      {seesMoney && <Stamp label="Pricing (Estimator)" approval={job.pricingApproval} />}
+      {seesMoney && <Stamp label="Financial approval" approval={job.financialApproval} />}
+    </ul>
+  );
+};
 
 export const ApprovalPanel: React.FC<{ job: Job }> = ({ job }) => {
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
   const [comment, setComment] = useState('');
-  const step = job.stage === 'estimated' ? 'foreman' : 'owner';
-  const canAct = role === step;
-  const ownerWaiting = role === 'owner' && step === 'foreman';
+  const step = APPROVAL_STEPS[job.stage];
+  if (!step) return null;
+  const canAct = can(data, role, step.capability, job.companyId);
+  const canReturn = can(data, role, 'act.returnForRevision', job.companyId);
   return (
-    <Panel title={step === 'foreman' ? 'Foreman review' : 'Management approval'} action testId="approval">
+    <Panel title={step.title} action testId="approval">
       <ApprovalStamps job={job} />
+      {job.stage === 'pricing' && <Unpriced job={job} />}
       {canAct ? (
         <>
           <div className="fields" style={{ marginTop: 12 }}>
@@ -97,36 +116,25 @@ export const ApprovalPanel: React.FC<{ job: Job }> = ({ job }) => {
             </label>
           </div>
           <div className="buttons pinned">
-            <IonButton
-              color="success"
-              onClick={() =>
-                act(
-                  { type: step === 'foreman' ? 'foremanApprove' : 'ownerApprove', jobId: job.id, comment },
-                  `Revision ${job.revision} approved.`,
-                )
-              }
-            >
-              Approve estimate
+            <IonButton color="success" onClick={() => act({ type: step.command, jobId: job.id, comment }, step.done)}>
+              {step.action}
             </IonButton>
-            <IonButton
-              color="danger"
-              fill="outline"
-              onClick={() => act({ type: 'returnForRevision', jobId: job.id, comment }, 'Returned for revision.')}
-            >
-              Return for revision
-            </IonButton>
+            {canReturn && (
+              <IonButton
+                color="danger"
+                fill="outline"
+                onClick={() => act({ type: 'returnForRevision', jobId: job.id, comment }, 'Returned for revision.')}
+              >
+                Return for revision
+              </IonButton>
+            )}
           </div>
-        </>
-      ) : ownerWaiting ? (
-        <>
-          <div className="buttons" style={{ marginTop: 12 }}>
-            <IonButton disabled>Approve estimate</IonButton>
-          </div>
-          <p className="hint">The Foreman must approve the current revision before management can.</p>
-          <NeedsRole roles={['foreman']} what="The first approval" />
         </>
       ) : (
-        <NeedsRole roles={[step]} what="This approval" />
+        <>
+          <p className="hint">{step.waitingFor}</p>
+          <NeedsRole roles={rolesWith(data, step.capability, job.companyId)} what="This step" />
+        </>
       )}
     </Panel>
   );

@@ -17,7 +17,7 @@ import { SchedulePanel } from '../../features/jobs/panels/SchedulePanels';
 import { Panel } from '../../features/shell/Common';
 import { userName } from '../../features/shell/names';
 import { act } from '../../features/shell/ui';
-import { useActorId, useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useActorId, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { MobileScreen } from '../MobileScreen';
 import { jobPath } from '../ui';
 
@@ -45,7 +45,7 @@ const Revision: React.FC<{ job: Job }> = ({ job }) => {
 };
 
 const Body: React.FC<{ job: Job; section: SectionKey }> = ({ job, section }) => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
   const me = useActorId();
   const router = useIonRouter();
@@ -123,7 +123,7 @@ const Body: React.FC<{ job: Job; section: SectionKey }> = ({ job, section }) => 
 const Section: React.FC<{ job: Job }> = ({ job }) => {
   const { section = '' } = useParams();
   const role = useHerOpsStore((state) => state.role);
-  const hasInvoice = useHerOpsStore((state) => state.data.invoices.some((item) => item.jobId === job.id));
+  const hasInvoice = useData().invoices.some((item) => item.jobId === job.id);
   const match = sectionsFor(job, role, hasInvoice).find((item) => item.key === section);
   return (
     <MobileScreen title={match?.label ?? job.number} back={jobPath(job.id)}>

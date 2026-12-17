@@ -1,5 +1,6 @@
 import { computeEstimate, validateDimensions } from '../estimate';
 import { money } from '../format';
+import { can } from '../permissions';
 import { EROSION_LINE, missingCoreLines, unpricedLines } from '../scope';
 import { stageIndex } from '../stages';
 import type { AppData, Command, Inspection, Job, User } from '../types';
@@ -20,22 +21,27 @@ function requireEditable(job: Job): void {
   );
 }
 
-/** A material change produces a new revision and withdraws every approval and the schedule. */
-function reviseEstimate(data: AppData, job: Job, actor: User, reason: string): void {
+/**
+ * A material change produces a new revision and withdraws the approvals that depended on it and the schedule.
+ * A change that only moves the price keeps the Foreman's scope approval and returns the job to pricing.
+ */
+function reviseEstimate(data: AppData, job: Job, actor: User, reason: string, priceOnly = false): void {
   if (job.inspection) {
     // A priced line that was removed from the scope is no longer charged.
     job.extras = job.extras?.filter((item) => job.scope.includes(item.line));
     const erosion = job.scope.includes(EROSION_LINE);
     job.estimate = computeEstimate(job.inspection, data.equipment, job.extras, erosion);
   }
-  const hadApproval = Boolean(job.foremanApproval || job.ownerApproval || job.schedule);
+  const hadApproval = Boolean(job.scopeApproval || job.pricingApproval || job.financialApproval || job.schedule);
+  const keepScope = priceOnly && job.scopeApproval;
   job.revision += 1;
-  job.foremanApproval = undefined;
-  job.ownerApproval = undefined;
+  job.scopeApproval = keepScope ? { ...keepScope, revision: job.revision } : undefined;
+  job.pricingApproval = undefined;
+  job.financialApproval = undefined;
   job.acceptance = undefined;
   job.schedule = undefined;
   job.returnNote = undefined;
-  job.stage = job.estimate ? 'estimated' : 'analyzed';
+  job.stage = keepScope ? 'pricing' : job.estimate ? 'estimated' : 'analyzed';
   if (job.estimate) {
     job.revisions.push({
       revision: job.revision,
@@ -44,7 +50,7 @@ function reviseEstimate(data: AppData, job: Job, actor: User, reason: string): v
       byId: actor.id,
       reason,
     });
-    log(data, actor, `Estimate revision ${job.revision}: ${money(job.estimate.totalCents)} (${reason})`, job.id);
+    log(data, actor, `Estimate revision ${job.revision}: ${money(job.estimate.totalCents)} (${reason})`, job.id, true);
   }
   if (hadApproval) log(data, actor, `Earlier approvals withdrawn because ${reason.toLowerCase()}`, job.id);
 }
@@ -108,30 +114,37 @@ export function saveInspection(data: AppData, actor: User, command: Of<'saveInsp
   }
 }
 
-export function foremanApprove(data: AppData, actor: User, command: Of<'foremanApprove'>): void {
+export function approveScope(data: AppData, actor: User, command: Of<'approveScope'>): void {
   const job = findJob(data, command.jobId);
   requireStage(job, 'estimated');
-  ensure(job.estimate, 'There is no estimate to approve.');
+  ensure(job.estimate, 'Record the site inspection before approving the scope.');
+  job.scopeApproval = { byId: actor.id, at: data.now, revision: job.revision, comment: command.comment.trim() };
+  job.stage = 'pricing';
+  log(data, actor, `Foreman approved the scope of revision ${job.revision} of ${job.number}`, job.id);
+}
+
+export function submitPricing(data: AppData, actor: User, command: Of<'submitPricing'>): void {
+  const job = findJob(data, command.jobId);
+  ensure(job.scopeApproval?.revision === job.revision, 'The Foreman must approve the scope first.');
+  requireStage(job, 'pricing');
   const unpriced = unpricedLines(job);
   ensure(unpriced.length === 0, `Price or remove the added scope first: ${unpriced.join('; ')}`);
-  job.foremanApproval = { byId: actor.id, at: data.now, revision: job.revision, comment: command.comment.trim() };
+  job.pricingApproval = { byId: actor.id, at: data.now, revision: job.revision, comment: command.comment.trim() };
   job.stage = 'owner_review';
-  log(data, actor, `Foreman approved revision ${job.revision} of ${job.number}`, job.id);
+  log(data, actor, `Estimator submitted the price of revision ${job.revision} of ${job.number}`, job.id);
 }
 
-export function ownerApprove(data: AppData, actor: User, command: Of<'ownerApprove'>): void {
+export function approveFinancial(data: AppData, actor: User, command: Of<'approveFinancial'>): void {
   const job = findJob(data, command.jobId);
-  ensure(
-    job.foremanApproval?.revision === job.revision,
-    'The Foreman must approve the current estimate revision first.',
-  );
+  ensure(job.scopeApproval?.revision === job.revision, 'The Foreman must approve the scope first.');
+  ensure(job.pricingApproval?.revision === job.revision, 'The Estimator must submit the price first.');
   requireStage(job, 'owner_review');
-  job.ownerApproval = { byId: actor.id, at: data.now, revision: job.revision, comment: command.comment.trim() };
+  job.financialApproval = { byId: actor.id, at: data.now, revision: job.revision, comment: command.comment.trim() };
   job.stage = 'approved';
-  log(data, actor, `Owner approved revision ${job.revision} of ${job.number}`, job.id);
+  log(data, actor, `Financial approval given for revision ${job.revision} of ${job.number}`, job.id);
 }
 
-/** The customer accepts the approved price, or declines it and sends it back for revision. */
+/** The customer accepts the approved price, or declines it and sends it back to pricing. */
 export function recordCustomerDecision(data: AppData, actor: User, command: Of<'recordCustomerDecision'>): void {
   const job = findJob(data, command.jobId);
   requireStage(job, 'approved');
@@ -141,21 +154,31 @@ export function recordCustomerDecision(data: AppData, actor: User, command: Of<'
     return;
   }
   job.returnNote = `Customer declined: ${requireText(command.note, 'why the customer declined')}`;
-  job.foremanApproval = undefined;
-  job.ownerApproval = undefined;
+  job.pricingApproval = undefined;
+  job.financialApproval = undefined;
   job.acceptance = undefined;
-  job.stage = 'analyzed';
+  job.stage = 'pricing';
   log(data, actor, `${job.number}: ${job.returnNote}`, job.id);
 }
 
+/**
+ * Whoever approves scope returns it to planning and every approval is withdrawn.
+ * Anyone else, such as the Estimator or the owner, returns it to pricing and the scope approval stands.
+ */
 export function returnForRevision(data: AppData, actor: User, command: Of<'returnForRevision'>): void {
   const job = findJob(data, command.jobId);
-  requireStage(job, actor.role === 'foreman' ? 'estimated' : 'owner_review');
+  const scopeReturn = can(data, actor.role, 'act.scopeApprove', job.companyId);
+  requireStage(job, ...(scopeReturn ? (['estimated'] as const) : (['pricing', 'owner_review'] as const)));
   job.returnNote = requireText(command.comment, 'what needs to change');
-  job.foremanApproval = undefined;
-  job.ownerApproval = undefined;
+  job.pricingApproval = undefined;
+  job.financialApproval = undefined;
   job.acceptance = undefined;
-  job.stage = 'analyzed';
+  if (scopeReturn) {
+    job.scopeApproval = undefined;
+    job.stage = 'analyzed';
+  } else {
+    job.stage = 'pricing';
+  }
   log(data, actor, `Returned ${job.number} for revision: ${job.returnNote}`, job.id);
 }
 
@@ -167,8 +190,9 @@ export function openRevision(data: AppData, actor: User, command: Of<'openRevisi
     'Work has started, so this job can no longer be revised.',
   );
   job.returnNote = requireText(command.reason, 'the reason for the revision');
-  job.foremanApproval = undefined;
-  job.ownerApproval = undefined;
+  job.scopeApproval = undefined;
+  job.pricingApproval = undefined;
+  job.financialApproval = undefined;
   job.acceptance = undefined;
   job.schedule = undefined;
   job.dispatch = undefined;
@@ -178,20 +202,26 @@ export function openRevision(data: AppData, actor: User, command: Of<'openRevisi
 
 export function priceScopeLine(data: AppData, actor: User, command: Of<'priceScopeLine'>): void {
   const job = findJob(data, command.jobId);
-  requireEditable(job);
+  requireStage(job, 'pricing', 'owner_review', 'approved', 'scheduled');
   ensure(unpricedLines(job).includes(command.line), 'That scope line already has a price.');
   ensure(
     Number.isInteger(command.amountCents) && command.amountCents >= 0 && command.amountCents <= 100_000_000,
     'Enter a price of zero or more.',
   );
   job.extras = [...(job.extras ?? []), { line: command.line, amountCents: command.amountCents }];
-  log(data, actor, `Priced added scope on ${job.number}: ${command.line} (${money(command.amountCents)})`, job.id);
-  if (job.inspection) reviseEstimate(data, job, actor, 'Added scope was priced');
+  log(
+    data,
+    actor,
+    `Priced added scope on ${job.number}: ${command.line} (${money(command.amountCents)})`,
+    job.id,
+    true,
+  );
+  if (job.inspection) reviseEstimate(data, job, actor, 'Added scope was priced', true);
 }
 
 export function confirmLocate(data: AppData, actor: User, command: Of<'confirmLocate'>): void {
   const job = findJob(data, command.jobId);
-  requireStage(job, 'analyzed', 'estimated', 'owner_review', 'approved', 'scheduled');
+  requireStage(job, 'analyzed', 'estimated', 'pricing', 'owner_review', 'approved', 'scheduled');
   const ticket = requireText(command.ticket, 'the locate ticket number');
   job.locate = { ticket, byId: actor.id, at: data.now };
   log(data, actor, `Confirmed utility locate ${ticket} for ${job.number}`, job.id);

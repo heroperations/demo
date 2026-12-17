@@ -4,13 +4,13 @@ import { day, plural } from '../../domain/format';
 import { visibleJobs } from '../../domain/permissions';
 import type { Job } from '../../domain/types';
 import { isStormDay, workDates, workDaysFor } from '../../domain/weather';
-import { useActorId, useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useActorId, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { Forecast } from '../jobs/panels/SchedulePanels';
 import { JobRows, Page, Panel } from '../shell/Common';
 import { userName } from '../shell/names';
 
 const SchedulePage: React.FC = () => {
-  const data = useHerOpsStore((state) => state.data);
+  const data = useData();
   const role = useHerOpsStore((state) => state.role);
   const me = useActorId();
   const jobs = visibleJobs(data.jobs, me, role);

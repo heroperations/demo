@@ -6,7 +6,7 @@ import { day, money } from '../../domain/format';
 import { ROLE_LABEL } from '../../domain/permissions';
 import { STAGE_INFO } from '../../domain/stages';
 import type { Job, Role, Stage } from '../../domain/types';
-import { useHerOpsStore } from '../../stores/useHerOpsStore';
+import { useCan, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 
 import { customerName } from './names';
 import { clearNotice } from './ui';
@@ -15,6 +15,7 @@ const TONE: Record<Stage, string> = {
   received: 'info',
   analyzed: 'info',
   estimated: 'warn',
+  pricing: 'warn',
   owner_review: 'warn',
   approved: 'ok',
   scheduled: 'ok',
@@ -99,8 +100,8 @@ export const Facts: React.FC<{ items: [string, ReactNode][] }> = ({ items }) => 
 );
 
 export const JobRows: React.FC<{ jobs: Job[]; empty: string }> = ({ jobs, empty }) => {
-  const data = useHerOpsStore((state) => state.data);
-  const role = useHerOpsStore((state) => state.role);
+  const data = useData();
+  const seesMoney = useCan('data.finance');
   if (jobs.length === 0) return <p className="muted">{empty}</p>;
   return (
     <ul className="rows">
@@ -114,7 +115,7 @@ export const JobRows: React.FC<{ jobs: Job[]; empty: string }> = ({ jobs, empty 
               <small>
                 {customerName(data, job)}
                 {job.schedule ? ` · ${day(job.schedule.date)}` : ''}
-                {job.estimate && role !== 'employee' ? ` · ${money(job.estimate.totalCents)}` : ''}
+                {job.estimate && seesMoney ? ` · ${money(job.estimate.totalCents)}` : ''}
               </small>
             </div>
             <StageBadge stage={job.stage} />
