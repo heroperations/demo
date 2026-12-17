@@ -5,7 +5,7 @@ import { Navigate, Route, useLocation } from 'react-router-dom';
 
 import { COMPANY } from '../data/catalog';
 import { SCENARIO_JOB_ID } from '../data/requests';
-import { canSee, type ModuleKey, MODULE_ROLES, ROLE_LABEL } from '../domain/permissions';
+import { canSee, type ModuleKey, ROLE_LABEL, rolesForModule } from '../domain/permissions';
 import type { Role } from '../domain/types';
 import { NeedsRole, Panel } from '../features/shell/Common';
 import DemoPanel from '../features/shell/DemoPanel';
@@ -29,6 +29,7 @@ import './mobile.css';
 /** Home, then up to three daily destinations for the role. Everything else sits under More. */
 const TABS: Record<Role, ModuleKey[]> = {
   owner: ['dashboard', 'inbox', 'jobs', 'schedule'],
+  estimator: ['dashboard', 'jobs', 'estimates', 'suppliers'],
   foreman: ['dashboard', 'inbox', 'jobs', 'schedule'],
   employee: ['dashboard', 'jobs', 'schedule'],
   accounting: ['dashboard', 'jobs', 'invoices', 'financials'],
@@ -37,18 +38,19 @@ const TABS: Record<Role, ModuleKey[]> = {
 /** An existing page inside the phone frame, limited to the roles that may see it. */
 const ModuleScreen: React.FC<{ module: ModuleKey; page: React.FC }> = ({ module, page: Content }) => {
   const role = useHerOpsStore((state) => state.role);
+  const data = useHerOpsStore((state) => state.data);
   const item = MODULES.find((entry) => entry.key === module)!;
   return (
     <IonPage>
       <MobileScreen title={item.short} back={TABS[role].includes(module) ? undefined : '/app/more'}>
         <div className="m-module">
-          {canSee(role, module) ? (
+          {canSee(data, role, module) ? (
             <Content />
           ) : (
             <div className="page">
               <Panel>
                 <p>The {ROLE_LABEL[role]} role does not include this area.</p>
-                <NeedsRole roles={MODULE_ROLES[module]} what={item.label} />
+                <NeedsRole roles={rolesForModule(data, module)} what={item.label} />
               </Panel>
             </div>
           )}
@@ -60,7 +62,8 @@ const ModuleScreen: React.FC<{ module: ModuleKey; page: React.FC }> = ({ module,
 
 const MoreScreen: React.FC = () => {
   const role = useHerOpsStore((state) => state.role);
-  const items = MODULES.filter((item) => canSee(role, item.key) && !TABS[role].includes(item.key));
+  const data = useHerOpsStore((state) => state.data);
+  const items = MODULES.filter((item) => canSee(data, role, item.key) && !TABS[role].includes(item.key));
   return (
     <IonPage>
       <MobileScreen title="More">

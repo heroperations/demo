@@ -1,72 +1,119 @@
-import type { Command, Job, Role } from './types';
+import type { AppData, Capability, Command, Job, ModuleKey, Permissions, Role } from './types';
+
+export type { ModuleKey };
+
+export const ROLES: Role[] = ['owner', 'estimator', 'foreman', 'employee', 'accounting'];
 
 export const ROLE_LABEL: Record<Role, string> = {
   owner: 'Owner / Manager',
+  estimator: 'Estimator',
   foreman: 'Foreman',
   employee: 'Field Employee',
   accounting: 'Accounting',
 };
 
-/** Which roles may perform each state change. Enforced in `apply`, not only in the UI. */
-export const COMMAND_ROLES: Record<Command['type'], Role[]> = {
-  analyze: ['owner', 'foreman'],
-  updateScope: ['owner', 'foreman'],
-  priceScopeLine: ['owner', 'foreman'],
-  confirmLocate: ['owner', 'foreman'],
-  approveReply: ['owner', 'foreman'],
-  saveInspection: ['foreman'],
-  addEvidence: ['foreman', 'employee'],
-  foremanApprove: ['foreman'],
-  ownerApprove: ['owner'],
-  recordCustomerDecision: ['owner'],
-  returnForRevision: ['foreman', 'owner'],
-  schedule: ['owner'],
-  dispatch: ['owner'],
-  openRevision: ['owner'],
-  clockIn: ['employee'],
-  clockOut: ['employee'],
-  updateProgress: ['employee'],
-  recordLoads: ['employee', 'foreman'],
-  addCrewTime: ['foreman'],
-  submitWork: ['employee'],
-  approveCompletion: ['owner', 'foreman'],
-  returnWork: ['owner', 'foreman'],
-  prepareInvoice: ['accounting'],
-  releaseInvoice: ['owner'],
+/** The capability each state change needs. Enforced in `apply`, not only in the UI. */
+export const COMMAND_CAPABILITY: Record<Command['type'], Capability> = {
+  analyze: 'act.plan',
+  updateScope: 'act.plan',
+  priceScopeLine: 'act.plan',
+  confirmLocate: 'act.plan',
+  approveReply: 'act.plan',
+  saveInspection: 'act.inspect',
+  addEvidence: 'act.evidence',
+  foremanApprove: 'act.scopeApprove',
+  ownerApprove: 'act.financialApprove',
+  recordCustomerDecision: 'act.customerDecision',
+  returnForRevision: 'act.returnForRevision',
+  schedule: 'act.schedule',
+  dispatch: 'act.schedule',
+  openRevision: 'act.schedule',
+  clockIn: 'act.field',
+  clockOut: 'act.field',
+  updateProgress: 'act.field',
+  submitWork: 'act.field',
+  recordLoads: 'act.loads',
+  addCrewTime: 'act.crewTime',
+  approveCompletion: 'act.completionReview',
+  returnWork: 'act.completionReview',
+  prepareInvoice: 'act.invoicePrepare',
+  releaseInvoice: 'act.invoiceRelease',
 };
 
-export type ModuleKey =
-  | 'dashboard'
-  | 'inbox'
-  | 'jobs'
-  | 'estimates'
-  | 'approvals'
-  | 'schedule'
-  | 'invoices'
-  | 'workforce'
-  | 'equipment'
-  | 'suppliers'
-  | 'financials'
-  | 'opportunities'
-  | 'roadmap';
+const modules = (...keys: ModuleKey[]): Capability[] => keys.map((key) => `module.${key}` as const);
 
-export const MODULE_ROLES: Record<ModuleKey, Role[]> = {
-  dashboard: ['owner', 'foreman', 'employee', 'accounting'],
-  inbox: ['owner', 'foreman'],
-  jobs: ['owner', 'foreman', 'employee', 'accounting'],
-  estimates: ['owner', 'foreman', 'accounting'],
-  approvals: ['owner', 'foreman'],
-  schedule: ['owner', 'foreman', 'employee'],
-  invoices: ['owner', 'accounting'],
-  workforce: ['owner', 'foreman'],
-  equipment: ['owner', 'foreman'],
-  suppliers: ['owner', 'foreman', 'accounting'],
-  financials: ['owner', 'accounting'],
-  opportunities: ['owner'],
-  roadmap: ['owner', 'foreman', 'employee', 'accounting'],
-};
+/** The starting permissions of a company. Each company holds its own copy, so each can differ. */
+export const defaultPermissions = (): Permissions => ({
+  owner: [
+    ...modules(
+      'dashboard',
+      'inbox',
+      'jobs',
+      'estimates',
+      'approvals',
+      'schedule',
+      'invoices',
+      'workforce',
+      'equipment',
+      'suppliers',
+      'financials',
+      'opportunities',
+      'roadmap',
+    ),
+    'act.plan',
+    'act.returnForRevision',
+    'act.financialApprove',
+    'act.customerDecision',
+    'act.schedule',
+    'act.completionReview',
+    'act.invoiceRelease',
+  ],
+  estimator: [...modules('dashboard', 'jobs', 'estimates', 'suppliers', 'roadmap')],
+  foreman: [
+    ...modules(
+      'dashboard',
+      'inbox',
+      'jobs',
+      'estimates',
+      'approvals',
+      'schedule',
+      'workforce',
+      'equipment',
+      'suppliers',
+      'roadmap',
+    ),
+    'act.plan',
+    'act.inspect',
+    'act.evidence',
+    'act.scopeApprove',
+    'act.returnForRevision',
+    'act.loads',
+    'act.crewTime',
+    'act.completionReview',
+  ],
+  employee: [...modules('dashboard', 'jobs', 'schedule', 'roadmap'), 'act.evidence', 'act.field', 'act.loads'],
+  accounting: [
+    ...modules('dashboard', 'jobs', 'estimates', 'invoices', 'suppliers', 'financials', 'roadmap'),
+    'act.invoicePrepare',
+  ],
+});
 
-export const canSee = (role: Role, module: ModuleKey): boolean => MODULE_ROLES[module].includes(role);
+export const permissionsOf = (data: AppData, companyId: string = data.activeCompanyId): Permissions =>
+  data.companies.find((company) => company.id === companyId)?.permissions ?? defaultPermissions();
+
+export const can = (data: AppData, role: Role, capability: Capability, companyId?: string): boolean =>
+  permissionsOf(data, companyId)[role].includes(capability);
+
+/** Roles that hold a capability, in display order. Used to tell a person who could do it. */
+export const rolesWith = (data: AppData, capability: Capability, companyId?: string): Role[] =>
+  ROLES.filter((role) => can(data, role, capability, companyId));
+
+export const moduleCapability = (module: ModuleKey): Capability => `module.${module}`;
+
+export const canSee = (data: AppData, role: Role, module: ModuleKey): boolean =>
+  can(data, role, moduleCapability(module));
+
+export const rolesForModule = (data: AppData, module: ModuleKey): Role[] => rolesWith(data, moduleCapability(module));
 
 /** Employees see only their own assignments; accounting sees work that has reached completion. */
 export function visibleJobs(jobs: Job[], userId: string, role: Role): Job[] {

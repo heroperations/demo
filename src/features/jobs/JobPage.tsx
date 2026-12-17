@@ -154,7 +154,7 @@ const JobPage: React.FC = () => {
     );
   }
 
-  if (visibleJobs([job], me, role).length === 0 || !canSee(role, 'jobs')) {
+  if (visibleJobs([job], me, role).length === 0 || !canSee(data, role, 'jobs')) {
     return (
       <Page title={job.number}>
         <Panel>

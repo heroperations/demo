@@ -17,7 +17,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 
 import { COMPANY } from '../../data/catalog';
-import { canSee, type ModuleKey, MODULE_ROLES, ROLE_LABEL } from '../../domain/permissions';
+import { canSee, type ModuleKey, ROLE_LABEL, rolesForModule } from '../../domain/permissions';
 import MobileLayout from '../../mobile/MobileLayout';
 import { useIsPhone } from '../../mobile/useIsPhone';
 import { useStorageStatus } from '../../stores/persistence';
@@ -69,14 +69,15 @@ const GROUPS: Partial<Record<ModuleKey, string>> = {
 
 const Gate: React.FC<{ module: ModuleKey }> = ({ module }) => {
   const role = useHerOpsStore((state) => state.role);
+  const data = useHerOpsStore((state) => state.data);
   const Content = PAGES[module];
-  if (canSee(role, module)) return <Content />;
+  if (canSee(data, role, module)) return <Content />;
   const label = MODULES.find((item) => item.key === module)!.label;
   return (
     <Page title={label}>
       <Panel>
         <p>The {ROLE_LABEL[role]} role does not include this area.</p>
-        <NeedsRole roles={MODULE_ROLES[module]} what={label} />
+        <NeedsRole roles={rolesForModule(data, module)} what={label} />
       </Panel>
     </Page>
   );
@@ -84,6 +85,7 @@ const Gate: React.FC<{ module: ModuleKey }> = ({ module }) => {
 
 const DesktopLayout: React.FC = () => {
   const role = useHerOpsStore((state) => state.role);
+  const data = useHerOpsStore((state) => state.data);
   const { saveFailed, recovered } = useStorageStatus();
   const notice = useNotice((state) => state.notice);
   const { pathname } = useLocation();
@@ -92,7 +94,7 @@ const DesktopLayout: React.FC = () => {
   useEffect(() => clearNotice, []);
   useEffect(clearOldNotice, [pathname]);
 
-  const visible = MODULES.filter((item) => canSee(role, item.key));
+  const visible = MODULES.filter((item) => canSee(data, role, item.key));
   // Home, then up to three daily destinations for the role. Everything else sits under More.
   const preferred: ModuleKey[] =
     role === 'accounting'

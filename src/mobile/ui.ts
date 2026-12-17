@@ -9,6 +9,7 @@ export const closeDemoSheet = (): void => useDemoSheet.setState({ open: false })
 /** Short enough to sit in a phone header beside the screen title. */
 export const SHORT_ROLE: Record<Role, string> = {
   owner: 'Owner',
+  estimator: 'Estimator',
   foreman: 'Foreman',
   employee: 'Field',
   accounting: 'Accounting',

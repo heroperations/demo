@@ -88,6 +88,14 @@ test('roles limit what is visible', async ({ page }) => {
   await expect(page.getByText('once its completion is approved')).toBeVisible();
 });
 
+test('the Estimator sees pricing areas but not invoicing', async ({ page }) => {
+  await page.goto('./app/estimates');
+  await asRole(page, 'estimator');
+  await expect(page.getByText('does not include this area')).toBeHidden();
+  await page.goto('./app/invoices');
+  await expect(page.getByText('does not include this area')).toBeVisible();
+});
+
 test('a simulated request arrives in the inbox and can be analyzed', async ({ page }) => {
   await page.goto('./app/inbox');
   await button(page, 'Simulate incoming request').click();

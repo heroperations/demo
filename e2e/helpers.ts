@@ -32,7 +32,7 @@ export const test = base.extend<{ guard: void }>({
 
 export { expect };
 
-export type RoleName = 'owner' | 'foreman' | 'employee' | 'accounting';
+export type RoleName = 'owner' | 'estimator' | 'foreman' | 'employee' | 'accounting';
 
 /** Phones keep the role picker in the demo sheet; desktop keeps it in the header. */
 export const isPhone = (page: Page): boolean => page.viewportSize()!.width < 992;

@@ -1,4 +1,4 @@
-import { COMMAND_ROLES, ROLE_LABEL } from '../permissions';
+import { can, COMMAND_CAPABILITY, ROLE_LABEL, rolesWith } from '../permissions';
 import type { AppData, Command, Result, User } from '../types';
 
 import { Blocked, ensure, findJob, log, nextId, requireStage, requireText } from './context';
@@ -18,6 +18,17 @@ function addEvidence(data: AppData, actor: User, command: Extract<Command, { typ
   log(data, actor, `Added sample evidence to ${job.number}: ${label}`, job.id);
 }
 
+/** Roles come from the company the work belongs to; commands about no job use the active company. */
+function companyFor(data: AppData, command: Command): string {
+  const jobId =
+    'jobId' in command
+      ? command.jobId
+      : 'invoiceId' in command
+        ? data.invoices.find((invoice) => invoice.id === command.invoiceId)?.jobId
+        : undefined;
+  return data.jobs.find((job) => job.id === jobId)?.companyId ?? data.activeCompanyId;
+}
+
 type Handler<T extends Command['type']> = (data: AppData, actor: User, command: Extract<Command, { type: T }>) => void;
 
 const HANDLERS: { [T in Command['type']]: Handler<T> } = {
@@ -35,10 +46,13 @@ export function apply(current: AppData, actorId: string, command: Command): Resu
   try {
     const actor = data.users.find((user) => user.id === actorId);
     ensure(actor, 'Unknown demonstration user.');
-    const allowed = COMMAND_ROLES[command.type];
+    const capability = COMMAND_CAPABILITY[command.type];
+    const companyId = companyFor(data, command);
     ensure(
-      allowed.includes(actor.role),
-      `This action needs the ${allowed.map((role) => ROLE_LABEL[role]).join(' or ')} role.`,
+      can(data, actor.role, capability, companyId),
+      `This action needs the ${rolesWith(data, capability, companyId)
+        .map((role) => ROLE_LABEL[role])
+        .join(' or ')} role.`,
     );
     data.now = new Date(Date.parse(data.now) + 60_000).toISOString();
     (HANDLERS[command.type] as (d: AppData, a: User, c: Command) => void)(data, actor, command);
