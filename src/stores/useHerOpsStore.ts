@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import {
+  COMMUNITIES,
   COMPANIES,
   CUSTOMERS,
   EQUIPMENT,
@@ -15,23 +16,27 @@ import {
   USERS,
 } from '../data/catalog';
 import { SCENARIO_JOB_ID } from '../data/requests';
-import { buildStage, createSeed, deliverScenario, finishShifts } from '../data/seed';
+import { deliverConstruction } from '../data/scenarios/construction';
+import { buildStage, createSeed, deliverScenario } from '../data/seed';
+import { simulateCrew } from '../data/simulate';
 import { can } from '../domain/permissions';
-import type { AppData, Capability, Command, Role, Stage } from '../domain/types';
+import type { AppData, Capability, Command, ResidentCommand, Role, Stage } from '../domain/types';
 import { viewFor } from '../domain/visibility';
-import { advanceClock, apply, recordDemoEvent } from '../domain/workflow/apply';
+import { advanceClock, apply, applyResident, recordDemoEvent } from '../domain/workflow/apply';
 
 import { type Persisted, safeStorage, STORAGE_KEY, STORAGE_VERSION } from './persistence';
 
 export interface HerOpsState extends Persisted {
   /** Runs a business command as the active demo role. Returns the reason if it was blocked. */
   run: (command: Command) => string | null;
+  /** Runs a resident command for a household. Returns the reason if it was blocked. */
+  runResident: (command: ResidentCommand) => string | null;
   setRole: (role: Role) => void;
   setEmployee: (employeeId: string) => void;
   advance: (minutes: number) => void;
   setWeatherRisk: (risk: boolean) => void;
   simulateRequest: () => void;
-  finishShifts: (jobId: string) => void;
+  simulateConstruction: (withAttachments: boolean) => void;
   jumpTo: (stage: Stage) => void;
   reset: () => void;
 }
@@ -67,6 +72,7 @@ const withCatalog = (data: AppData): AppData => ({
   ...data,
   companies: COMPANIES,
   services: SERVICES,
+  communities: COMMUNITIES,
   templates: TEMPLATES,
   users: USERS,
   customers: CUSTOMERS,
@@ -89,12 +95,19 @@ export const useHerOpsStore = create<HerOpsState>()(
         set({ data: result.data });
         return null;
       },
+      runResident: (command) => {
+        const result = applyResident(get().data, command);
+        if (!result.ok) return result.reason;
+        set({ data: result.data });
+        return null;
+      },
       setRole: (role) => {
         const { data, employeeId } = get();
         // Arriving in the field view, act as someone who is actually on the demonstration job.
         const crew = data.jobs.find((job) => job.id === SCENARIO_JOB_ID)?.dispatch?.employeeIds ?? [];
         const next = role === 'employee' && crew.length > 0 && !crew.includes(employeeId) ? crew[0] : employeeId;
-        set({ role, employeeId: next });
+        // Guided demonstration only: moving on as the Foreman fills in the crew who were not operated by hand.
+        set({ role, employeeId: next, data: role === 'foreman' ? simulateCrew(data, SCENARIO_JOB_ID) : data });
       },
       setEmployee: (employeeId) => set({ employeeId }),
       advance: (minutes) => set({ data: advanceClock(get().data, minutes) }),
@@ -103,8 +116,9 @@ export const useHerOpsStore = create<HerOpsState>()(
         const summary = weatherRisk ? 'Simulated a weather risk' : 'Cleared the simulated weather risk';
         set({ data: recordDemoEvent({ ...data, weatherRisk }, actorId(get()), summary) });
       },
-      simulateRequest: () => set({ data: deliverScenario(get().data) }),
-      finishShifts: (jobId) => set({ data: finishShifts(get().data, jobId) }),
+      simulateConstruction: (withAttachments) =>
+        set({ data: { ...deliverConstruction(get().data, withAttachments), guidedDemo: true } }),
+      simulateRequest: () => set({ data: { ...deliverScenario(get().data), guidedDemo: true } }),
       jumpTo: (stage) => set({ data: buildStage(stage) }),
       reset: () => set({ data: createSeed(), role: 'owner', employeeId: PERSONA.employee }),
     }),

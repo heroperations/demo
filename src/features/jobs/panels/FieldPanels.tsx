@@ -2,18 +2,18 @@ import { IonButton } from '@ionic/react';
 import { useState } from 'react';
 
 import { PERSONA } from '../../../data/catalog';
-import { progressOf } from '../../../domain/checklist';
 import { dateTime, hoursBetween, money } from '../../../domain/format';
 import { actualHours, jobCosts } from '../../../domain/reports';
 import type { Job } from '../../../domain/types';
+import { jobProgress, verifiedQuantity } from '../../../domain/work';
 import { useActorId, useCan, useData, useHerOpsStore } from '../../../stores/useHerOpsStore';
 import { Facts, NeedsRole, Panel } from '../../shell/Common';
 import { userName } from '../../shell/names';
 import { act } from '../../shell/ui';
 
-import { Checklist } from './Checklist';
-import { EvidenceList, EvidencePicker } from './InspectionPanel';
-import { Shortfalls } from './Shortfalls';
+import { EvidenceList } from './InspectionPanel';
+import { CloseJob, FollowUp } from './OwnerWork';
+import { MyWork, ReportsReview } from './WorkReports';
 
 export const TimeEntries: React.FC<{ job: Job; userId?: string }> = ({ job, userId }) => {
   const data = useData();
@@ -41,47 +41,6 @@ export const TimeEntries: React.FC<{ job: Job; userId?: string }> = ({ job, user
   );
 };
 
-/** Checklist, loads and photos for the day. The note also travels with the submitted work. */
-export const ProgressForm: React.FC<{ job: Job; note: string; setNote: (note: string) => void }> = ({
-  job,
-  note,
-  setNote,
-}) => {
-  const today = useHerOpsStore((state) => state.data.now.slice(0, 10));
-  const [loads, setLoads] = useState(String(job.loadLog?.[today] ?? ''));
-  return (
-    <>
-      <div className="fields" style={{ marginTop: 12 }}>
-        <label className="field">
-          Loads hauled today
-          <input type="number" min="0" value={loads} onChange={(e) => setLoads(e.target.value)} />
-        </label>
-        <label className="field wide">
-          Note for the reviewer
-          <input type="text" value={note} onChange={(e) => setNote(e.target.value)} />
-        </label>
-      </div>
-      <div className="buttons">
-        <IonButton
-          fill="outline"
-          onClick={() => {
-            if (loads.trim()) act({ type: 'recordLoads', jobId: job.id, loads: Number(loads) }, 'Loads saved.');
-          }}
-        >
-          Save loads
-        </IonButton>
-      </div>
-      <h3 style={{ fontSize: '0.95rem' }}>Photo evidence (sample illustrations)</h3>
-      <EvidenceList job={job} />
-      <EvidencePicker job={job} />
-      <Checklist job={job} />
-      <p className="muted">
-        Loads so far: {job.actualLoads ?? 0} of {job.estimate?.loads} planned.
-      </p>
-    </>
-  );
-};
-
 const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
   const data = useData();
   const me = useActorId();
@@ -90,7 +49,6 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
   const open = data.timeEntries.find((e) => e.jobId === job.id && e.userId === me && !e.clockOut);
   const workDay = job.schedule?.date ?? '';
   const early = !open && data.now.slice(0, 10) < workDay;
-  const [note, setNote] = useState('');
 
   return (
     <>
@@ -138,17 +96,7 @@ const EmployeeField: React.FC<{ job: Job }> = ({ job }) => {
       </ul>
       <h3 style={{ fontSize: '0.95rem' }}>My time on this job</h3>
       <TimeEntries job={job} userId={me} />
-      {job.stage === 'in_progress' && (
-        <>
-          <ProgressForm job={job} note={note} setNote={setNote} />
-          <IonButton
-            className="pinned"
-            onClick={() => act({ type: 'submitWork', jobId: job.id, note }, 'Submitted for review.')}
-          >
-            Submit completed work
-          </IonButton>
-        </>
-      )}
+      {job.stage === 'in_progress' && <MyWork job={job} />}
     </>
   );
 };
@@ -205,16 +153,26 @@ export const FieldPanel: React.FC<{ job: Job }> = ({ job }) => {
       {role === 'employee' && <EmployeeField job={job} />}
       {role === 'foreman' &&
         (job.stage === 'in_progress' ? (
-          <ForemanCrewTime job={job} />
+          <>
+            <ReportsReview job={job} />
+            <ForemanCrewTime job={job} />
+          </>
         ) : (
           <NeedsRole roles={['employee']} what="Clocking in" />
         ))}
       {(role === 'owner' || role === 'accounting') && (
         <>
           <p>
-            Progress {progressOf(job)}% · {actualHours(data, job.id)} hours recorded.
+            Progress {jobProgress(data, job)}% · {actualHours(data, job.id)} hours recorded.
           </p>
+          {job.stage === 'in_progress' && <ReportsReview job={job} />}
           <NeedsRole roles={['employee']} what="Field work" />
+        </>
+      )}
+      {role === 'owner' && job.stage === 'in_progress' && (
+        <>
+          <FollowUp job={job} />
+          <CloseJob job={job} />
         </>
       )}
       {role === 'owner' && job.stage === 'dispatched' && (
@@ -257,12 +215,10 @@ export const CostComparison: React.FC<{ job: Job }> = ({ job }) => {
                 ['Contingency left', known(costs.profitCents)],
               ] as [string, string][])
             : []),
-          ['Loads recorded', `${job.actualLoads ?? 0} of ${job.estimate?.loads}`],
+          ['Loads verified', `${verifiedQuantity(data, job)} of ${job.estimate?.loads}`],
         ]}
       />
-      {job.completion?.override && (
-        <p className="warning">Shortfall accepted by the Owner: {job.completion.override}</p>
-      )}
+      {job.completion?.override && <p className="warning">Closed early by the Owner: {job.completion.override}</p>}
       {seesMoney && (
         <p className="hint">
           Hours and loads come from field records. Equipment, materials and mobilization ({money(costs.assumedCents)})
@@ -273,46 +229,13 @@ export const CostComparison: React.FC<{ job: Job }> = ({ job }) => {
   );
 };
 
-export const CompletionPanel: React.FC<{ job: Job }> = ({ job }) => {
-  const role = useHerOpsStore((state) => state.role);
-  const [comment, setComment] = useState('');
-  const [override, setOverride] = useState('');
-  return (
-    <Panel title="Completion review" action testId="completion">
-      {job.submission?.note && <p>Crew note: {job.submission.note}</p>}
-      <CostComparison job={job} />
-      <TimeEntries job={job} />
-      <EvidenceList job={job} />
-      <Shortfalls job={job} reason={override} setReason={setOverride} />
-      {role === 'owner' || role === 'foreman' ? (
-        <>
-          <div className="fields" style={{ marginTop: 12 }}>
-            <label className="field wide">
-              Review comment (required to return work)
-              <input type="text" value={comment} onChange={(e) => setComment(e.target.value)} />
-            </label>
-          </div>
-          <div className="buttons pinned">
-            <IonButton
-              color="success"
-              onClick={() =>
-                act({ type: 'approveCompletion', jobId: job.id, comment, override }, 'Completion approved.')
-              }
-            >
-              Approve completion
-            </IonButton>
-            <IonButton
-              color="danger"
-              fill="outline"
-              onClick={() => act({ type: 'returnWork', jobId: job.id, comment }, 'Returned to the crew.')}
-            >
-              Return for correction
-            </IonButton>
-          </div>
-        </>
-      ) : (
-        <NeedsRole roles={['foreman', 'owner']} what="Completion review" />
-      )}
-    </Panel>
-  );
-};
+/** Everything is verified. Management closes the job; nobody else has a step here. */
+export const CompletionPanel: React.FC<{ job: Job }> = ({ job }) => (
+  <Panel title="Ready to close" action testId="completion">
+    <ReportsReview job={job} />
+    <CostComparison job={job} />
+    <TimeEntries job={job} />
+    <EvidenceList job={job} />
+    <CloseJob job={job} />
+  </Panel>
+);

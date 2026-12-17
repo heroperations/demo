@@ -1,7 +1,10 @@
-import type { AppData, Difficulty, Inspection, Stage } from '../domain/types';
+import { unlinkedEvidence } from '../domain/checklist';
+import type { AppData, Command, Difficulty, Inspection, Stage } from '../domain/types';
+import { currentReport } from '../domain/work';
 import { advanceClock, apply } from '../domain/workflow/apply';
 
 import {
+  COMMUNITIES,
   COMPANIES,
   COMPANY_ID,
   CUSTOMERS,
@@ -9,6 +12,7 @@ import {
   MATERIALS,
   PERSONA,
   SERVICE_IDS,
+  HOUSEHOLDS,
   SERVICES,
   SUPPLIERS,
   TEMPLATES,
@@ -16,16 +20,7 @@ import {
   USERS,
 } from './catalog';
 import { jobFrom, SCENARIO_JOB_ID, scenarioJob } from './requests';
-import {
-  checklistSteps,
-  defaultTruckIds,
-  type Plan,
-  shiftSteps,
-  sitePhoto,
-  type Step,
-  stepsThrough,
-  trucks,
-} from './scripts';
+import { checklistSteps, defaultTruckIds, type Plan, sitePhoto, type Step, stepsThrough, trucks } from './scripts';
 
 /** The demonstration's "today": Tuesday, 15 December 2026, 9:15 in Frisco, Texas. */
 export const DEMO_NOW = '2026-12-15T15:15:00.000Z';
@@ -231,6 +226,12 @@ export function createSeed(): AppData {
     projects: [],
     documents: [],
     blockers: [],
+    assignments: [],
+    workReports: [],
+    communities: COMMUNITIES,
+    households: HOUSEHOLDS,
+    guidedDemo: false,
+    findings: [],
     seq: 100,
     weatherRisk: false,
     users: USERS,
@@ -320,34 +321,75 @@ export function buildStage(target: Stage): AppData {
 
 export { defaultTruckIds };
 
-/** Demo only: completes the remaining shifts of a job in progress, using the same commands a crew would. */
+/**
+ * Demo only: the crew finishes every assignment that has no report yet, using the same commands a crew would.
+ * Reports are left for the Foreman to verify.
+ */
 export function finishShifts(data: AppData, jobId: string): AppData {
   const job = data.jobs.find((item) => item.id === jobId);
-  if (job?.stage !== 'in_progress' || !job.dispatch || !job.schedule || !job.estimate) return data;
-  const entries = data.timeEntries.filter((entry) => entry.jobId === jobId);
-  const open = entries.find((entry) => !entry.clockOut);
-  const lead = open?.userId ?? job.dispatch.employeeIds[0];
-  const employeeIds = [lead, ...job.dispatch.employeeIds.filter((id) => id !== lead)];
-  const { date, truckCount } = job.schedule;
-  const loads = job.estimate.loads;
-  // A day counts as worked once its loads are in and nobody is still on the clock.
-  const worked = open
-    ? Object.keys(job.loadLog ?? {}).filter((d) => d < open.clockIn.slice(0, 10)).length
-    : Object.keys(job.loadLog ?? {}).length;
-  const steps = shiftSteps(
-    { jobId, employeeIds, date, truckCount, loads, laborHours: job.estimate.laborHours },
-    worked,
-    Boolean(open),
+  if (job?.stage !== 'in_progress' || !job.dispatch || !job.estimate) return data;
+  const open = data.timeEntries.find((entry) => entry.jobId === jobId && !entry.clockOut);
+  const waiting = data.assignments.filter(
+    (item) => item.jobId === jobId && item.status === 'active' && !currentReport(data, item),
   );
-  const photographed = job.evidence.some((item) => USERS.find((u) => u.id === item.byId)?.role === 'employee');
+  const dates = [
+    ...new Set(
+      data.assignments.filter((item) => item.jobId === jobId && item.status === 'active').map((item) => item.date),
+    ),
+  ].sort();
+  const crew = job.dispatch.employeeIds.length;
+  // Rounded to the half hour, so recorded time lands close to the estimate.
+  const hours = Math.min(8, Math.max(1, Math.round((2 * job.estimate.laborHours) / (dates.length * crew)) / 2));
+  const steps: Step[] = [];
+  let first = true;
+  for (const date of [...new Set(waiting.map((item) => item.date))].sort()) {
+    const today = waiting.filter((item) => item.date === date);
+    const lead = first && open && today.some((item) => item.userId === open.userId) ? open.userId : today[0].userId;
+    steps.push(
+      ...(first && open?.userId === lead
+        ? []
+        : [{ actorId: lead, command: { type: 'clockIn', jobId } as Command, at: `${date}T13:00:00.000Z` }]),
+      {
+        actorId: lead,
+        command: { type: 'addEvidence', jobId, label: 'Excavation in progress', image: 'trench', category: 'Progress' },
+      },
+      {
+        actorId: lead,
+        command: { type: 'clockOut', jobId },
+        at: new Date(Date.parse(`${date}T13:00:00.000Z`) + hours * 3_600_000).toISOString(),
+      },
+    );
+    for (const item of today) {
+      const timed = data.timeEntries.some(
+        (entry) => entry.jobId === jobId && entry.userId === item.userId && entry.clockIn.slice(0, 10) === date,
+      );
+      if (item.userId !== lead && !timed) {
+        steps.push({ actorId: PERSONA.foreman, command: { type: 'addCrewTime', jobId, userId: item.userId, hours } });
+      }
+    }
+    for (const item of today) {
+      steps.push({
+        actorId: item.userId,
+        command: {
+          type: 'submitWorkReport',
+          jobId,
+          date,
+          quantity: item.targetQuantity,
+          note: 'Work complete for the day.',
+        },
+      });
+    }
+    first = false;
+  }
+  const lead = open?.userId ?? waiting[0]?.userId ?? job.dispatch.employeeIds[0];
+  const photographed = unlinkedEvidence(job).length > 0;
   return run(data, [
     ...steps,
     ...(photographed ? [] : [{ actorId: lead, command: sitePhoto(jobId) }]),
     ...checklistSteps(
       jobId,
       lead,
-      job.checklist.filter((item) => !item.done).map((item) => item.id),
+      job.checklist.filter((item) => !item.done && item.kind !== 'inspection').map((item) => item.id),
     ),
-    { actorId: lead, command: { type: 'submitWork', jobId, note: 'Ready for review.' } },
   ]);
 }

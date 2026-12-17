@@ -1,11 +1,10 @@
-import { openRequired, progressOf, unlinkedEvidence } from '../checklist';
-import { shortfalls } from '../completion';
 import { day, hoursBetween, money } from '../format';
 import { templateOf } from '../services';
-import type { AppData, Command, Job, User } from '../types';
-import { TRIPS_PER_TRUCK_PER_DAY, workDates, workDaysFor } from '../weather';
+import type { AppData, Assignment, ChecklistTemplateItem, Command, Job, User } from '../types';
+import { TRIPS_PER_TRUCK_PER_DAY } from '../weather';
+import { jobDates, splitQuantity } from '../work';
 
-import { ensure, findJob, log, nextId, requireAssigned, requireStage, requireText } from './context';
+import { ensure, findJob, log, nextId, requireAssigned, requireNoBlockers, requireStage } from './context';
 
 type Of<T extends Command['type']> = Extract<Command, { type: T }>;
 
@@ -16,6 +15,9 @@ const ACTIVE = ['scheduled', 'dispatched', 'in_progress', 'submitted'];
 export function schedule(data: AppData, actor: User, command: Of<'schedule'>): void {
   const job = findJob(data, command.jobId);
   const { approvalRequired } = templateOf(data, job);
+  requireNoBlockers(data, job);
+  const unready = (job.prerequisites ?? []).filter((item) => !item.done);
+  ensure(unready.length === 0, `Finish the prerequisites first: ${unready.map((item) => item.label).join('; ')}.`);
   ensure(
     !approvalRequired ||
       (job.scopeApproval?.revision === job.revision &&
@@ -34,12 +36,16 @@ export function schedule(data: AppData, actor: User, command: Of<'schedule'>): v
   ensure(/^\d{4}-\d{2}-\d{2}$/.test(command.date), 'Choose a work date.');
   ensure(command.date >= data.now.slice(0, 10), 'The work date cannot be in the past.');
   ensure(/^\d{2}:\d{2}$/.test(command.startTime), 'Choose a start time.');
+  const trucksNeeded = approvalOrLoads(templateOf(data, job));
   ensure(
-    Number.isInteger(command.truckCount) && command.truckCount >= 1 && command.truckCount <= data.trucks.length,
-    `Choose between 1 and ${data.trucks.length} trucks.`,
+    Number.isInteger(command.truckCount) &&
+      command.truckCount >= (trucksNeeded ? 1 : 0) &&
+      command.truckCount <= (trucksNeeded ? data.trucks.length : 0),
+    trucksNeeded ? `Choose between 1 and ${data.trucks.length} trucks.` : 'This service needs no trucks.',
   );
   if (job.dispatch) {
     job.dispatch = undefined;
+    data.assignments = data.assignments.filter((item) => item.jobId !== job.id);
     log(data, actor, `Released the crew of ${job.number} to reschedule`, job.id);
   }
   job.schedule = {
@@ -52,16 +58,14 @@ export function schedule(data: AppData, actor: User, command: Of<'schedule'>): v
   log(data, actor, `Scheduled ${job.number} for ${day(command.date)} with ${command.truckCount} trucks`, job.id);
 }
 
-const datesOf = (job: Job): string[] =>
-  job.schedule && job.estimate
-    ? workDates(job.schedule.date, workDaysFor(job.estimate.loads, job.schedule.truckCount))
-    : [];
+/** Counted hauling work needs trucks; fixed-price task services do not. */
+const approvalOrLoads = (template: { unit: string }): boolean => template.unit === 'loads';
 
 /** Jobs on overlapping work days that already hold any of the requested people or assets. */
 function conflictFor(data: AppData, job: Job, ids: string[]): string | null {
   for (const other of data.jobs) {
     if (other.id === job.id || !other.dispatch || !ACTIVE.includes(other.stage)) continue;
-    if (!datesOf(other).some((date) => datesOf(job).includes(date))) continue;
+    if (!jobDates(data, other).some((date) => jobDates(data, job).includes(date))) continue;
     const { foremanId, employeeIds, truckIds, driverIds, equipmentIds } = other.dispatch;
     const held = [...employeeIds, ...truckIds, ...driverIds, ...equipmentIds];
     const clash = ids.find((id) => id !== foremanId && held.includes(id));
@@ -73,9 +77,39 @@ function conflictFor(data: AppData, job: Job, ids: string[]): string | null {
   return null;
 }
 
+/** The first days' assignments: each work day's loads shared across the crew, or one task assignment each. */
+function firstAssignments(data: AppData, job: Job, employeeIds: string[], actor: User): Assignment[] {
+  const unit = templateOf(data, job).unit;
+  const base = { jobId: job.id, unit, createdById: actor.id, createdAt: data.now };
+  const make = (userId: string, date: string, targetQuantity: number): Assignment => ({
+    ...base,
+    id: nextId(data, 'asg'),
+    userId,
+    date,
+    targetQuantity,
+    status: 'active',
+  });
+  if (unit === 'tasks' || !job.estimate || !job.schedule) {
+    return employeeIds.map((userId) => make(userId, job.schedule?.date ?? data.now.slice(0, 10), 0));
+  }
+  const perDay = job.schedule.truckCount * TRIPS_PER_TRUCK_PER_DAY;
+  return jobDates(data, job).flatMap((date, day) =>
+    splitQuantity(Math.min(perDay, job.estimate!.loads - day * perDay), employeeIds.length).flatMap((share, index) =>
+      share > 0 ? [make(employeeIds[index], date, share)] : [],
+    ),
+  );
+}
+
+/** Required for work packages in a project. Only the Foreman or Owner can complete them. */
+const FINAL_INSPECTION: ChecklistTemplateItem[] = [
+  { id: 'insp-grade', label: 'Final inspection: grade and haul-off verified', required: true, kind: 'inspection' },
+  { id: 'insp-site', label: 'Final inspection: site safe and entrance open', required: true, kind: 'inspection' },
+];
+
 export function dispatch(data: AppData, actor: User, command: Of<'dispatch'>): void {
   const job = findJob(data, command.jobId);
   requireStage(job, 'scheduled');
+  requireNoBlockers(data, job);
   ensure(job.schedule, 'Schedule the job first.');
   const template = templateOf(data, job);
   ensure(
@@ -103,14 +137,18 @@ export function dispatch(data: AppData, actor: User, command: Of<'dispatch'>): v
     `Assign one driver to each of the ${command.truckIds.length} trucks.`,
   );
   ensure(
-    command.equipmentIds.length > 0 && command.equipmentIds.every((id) => data.equipment.some((e) => e.id === id)),
+    (template.unit === 'tasks' || command.equipmentIds.length > 0) &&
+      command.equipmentIds.every((id) => data.equipment.some((e) => e.id === id)),
     'Assign at least one piece of equipment.',
   );
   const off = [command.foremanId, ...command.employeeIds, ...command.driverIds]
     .map((id) => data.users.find((u) => u.id === id))
     .find((user) => user && !user.available);
   ensure(!off, `${off?.name} is marked off today.`);
-  const unsent = job.inspection?.equipmentIds.find((id) => !command.equipmentIds.includes(id));
+  const unsent =
+    template.unit === 'tasks'
+      ? undefined
+      : job.inspection?.equipmentIds.find((id) => !command.equipmentIds.includes(id));
   ensure(
     !unsent,
     `The price includes the ${data.equipment.find((e) => e.id === unsent)?.name}. Dispatch it, or revise the inspection.`,
@@ -130,7 +168,13 @@ export function dispatch(data: AppData, actor: User, command: Of<'dispatch'>): v
     equipmentIds: [...command.equipmentIds],
     at: data.now,
   };
-  job.checklist = template.checklist.map((item) => ({ ...item, done: false }));
+  job.checklist = [
+    ...template.checklist,
+    // A work package in a project is inspected by the Foreman before it can be closed.
+    ...(job.projectId ? FINAL_INSPECTION : []),
+  ].map((item) => ({ ...item, done: false }));
+  data.assignments = data.assignments.filter((item) => item.jobId !== job.id);
+  data.assignments.push(...firstAssignments(data, job, command.employeeIds, actor));
   job.stage = 'dispatched';
   log(
     data,
@@ -180,59 +224,6 @@ export function clockOut(data: AppData, actor: User, command: Of<'clockOut'>): v
   );
 }
 
-function findItem(job: Job, itemId: string) {
-  const item = job.checklist.find((entry) => entry.id === itemId);
-  ensure(item, 'That checklist item does not exist on this job.');
-  return item;
-}
-
-export function completeChecklistItem(data: AppData, actor: User, command: Of<'completeChecklistItem'>): void {
-  const job = findJob(data, command.jobId);
-  requireAssigned(job, actor);
-  requireStage(job, 'in_progress');
-  const item = findItem(job, command.itemId);
-  ensure(!item.done, `"${item.label}" is already done.`);
-  if (item.kind === 'evidence') {
-    // Without a named photo, the newest one not yet used by another item counts.
-    const photo = command.evidenceId
-      ? job.evidence.find((entry) => entry.id === command.evidenceId)
-      : unlinkedEvidence(job)[0];
-    ensure(photo, `Add a photo before marking "${item.label}" done.`);
-    ensure(
-      !job.checklist.some((other) => other.evidenceId === photo.id),
-      'That photo is already attached to another item.',
-    );
-    item.evidenceId = photo.id;
-  }
-  item.done = true;
-  item.doneById = actor.id;
-  item.doneAt = data.now;
-  log(data, actor, `${job.number}: ${item.label} done (${progressOf(job)}%)`, job.id);
-}
-
-export function reopenChecklistItem(data: AppData, actor: User, command: Of<'reopenChecklistItem'>): void {
-  const job = findJob(data, command.jobId);
-  requireAssigned(job, actor);
-  requireStage(job, 'in_progress');
-  const item = findItem(job, command.itemId);
-  ensure(item.done, `"${item.label}" is not marked done.`);
-  Object.assign(item, { done: false, doneById: undefined, doneAt: undefined, evidenceId: undefined });
-  log(data, actor, `${job.number}: ${item.label} reopened (${progressOf(job)}%)`, job.id);
-}
-
-/** Records one work day's loads. Saving again the same day replaces that day's count. */
-export function recordLoads(data: AppData, actor: User, command: Of<'recordLoads'>): void {
-  const job = findJob(data, command.jobId);
-  if (actor.role === 'employee') requireAssigned(job, actor);
-  requireStage(job, 'in_progress', 'submitted');
-  ensure(Number.isInteger(command.loads) && command.loads >= 0, 'Loads must be a whole number, zero or more.');
-  const limit = (job.schedule?.truckCount ?? 0) * TRIPS_PER_TRUCK_PER_DAY;
-  ensure(command.loads <= limit, `${job.schedule?.truckCount} trucks can haul at most ${limit} loads in a day.`);
-  job.loadLog = { ...job.loadLog, [data.now.slice(0, 10)]: command.loads };
-  job.actualLoads = Object.values(job.loadLog).reduce((sum, loads) => sum + loads, 0);
-  log(data, actor, `Recorded ${command.loads} loads for the day on ${job.number}`, job.id);
-}
-
 export function addCrewTime(data: AppData, actor: User, command: Of<'addCrewTime'>): void {
   const job = findJob(data, command.jobId);
   requireStage(job, 'in_progress', 'submitted');
@@ -262,60 +253,23 @@ export function addCrewTime(data: AppData, actor: User, command: Of<'addCrewTime
   log(data, actor, `Entered ${command.hours} crew hours for ${name} on ${job.number}`, job.id);
 }
 
-export function submitWork(data: AppData, actor: User, command: Of<'submitWork'>): void {
-  const job = findJob(data, command.jobId);
-  requireAssigned(job, actor);
-  requireStage(job, 'in_progress');
-  const entries = data.timeEntries.filter((entry) => entry.jobId === job.id);
-  ensure(
-    entries.every((entry) => entry.clockOut),
-    'Everyone must clock out before the work is submitted.',
-  );
-  ensure(entries.length > 0, 'Record time on this job before submitting it.');
-  const open = openRequired(job);
-  ensure(open.length === 0, `Finish the checklist before submitting: ${open.map((item) => item.label).join('; ')}.`);
-  job.submission = { byId: actor.id, at: data.now, note: command.note.trim() };
-  job.stage = 'submitted';
-  log(data, actor, `Submitted ${job.number} for completion review`, job.id);
-}
-
-export function approveCompletion(data: AppData, actor: User, command: Of<'approveCompletion'>): void {
-  const job = findJob(data, command.jobId);
-  requireStage(job, 'submitted');
-  const entries = data.timeEntries.filter((entry) => entry.jobId === job.id);
-  ensure(entries.length > 0 && entries.every((entry) => entry.clockOut), 'Time records are incomplete.');
-  const short = shortfalls(data, job);
-  const override = command.override?.trim() ?? '';
-  if (short.length > 0) {
-    ensure(
-      override,
-      `The record falls short of the approved work: ${short.join('; ')}. Return it, or the Owner can accept the shortfall with a reason.`,
-    );
-    ensure(actor.role === 'owner', 'Only the Owner can accept a shortfall.');
-    ensure(override.length >= 10, 'Give a reason of at least 10 characters for accepting the shortfall.');
-  }
-  job.completion = {
-    byId: actor.id,
-    at: data.now,
-    revision: job.revision,
-    comment: command.comment.trim(),
-    override: short.length > 0 ? override : undefined,
-  };
-  job.stage = 'completed';
-  log(data, actor, `Approved completion of ${job.number}`, job.id);
-  if (short.length > 0) log(data, actor, `Accepted a shortfall (${short.join('; ')}): ${override}`, job.id);
-}
-
-export function returnWork(data: AppData, actor: User, command: Of<'returnWork'>): void {
-  const job = findJob(data, command.jobId);
-  requireStage(job, 'submitted');
-  job.returnNote = requireText(command.comment, 'what is unresolved');
-  job.submission = undefined;
-  // The reviewer's note points at unfinished work, so the last required item goes back to the crew.
-  const last = [...job.checklist].reverse().find((item) => item.required);
-  if (last) Object.assign(last, { done: false, doneById: undefined, doneAt: undefined, evidenceId: undefined });
-  job.stage = 'in_progress';
-  log(data, actor, `Returned ${job.number} to the crew: ${job.returnNote}`, job.id);
+/** A fixed-price service is billed at its configured price on one line. */
+function prepareServiceInvoice(data: AppData, actor: User, job: Job): void {
+  const price = job.servicePrice;
+  ensure(price && !price.complimentary, 'A complimentary service is not invoiced.');
+  const service = data.services.find((item) => item.id === job.serviceId);
+  data.invoices.push({
+    id: nextId(data, 'inv'),
+    number: `INV-${5010 + data.invoices.length + 1}`,
+    jobId: job.id,
+    status: 'draft',
+    lines: [{ label: `${service?.name ?? 'Service'}, ${job.address}`, amountCents: price.cents }],
+    totalCents: price.cents,
+    preparedById: actor.id,
+    preparedAt: data.now,
+  });
+  job.stage = 'invoiced';
+  log(data, actor, `Prepared a draft invoice for ${job.number}: ${money(price.cents)}`, job.id, true);
 }
 
 export function prepareInvoice(data: AppData, actor: User, command: Of<'prepareInvoice'>): void {
@@ -323,7 +277,8 @@ export function prepareInvoice(data: AppData, actor: User, command: Of<'prepareI
   const existing = data.invoices.find((invoice) => invoice.jobId === job.id);
   ensure(!existing, `${existing?.number} already exists for ${job.number}.`);
   requireStage(job, 'completed');
-  ensure(job.completion && job.estimate, 'Completion must be reviewed before invoicing.');
+  ensure(job.completion && (job.estimate || job.servicePrice), 'Completion must be reviewed before invoicing.');
+  if (!job.estimate) return prepareServiceInvoice(data, actor, job);
   // Contingency is part of the approved price, so it is spread across billable lines.
   const { lines, totalCents } = job.estimate;
   const overhead = lines.filter((l) => l.key === 'contingency');

@@ -6,11 +6,11 @@ import { nextStep, STAGE_INFO, STAGES, stageIndex } from '../../domain/stages';
 import type { Job } from '../../domain/types';
 import { useHerOpsStore } from '../../stores/useHerOpsStore';
 
-import { clearNotice, notify } from './ui';
+import { clearNotice } from './ui';
 
 /** Demonstration controls that stand in for days passing on site. No worker has these. */
 export const ShiftControls: React.FC<{ job: Job }> = ({ job }) => {
-  const { data, advance, finishShifts } = useHerOpsStore();
+  const { data, advance } = useHerOpsStore();
   if (!job.schedule || (job.stage !== 'dispatched' && job.stage !== 'in_progress')) return null;
   const start = `${job.schedule.date}T13:00:00.000Z`;
   const working = data.timeEntries.some((entry) => entry.jobId === job.id && !entry.clockOut);
@@ -28,18 +28,6 @@ export const ShiftControls: React.FC<{ job: Job }> = ({ job }) => {
       {working && (
         <button type="button" className="guide-button" onClick={() => advance(240)}>
           Demo: +4 hours
-        </button>
-      )}
-      {job.stage === 'in_progress' && (
-        <button
-          type="button"
-          className="guide-button"
-          onClick={() => {
-            finishShifts(job.id);
-            notify('Remaining shifts recorded and the work submitted for review (simulated days).');
-          }}
-        >
-          Demo: finish shifts
         </button>
       )}
     </>

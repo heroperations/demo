@@ -2,12 +2,19 @@ import { RATES } from './estimate';
 import { hoursBetween } from './format';
 import { stageIndex } from './stages';
 import type { AppData, Job } from './types';
+import { verifiedQuantity } from './work';
 
 export function actualHours(data: AppData, jobId: string, userId?: string): number {
   const total = data.timeEntries
     .filter((entry) => entry.jobId === jobId && (!userId || entry.userId === userId) && entry.clockOut)
     .reduce((sum, entry) => sum + hoursBetween(entry.clockIn, entry.clockOut!), 0);
   return Math.round(total * 100) / 100;
+}
+
+/** What a fixed-price visit cost: recorded crew hours at the sample labor rate. Null until hours are recorded. */
+export function serviceCost(data: AppData, job: Job): number | null {
+  const hours = actualHours(data, job.id);
+  return hours > 0 ? Math.round(hours * RATES.laborCentsPerHour) : null;
 }
 
 export interface JobCosts {
@@ -26,13 +33,14 @@ export function jobCosts(data: AppData, job: Job): JobCosts | null {
   const estimate = job.estimate;
   if (!estimate) return null;
   const hours = actualHours(data, job.id);
+  const loads = verifiedQuantity(data, job);
   const assumedCents = estimate.lines
     .filter((line) => ['equipment', 'materials', 'mobilization', 'extra'].includes(line.key))
     .reduce((sum, line) => sum + line.amountCents, 0);
   const actualCents =
-    job.actualLoads === undefined || hours === 0
+    loads === 0 || hours === 0
       ? null
-      : assumedCents + Math.round(hours * RATES.laborCentsPerHour) + job.actualLoads * RATES.haulCentsPerLoad;
+      : assumedCents + Math.round(hours * RATES.laborCentsPerHour) + loads * RATES.haulCentsPerLoad;
   return {
     estimatedCents: estimate.totalCents,
     estimatedHours: estimate.laborHours,

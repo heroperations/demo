@@ -35,7 +35,7 @@ export const RoleSelect: React.FC<{ label: string }> = ({ label }) => {
 };
 
 const DemoPanel: React.FC<{ open: boolean; onClose: () => void; extra?: ReactNode }> = ({ open, onClose, extra }) => {
-  const { data, jumpTo, reset, simulateRequest, setWeatherRisk, advance } = useHerOpsStore();
+  const { data, jumpTo, reset, simulateRequest, simulateConstruction, setWeatherRisk, advance } = useHerOpsStore();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [target, setTarget] = useState<Stage>('estimated');
@@ -88,6 +88,28 @@ const DemoPanel: React.FC<{ open: boolean; onClose: () => void; extra?: ReactNod
                 }}
               >
                 {delivered ? 'Resume guided demo' : 'Start guided demo'}
+              </IonButton>
+              <IonButton
+                fill="outline"
+                disabled={data.projects.some((item) => item.id === 'proj-alder-bend')}
+                onClick={() => {
+                  simulateConstruction(true);
+                  notify('A construction request arrived with nine attachments (simulated email, fictional package).');
+                  go('/app/jobs/job-3102');
+                }}
+              >
+                Simulate construction email with attachments
+              </IonButton>
+              <IonButton
+                fill="outline"
+                disabled={data.projects.some((item) => item.id === 'proj-alder-bend')}
+                onClick={() => {
+                  simulateConstruction(false);
+                  notify('A construction request arrived with no attachments. Attach the sample files by hand.');
+                  go('/app/jobs/job-3102');
+                }}
+              >
+                Simulate construction email, attach by hand
               </IonButton>
               <IonButton
                 fill="outline"

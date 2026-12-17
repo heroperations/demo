@@ -35,11 +35,19 @@ const WHO: Record<Command['type'], Role[]> = {
   resolveBlocker: ['owner', 'estimator', 'foreman'],
   completeChecklistItem: ['employee'],
   reopenChecklistItem: ['employee'],
-  recordLoads: ['foreman', 'employee'],
   addCrewTime: ['foreman'],
-  submitWork: ['employee'],
-  approveCompletion: ['owner', 'foreman'],
-  returnWork: ['owner', 'foreman'],
+  submitWorkReport: ['employee'],
+  verifyWorkReport: ['owner', 'foreman'],
+  returnWorkReport: ['owner', 'foreman'],
+  assignFollowUp: ['owner'],
+  reassignWork: ['owner'],
+  adjustTargets: ['owner'],
+  runPreparedAnalysis: ['owner', 'estimator', 'foreman'],
+  resolveFinding: ['owner', 'estimator', 'foreman'],
+  completePrerequisite: ['owner', 'foreman'],
+  completeInspection: ['owner', 'foreman'],
+  recordIssue: ['owner', 'foreman', 'employee'],
+  closeJob: ['owner'],
   prepareInvoice: ['accounting'],
   releaseInvoice: ['owner'],
 };
@@ -136,7 +144,7 @@ describe('workflow templates', () => {
 
   it('lets a standard service skip the approval chain and the locate', () => {
     let data = bare(SERVICE_IDS.driveway);
-    const scheduled = apply(data, owner, schedule);
+    const scheduled = apply(data, owner, { ...schedule, truckCount: 0 });
     if (!scheduled.ok) throw new Error(scheduled.reason);
     data = scheduled.data;
     const dispatched = apply(data, owner, {
@@ -144,9 +152,9 @@ describe('workflow templates', () => {
       jobId: ID,
       foremanId: foreman,
       employeeIds: [employee],
-      truckIds: ['truck-1'],
-      driverIds: ['driver-1'],
-      equipmentIds: ['exc-320', 'skid-259'],
+      truckIds: [],
+      driverIds: [],
+      equipmentIds: [],
     });
     expect(dispatched.ok).toBe(true);
   });
@@ -157,25 +165,35 @@ describe('workflow templates', () => {
       if (!result.ok) throw new Error(`${command.type}: ${result.reason}`);
       return result.data;
     };
-    let data = step(bare(SERVICE_IDS.driveway), owner, schedule);
+    let data = step(bare(SERVICE_IDS.driveway), owner, { ...schedule, truckCount: 0 });
     data = step(data, owner, {
       type: 'dispatch',
       jobId: ID,
       foremanId: foreman,
       employeeIds: [employee],
-      truckIds: ['truck-1'],
-      driverIds: ['driver-1'],
-      equipmentIds: ['exc-320', 'skid-259'],
+      truckIds: [],
+      driverIds: [],
+      equipmentIds: [],
     });
     expect(data.jobs.find((item) => item.id === ID)?.checklist.map((item) => item.id)).toEqual(['done', 'photo']);
     data = advanceClock(data, 2 * 24 * 60);
     data = step(data, employee, { type: 'clockIn', jobId: ID });
     data = step(advanceClock(data, 60), employee, { type: 'clockOut', jobId: ID });
     // The photo is optional for this service, so the one required task is enough.
-    expect(apply(data, employee, { type: 'submitWork', jobId: ID, note: '' }).ok).toBe(false);
+    const report: Command = { type: 'submitWorkReport', jobId: ID, date: '2026-12-17', quantity: 0, note: '' };
+    data = step(data, employee, report);
+    data = step(data, foreman, {
+      type: 'verifyWorkReport',
+      jobId: ID,
+      userId: employee,
+      date: '2026-12-17',
+      comment: '',
+    });
+    expect(data.jobs.find((item) => item.id === ID)?.stage).toBe('in_progress');
     data = step(data, employee, { type: 'completeChecklistItem', jobId: ID, itemId: 'done' });
-    data = step(data, employee, { type: 'submitWork', jobId: ID, note: '' });
     expect(data.jobs.find((item) => item.id === ID)?.stage).toBe('submitted');
+    data = step(data, owner, { type: 'closeJob', jobId: ID, comment: '' });
+    expect(data.jobs.find((item) => item.id === ID)?.stage).toBe('completed');
     expect(data.jobs.find((item) => item.id === ID)?.pricingApproval).toBeUndefined();
   });
 });

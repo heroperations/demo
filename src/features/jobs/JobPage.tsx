@@ -4,9 +4,12 @@ import { Link, useParams } from 'react-router-dom';
 import { SCENARIO_JOB_ID } from '../../data/requests';
 import { dateTime, day } from '../../domain/format';
 import { canSee, visibleJobs } from '../../domain/permissions';
+import { templateOf } from '../../domain/services';
 import { awaitingCustomer, STAGE_INFO, stageIndex } from '../../domain/stages';
 import type { Job } from '../../domain/types';
 import { useActorId, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
+import { BeforeAfterPhotos, ComplimentaryDone } from '../hoa/BeforeAfter';
+import { ServicePlan } from '../hoa/ServicePlan';
 import InvoiceView from '../invoicing/InvoiceView';
 import { NeedsRole, Page, Panel, StageBadge } from '../shell/Common';
 import { customerName, userName } from '../shell/names';
@@ -42,7 +45,9 @@ const PrepareInvoice: React.FC<{ job: Job }> = ({ job }) => {
 
 /** The one panel that moves this job forward from its current stage. */
 const StagePanel: React.FC<{ job: Job }> = ({ job }) => {
-  const invoice = useData().invoices.find((item) => item.jobId === job.id);
+  const data = useData();
+  const invoice = data.invoices.find((item) => item.jobId === job.id);
+  const fixedPrice = templateOf(data, job).unit === 'tasks';
   const role = useHerOpsStore((state) => state.role);
   const me = useActorId();
   const officeOnly =
@@ -67,9 +72,25 @@ const StagePanel: React.FC<{ job: Job }> = ({ job }) => {
     case 'owner_review':
       return <ApprovalPanel key={job.stage} job={job} />;
     case 'approved':
-      return awaitingCustomer(job) ? <AcceptancePanel job={job} /> : <SchedulePanel job={job} primary />;
     case 'scheduled':
-      return <DispatchPanel key={job.schedule?.truckCount} job={job} />;
+      if (fixedPrice) {
+        return (
+          <Panel
+            title={job.stage === 'approved' ? 'Schedule the service' : 'Dispatch the crew'}
+            action
+            testId="scheduling"
+          >
+            <ServicePlan job={job} />
+          </Panel>
+        );
+      }
+      return job.stage === 'scheduled' ? (
+        <DispatchPanel key={job.schedule?.truckCount} job={job} />
+      ) : awaitingCustomer(job) ? (
+        <AcceptancePanel job={job} />
+      ) : (
+        <SchedulePanel job={job} primary />
+      );
     case 'dispatched':
     case 'in_progress':
       return <FieldPanel job={job} />;
@@ -78,7 +99,19 @@ const StagePanel: React.FC<{ job: Job }> = ({ job }) => {
     case 'completed':
       return <PrepareInvoice job={job} />;
     default:
-      return invoice ? <InvoiceView invoice={invoice} action={job.stage === 'invoiced'} /> : null;
+      if (invoice) {
+        return (
+          <>
+            {job.householdId && (
+              <Panel title="Before and after">
+                <BeforeAfterPhotos job={job} />
+              </Panel>
+            )}
+            <InvoiceView invoice={invoice} action={job.stage === 'invoiced'} />
+          </>
+        );
+      }
+      return job.servicePrice?.complimentary ? <ComplimentaryDone job={job} /> : null;
   }
 };
 
@@ -178,6 +211,7 @@ const JobPage: React.FC = () => {
   const seesPrices = role !== 'employee';
   const planner = role === 'owner' || role === 'foreman';
   const started = data.timeEntries.some((entry) => entry.jobId === job.id);
+  const fixedPrice = templateOf(data, job).unit === 'tasks';
 
   return (
     <Page title={job.title} lede={`${job.number} · ${customerName(data, job)} · ${job.address}`} back={BACK}>
@@ -205,10 +239,10 @@ const JobPage: React.FC = () => {
         {seesPrices ? <EstimateView job={job} /> : null}
       </div>
 
-      {planner && (job.stage === 'scheduled' || (job.stage === 'dispatched' && !started)) && (
+      {planner && !fixedPrice && (job.stage === 'scheduled' || (job.stage === 'dispatched' && !started)) && (
         <SchedulePanel job={job} primary={false} />
       )}
-      {planner && index >= stageIndex('estimated') && index <= stageIndex('scheduled') && (
+      {planner && !fixedPrice && index >= stageIndex('estimated') && index <= stageIndex('scheduled') && (
         <InspectionPanel key={job.revision} job={job} primary={false} />
       )}
 

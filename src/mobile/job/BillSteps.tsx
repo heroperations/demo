@@ -30,7 +30,7 @@ export const CompletedStep: React.FC<{ job: Job }> = ({ job }) => {
       }
     >
       <Step title="Ready to invoice">
-        <p className="m-total">{money(job.estimate!.totalCents)}</p>
+        <p className="m-total">{money(job.estimate?.totalCents ?? job.servicePrice?.cents ?? 0)}</p>
         <Facts items={[['Bill to', customerName(data, job)]]} />
         <p className="muted">Completion is approved. The invoice bills the approved estimate.</p>
         {job.completion?.override && (

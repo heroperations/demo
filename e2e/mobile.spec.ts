@@ -11,7 +11,8 @@ import {
   openDemoControls,
   settled,
   test,
-  thinSubmission,
+  partialDay,
+  verifyAll,
 } from './helpers';
 
 test.beforeEach(({ page }) => {
@@ -128,26 +129,37 @@ test('the excavation job runs from request to released invoice on phone screens'
   await closeDemoControls(page);
   await action(page, 'Clock in').click();
   await expect(action(page, 'Clock out')).toBeVisible();
-  await action(page, 'Add progress').click();
-  await page.getByLabel('Loads hauled today').fill('36');
-  await button(page, 'Save loads').click();
-  await button(page, 'Add photo: Finished grade').click();
+  await action(page, 'Report work').click();
+  await page.getByLabel('Loads completed').fill('18');
+  await button(page, 'Add photo').click();
   await button(page, 'Mark done: Finished grade photographed').click();
   await expect(page.getByTestId('progress')).toHaveText('25%');
+  await button(page, 'Submit work report').click();
+  await expect(page.getByRole('alert')).toContainText(/clock out/i);
   await button(page, 'Done').click();
-  await action(page, 'Submit work').click();
-  await expect(screen(page).getByRole('alert')).toContainText('clock out');
+  // The one hand-operated employee finishes their own day; the rest of the crew is simulated for the Foreman.
   const demo = await openDemoControls(page);
-  await demo.getByRole('button', { name: 'Demo: finish shifts' }).click();
+  await demo.getByRole('button', { name: 'Demo: +4 hours' }).click();
   await closeDemoControls(page);
-  await ready(page, 'Continue as Foreman');
+  await action(page, 'Clock out').click();
+  await action(page, 'Report work').click();
+  await page.getByLabel('Loads completed').fill('18');
+  await button(page, 'Submit work report').click();
+  await button(page, 'Done').click();
+
+  // Reported work is not finished work: the Foreman verifies each report first.
+  await asRole(page, 'foreman');
+  await verifyAll(page);
+  await ready(page, 'Continue as Owner / Manager');
+  await expect(screen(page).getByTestId('reports')).toContainText('84 of 84');
+  await asRole(page, 'employee');
   await expect(screen(page).getByTestId('office')).toBeVisible();
   await expect(screen(page).getByText('$')).toHaveCount(0);
 
-  await action(page, 'Continue as Foreman').click();
-  await ready(page, 'Approve completion');
+  await asRole(page, 'owner');
+  await ready(page, 'Close job');
   await short(page);
-  await action(page, 'Approve completion').click();
+  await action(page, 'Close job').click();
   await ready(page, 'Continue as Accounting');
   await action(page, 'Continue as Accounting').click();
   await ready(page, 'Prepare invoice');
@@ -197,8 +209,7 @@ test('secondary actions stay reachable from the job rows', async ({ page }) => {
 
   await jumpTo(page, 'submitted');
   await asRole(page, 'owner');
-  await action(page, 'Return…').click();
-  await expect(button(page, 'Return for correction')).toBeVisible();
+  await expect(action(page, 'Close job')).toBeVisible();
 });
 
 test('a crew member sees where, when and what on the first screen', async ({ page }) => {
@@ -325,18 +336,18 @@ test('list screens are short, fit the width and lead to the job', async ({ page 
   await settled(page, 'REQ-2038');
 });
 
-test('a thin record needs the Owner and a reason before it can be billed', async ({ page }) => {
-  await thinSubmission(page);
+test('partial production is accepted, and only the Owner can close early with a reason', async ({ page }) => {
+  await partialDay(page);
   await asRole(page, 'foreman');
-  await expect(screen(page).getByTestId('shortfalls')).toContainText('truck loads recorded');
-  await expect(action(page, 'Return for correction')).toBeVisible();
-  await expect(action(page, 'Approve completion')).toBeHidden();
+  await verifyAll(page);
+  await expect(screen(page).getByTestId('reports')).toContainText('10 of 84');
+  await expect(screen(page).getByTestId('reports')).toContainText('Outstanding loads74');
   await asRole(page, 'owner');
-  await action(page, 'Accept shortfall…').click();
-  const sheet = page.locator('ion-modal.show-modal');
-  await sheet.getByRole('button', { name: 'Accept and approve' }).click();
-  await expect(sheet.getByRole('alert')).toContainText('falls short');
-  await sheet.getByLabel('Reason for accepting the shortfall').fill('Customer signed off on site');
-  await sheet.getByRole('button', { name: 'Accept and approve' }).click();
-  await expect(screen(page)).toContainText('Shortfall accepted by the Owner');
+  await expect(screen(page).getByTestId('shortfalls')).toContainText('10 of 84 truck loads verified');
+  await expect(screen(page).getByTestId('follow-up')).toBeVisible();
+  await action(page, 'Close early').click();
+  await expect(page.getByRole('alert')).toContainText('outstanding');
+  await page.getByLabel('Reason for closing early').fill('Customer accepted the smaller excavation');
+  await action(page, 'Close early').click();
+  await ready(page, 'Continue as Accounting');
 });

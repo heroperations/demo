@@ -30,7 +30,9 @@ export type Capability =
   | 'act.customerDecision'
   | 'act.schedule'
   | 'act.field'
-  | 'act.loads'
+  | 'act.assign'
+  | 'act.closeJob'
+  | 'act.issue'
   | 'act.crewTime'
   | 'act.completionReview'
   | 'act.invoicePrepare'
@@ -46,12 +48,16 @@ export interface Company {
   permissions: Permissions;
 }
 
+export type WorkUnit = 'loads' | 'tasks';
+
 /** A step the crew must finish before work is handed over. Evidence steps need a photo attached. */
 export interface ChecklistTemplateItem {
   id: string;
   label: string;
   required: boolean;
-  kind: 'task' | 'evidence';
+  kind: 'task' | 'evidence' | 'inspection';
+  /** For a photo item: the only photo category it accepts. */
+  category?: EvidenceCategory;
 }
 
 export interface ChecklistItem extends ChecklistTemplateItem {
@@ -59,6 +65,8 @@ export interface ChecklistItem extends ChecklistTemplateItem {
   doneById?: string;
   doneAt?: string;
   evidenceId?: string;
+  /** Produced by the guided crew simulation, not entered by a person. */
+  simulated?: boolean;
 }
 
 /** The rules a kind of service follows. Services that need no custom price skip the approval chain. */
@@ -69,6 +77,8 @@ export interface WorkflowTemplate {
   approvalRequired: boolean;
   /** A utility locate must be confirmed before anyone is sent to dig. */
   locateRequired: boolean;
+  /** What one unit of work means. Loads are counted per person per day; tasks are checklist items. */
+  unit: WorkUnit;
   /** Copied onto each job when it is dispatched. Progress is calculated from it. */
   checklist: ChecklistTemplateItem[];
 }
@@ -95,7 +105,38 @@ export interface ProjectDocument {
   source: string;
   addedById: string;
   addedAt: string;
-  analyzed: false;
+  /** 'prepared' only for a shipped fictional sample; every other file stays unanalyzed. */
+  analyzed: false | 'prepared';
+  revision?: string;
+  fileName?: string;
+  /** The shipped sample this file matched, if any. */
+  sampleId?: string;
+}
+
+/** One result of the prepared analysis. It cites documents and keeps every value; it never picks one. */
+export interface AnalysisFinding {
+  id: string;
+  projectId: string;
+  key: string;
+  kind: 'conflict' | 'missing' | 'exclusion' | 'requirement' | 'invalid';
+  severity: 'critical' | 'warning' | 'info';
+  summary: string;
+  sources: string[];
+  values: { documentId: string; label: string; value: string }[];
+  blockerId?: string;
+  status: 'open' | 'resolved';
+  resolution?: string;
+  resolvedById?: string;
+  resolvedAt?: string;
+}
+
+/** An operational prerequisite a work package needs before it can be scheduled. */
+export interface Prerequisite {
+  id: string;
+  label: string;
+  done: boolean;
+  doneById?: string;
+  doneAt?: string;
 }
 
 /** Something that must be settled before the affected work packages can be approved. */
@@ -111,6 +152,7 @@ export interface Blocker {
   resolution?: string;
   resolvedById?: string;
   resolvedAt?: string;
+  findingId?: string;
 }
 
 export interface Service {
@@ -118,7 +160,35 @@ export interface Service {
   companyId: string;
   name: string;
   templateId: string;
+  /** Configured price for a service sold at a fixed price. Sample figure, not decided with the customer. */
+  priceCents?: number;
 }
+
+/** A neighborhood whose residents order services from a dedicated link. */
+export interface Community {
+  id: string;
+  name: string;
+  customerId: string;
+  serviceIds: string[];
+}
+
+/** A resident household on a community roster. Registration verifies the resident against this record. */
+export interface Household {
+  id: string;
+  communityId: string;
+  name: string;
+  address: string;
+  /** First digits of the phone number on file. A placeholder verification method, not decided. */
+  phonePrefix: string;
+  registered: boolean;
+  /** The request that used the complimentary first service. */
+  complimentaryJobId?: string;
+}
+
+/** What a resident can do. These commands act for a household, not for a staff role. */
+export type ResidentCommand =
+  | { type: 'registerResident'; communityId: string; name: string; address: string; phone: string }
+  | { type: 'requestService'; householdId: string; serviceId: string };
 
 export type Stage =
   | 'received'
@@ -205,12 +275,16 @@ export interface Analysis {
   nextSteps: string[];
 }
 
+export type EvidenceCategory = 'Before' | 'Progress' | 'Finished' | 'Issue' | 'Other';
+
 export interface Evidence {
   id: string;
   label: string;
   image: string;
+  category?: EvidenceCategory;
   byId: string;
   at: string;
+  simulated?: boolean;
 }
 
 export interface Inspection {
@@ -303,17 +377,23 @@ export interface Job {
   /** Calculated progress comes from these items; nobody types a percentage. */
   checklist: ChecklistItem[];
   evidence: Evidence[];
-  actualLoads?: number;
-  /** Loads hauled per work day. `actualLoads` is their sum. */
-  loadLog?: Record<string, number>;
   /** Priced additions to the scope. */
   extras?: ScopeExtra[];
   locate?: { ticket: string; byId: string; at: string };
   /** The clarification a person approved. Sending is simulated. */
   reply?: { text: string; byId: string; at: string };
-  submission?: { byId: string; at: string; note: string };
-  /** `override` is the Owner's reason for accepting a record that falls short of the approved work. */
-  completion?: Approval & { override?: string };
+  /** The resident household that ordered this service. */
+  householdId?: string;
+  /** Operational prerequisites before scheduling. */
+  prerequisites?: Prerequisite[];
+  /** When management closed the job (final closure). */
+  closedAt?: string;
+  /** Operational issues and incomplete work recorded by the crew, Foreman or management. */
+  issues?: JobIssue[];
+  /** The configured price of a fixed-price service. A complimentary service is charged nothing. */
+  servicePrice?: { cents: number; complimentary: boolean };
+  /** Final closure. `override` is the Owner's reason for closing with work outstanding; `variance` notes hours below the estimate. */
+  completion?: Approval & { override?: string; variance?: string };
   /** The customer's acceptance of one estimate revision, recorded by the Owner (simulated). */
   acceptance?: Approval;
 }
@@ -325,6 +405,57 @@ export interface TimeEntry {
   clockIn: string;
   clockOut?: string;
   enteredById: string;
+  simulated?: boolean;
+}
+
+export interface JobIssue {
+  id: string;
+  text: string;
+  kind: 'issue' | 'incomplete';
+  byId: string;
+  at: string;
+}
+
+/** Who is responsible for how much work on one day. One per person, job and day. */
+export interface Assignment {
+  id: string;
+  jobId: string;
+  userId: string;
+  date: string;
+  unit: WorkUnit;
+  /** Planned quantity for the day. Zero for task work. */
+  targetQuantity: number;
+  createdById: string;
+  createdAt: string;
+  /** A reassigned or removed assignment is kept for the record. Only active ones count. */
+  status: 'active' | 'reassigned' | 'removed';
+  replacedById?: string;
+  /** The target before management adjusted it. */
+  originalTarget?: number;
+}
+
+/** What one employee actually accomplished on their assignment. The Foreman verifies it. */
+export interface WorkReport {
+  id: string;
+  assignmentId: string;
+  jobId: string;
+  userId: string;
+  date: string;
+  quantity: number;
+  note: string;
+  issue?: string;
+  /** Hours the person recorded on this job that day. A variance is noted, never a rejection. */
+  hours: number;
+  /** No photo from this person on this day. Flagged for follow-up, never a block. */
+  evidenceMissing: boolean;
+  /** Required tasks the employee says are not done. */
+  incompleteTasks?: string[];
+  simulated?: boolean;
+  status: 'submitted' | 'verified' | 'returned';
+  submittedAt: string;
+  verifiedById?: string;
+  verifiedAt?: string;
+  reviewNote?: string;
 }
 
 export interface Invoice {
@@ -360,6 +491,13 @@ export interface AppData {
   projects: Project[];
   documents: ProjectDocument[];
   blockers: Blocker[];
+  assignments: Assignment[];
+  workReports: WorkReport[];
+  communities: Community[];
+  households: Household[];
+  /** True while the guided demonstration is running. Automatic crew simulation is only allowed then. */
+  guidedDemo: boolean;
+  findings: AnalysisFinding[];
   seq: number;
   weatherRisk: boolean;
   users: User[];
@@ -378,7 +516,7 @@ export type Command =
   | { type: 'analyze'; jobId: string }
   | { type: 'updateScope'; jobId: string; scope: string[] }
   | { type: 'saveInspection'; jobId: string; inspection: Inspection }
-  | { type: 'addEvidence'; jobId: string; label: string; image: string }
+  | { type: 'addEvidence'; jobId: string; label: string; image: string; category?: EvidenceCategory }
   | { type: 'approveScope'; jobId: string; comment: string }
   | { type: 'submitPricing'; jobId: string; comment: string }
   | { type: 'approveFinancial'; jobId: string; comment: string }
@@ -399,7 +537,6 @@ export type Command =
   | { type: 'openRevision'; jobId: string; reason: string }
   | { type: 'clockIn'; jobId: string }
   | { type: 'clockOut'; jobId: string }
-  | { type: 'addDocument'; projectId: string; jobId?: string; name: string; kind: DocumentKind; source: string }
   | {
       type: 'raiseBlocker';
       projectId: string;
@@ -410,12 +547,38 @@ export type Command =
   | { type: 'resolveBlocker'; blockerId: string; resolution: string }
   | { type: 'completeChecklistItem'; jobId: string; itemId: string; evidenceId?: string }
   | { type: 'reopenChecklistItem'; jobId: string; itemId: string }
-  | { type: 'recordLoads'; jobId: string; loads: number }
   | { type: 'addCrewTime'; jobId: string; userId: string; hours: number }
-  | { type: 'submitWork'; jobId: string; note: string }
-  | { type: 'approveCompletion'; jobId: string; comment: string; override?: string }
+  | {
+      type: 'submitWorkReport';
+      jobId: string;
+      date: string;
+      quantity: number;
+      note: string;
+      issue?: string;
+      incompleteTasks?: string[];
+    }
+  | { type: 'verifyWorkReport'; jobId: string; userId: string; date: string; comment: string }
+  | { type: 'returnWorkReport'; jobId: string; userId: string; date: string; comment: string }
+  | { type: 'assignFollowUp'; jobId: string; date: string; userIds: string[]; targetQuantity: number }
+  | {
+      type: 'addDocument';
+      projectId: string;
+      jobId?: string;
+      name: string;
+      kind: DocumentKind;
+      source: string;
+      fileName?: string;
+      sampleId?: string;
+    }
+  | { type: 'runPreparedAnalysis'; projectId: string }
+  | { type: 'resolveFinding'; findingId: string; resolution: string }
+  | { type: 'completePrerequisite'; jobId: string; itemId: string }
+  | { type: 'completeInspection'; jobId: string; itemId: string }
+  | { type: 'adjustTargets'; jobId: string; date: string; targets: { userId: string; quantity: number }[] }
+  | { type: 'recordIssue'; jobId: string; text: string; kind: 'issue' | 'incomplete' }
+  | { type: 'reassignWork'; jobId: string; date: string; fromUserId: string; toUserId?: string }
+  | { type: 'closeJob'; jobId: string; comment: string; justification?: string }
   | { type: 'recordCustomerDecision'; jobId: string; accepted: boolean; note: string }
-  | { type: 'returnWork'; jobId: string; comment: string }
   | { type: 'prepareInvoice'; jobId: string }
   | { type: 'releaseInvoice'; invoiceId: string };
 

@@ -1,10 +1,12 @@
 import { can, COMMAND_CAPABILITY, ROLE_LABEL, rolesWith } from '../permissions';
-import type { AppData, Command, Result, User } from '../types';
+import type { AppData, Command, ResidentCommand, Result, User } from '../types';
 
 import { Blocked, ensure, findJob, log, nextId, requireStage, requireText } from './context';
 import * as operations from './operations';
 import * as planning from './planning';
 import * as projects from './projects';
+import * as resident from './resident';
+import * as work from './work';
 
 function addEvidence(data: AppData, actor: User, command: Extract<Command, { type: 'addEvidence' }>): void {
   const job = findJob(data, command.jobId);
@@ -15,7 +17,14 @@ function addEvidence(data: AppData, actor: User, command: Extract<Command, { typ
     requireStage(job, 'analyzed', 'estimated', 'in_progress');
   }
   const label = requireText(command.label, 'a short caption');
-  job.evidence.push({ id: nextId(data, 'ev'), label, image: command.image, byId: actor.id, at: data.now });
+  job.evidence.push({
+    id: nextId(data, 'ev'),
+    label,
+    image: command.image,
+    category: command.category,
+    byId: actor.id,
+    at: data.now,
+  });
   log(data, actor, `Added sample evidence to ${job.number}: ${label}`, job.id);
 }
 
@@ -26,7 +35,9 @@ function companyFor(data: AppData, command: Command): string {
       ? command.projectId
       : 'blockerId' in command
         ? data.blockers.find((item) => item.id === command.blockerId)?.projectId
-        : undefined;
+        : 'findingId' in command
+          ? data.findings.find((item) => item.id === command.findingId)?.projectId
+          : undefined;
   const project = data.projects.find((item) => item.id === projectId);
   if (project) return project.companyId;
   const jobId =
@@ -44,6 +55,7 @@ const HANDLERS: { [T in Command['type']]: Handler<T> } = {
   ...planning,
   ...operations,
   ...projects,
+  ...work,
   addEvidence,
 };
 
@@ -66,6 +78,20 @@ export function apply(current: AppData, actorId: string, command: Command): Resu
     );
     data.now = new Date(Date.parse(data.now) + 60_000).toISOString();
     (HANDLERS[command.type] as (d: AppData, a: User, c: Command) => void)(data, actor, command);
+    return { ok: true, data };
+  } catch (error) {
+    if (error instanceof Blocked) return { ok: false, reason: error.message };
+    throw error;
+  }
+}
+
+/** Resident commands act for a household, not a staff role. The same rules and clone-on-write apply. */
+export function applyResident(current: AppData, command: ResidentCommand): Result {
+  const data = structuredClone(current);
+  try {
+    data.now = new Date(Date.parse(data.now) + 60_000).toISOString();
+    if (command.type === 'registerResident') resident.registerResident(data, command);
+    else resident.requestService(data, command);
     return { ok: true, data };
   } catch (error) {
     if (error instanceof Blocked) return { ok: false, reason: error.message };

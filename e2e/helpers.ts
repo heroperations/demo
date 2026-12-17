@@ -88,6 +88,14 @@ export async function jumpTo(page: Page, stage: string): Promise<void> {
   await settled(page);
 }
 
+/** Turns guided demo mode on for the job already loaded, as the presenter does with Resume guided demo. */
+export async function resumeGuided(page: Page): Promise<void> {
+  const panel = await openDemoControls(page);
+  await panel.getByRole('button', { name: 'Resume guided demo' }).click();
+  await expect(panel).toBeHidden();
+  if (isPhone(page)) await settled(page);
+}
+
 export async function expectNoSidewaysScroll(page: Page): Promise<void> {
   const overflow = await page.evaluate(() => {
     const roots = [document.documentElement];
@@ -100,26 +108,29 @@ export async function expectNoSidewaysScroll(page: Page): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
-/** Submits a job after a quarter hour on site with the checklist finished and nothing hauled. */
-export async function thinSubmission(page: Page): Promise<void> {
+/** The Foreman verifies every report waiting for review. */
+export async function verifyAll(page: Page): Promise<void> {
+  const scope = isPhone(page) ? await settled(page) : page;
+  const verify = scope.getByRole('button', { name: /^Verify / });
+  while ((await verify.count()) > 0) await verify.first().click();
+}
+
+/**
+ * One employee finishes a short day: four hours on site, ten loads reported, nothing else assigned or verified.
+ * Leaves the job on site with most of the work outstanding.
+ */
+export async function partialDay(page: Page, guided = false): Promise<void> {
   await page.goto('./app/dashboard');
   await jumpTo(page, 'in_progress');
+  if (guided) await resumeGuided(page);
   await asRole(page, 'employee');
   const demo = isPhone(page) ? await openDemoControls(page) : page;
   await demo.getByRole('button', { name: 'Demo: +4 hours' }).click();
   if (isPhone(page)) await closeDemoControls(page);
   const at = isPhone(page) ? await settled(page) : page;
   await at.getByRole('button', { name: 'Clock out', exact: true }).click();
-  if (isPhone(page)) await at.getByRole('button', { name: 'Add progress', exact: true }).click();
-  await button(page, 'Add photo: Finished grade').click();
-  for (const label of [
-    'Work area marked out',
-    'Excavation and grading complete to plan',
-    'Finished grade photographed',
-    'Site left clean and safe',
-  ]) {
-    await button(page, `Mark done: ${label}`).click();
-  }
+  if (isPhone(page)) await at.getByRole('button', { name: 'Report work', exact: true }).click();
+  await page.getByLabel('Loads completed').fill('10');
+  await button(page, 'Submit work report').click();
   if (isPhone(page)) await button(page, 'Done').click();
-  await at.getByRole('button', { name: isPhone(page) ? 'Submit work' : 'Submit completed work', exact: true }).click();
 }
