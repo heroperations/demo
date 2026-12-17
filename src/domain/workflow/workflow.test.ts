@@ -4,6 +4,7 @@ import { EQUIPMENT, PERSONA } from '../../data/catalog';
 import { SCENARIO_JOB_ID as ID } from '../../data/requests';
 import { driversFor } from '../../data/scripts';
 import { buildStage, createSeed, finishShifts, JUMP_TARGETS, SCENARIO_PLAN } from '../../data/seed';
+import { progressOf } from '../checklist';
 import { shortfalls } from '../completion';
 import { computeEstimate } from '../estimate';
 import { findings, gapsIn } from '../extract';
@@ -421,18 +422,27 @@ describe('workflow integrity', () => {
     expect(jobOf(changed).acceptance).toBeUndefined();
   });
 
-  /** Sixteen minutes on site, progress set to 100%, nothing hauled and no photo. */
+  /** Finishes every checklist item, adding the required photo first. */
+  const finishChecklist = (data: AppData): AppData => {
+    let next = ok(data, employee, { type: 'addEvidence', jobId: ID, label: 'Finished grade', image: 'grade' });
+    for (const item of jobOf(next).checklist) {
+      next = ok(next, employee, { type: 'completeChecklistItem', jobId: ID, itemId: item.id });
+    }
+    return next;
+  };
+
+  /** Sixteen minutes on site, checklist finished, nothing hauled. */
   const barelyWorked = (): AppData => {
     let data = advanceClock(buildStage('dispatched'), 2 * 24 * 60);
     data = ok(data, employee, { type: 'clockIn', jobId: ID });
     data = ok(advanceClock(data, 16), employee, { type: 'clockOut', jobId: ID });
-    data = ok(data, employee, { type: 'updateProgress', jobId: ID, percent: 100, note: '' });
+    data = finishChecklist(data);
     return ok(data, employee, { type: 'submitWork', jobId: ID, note: '' });
   };
 
   it('blocks a completion the record does not support', () => {
     const data = barelyWorked();
-    expect(shortfalls(data, jobOf(data))).toHaveLength(3);
+    expect(shortfalls(data, jobOf(data))).toHaveLength(2);
     expect(blocked(data, foreman, approve())).toMatch(/0 of 84 truck loads/);
     expect(blocked(data, foreman, approve('The crew told me it is done'))).toMatch(/Only the Owner/);
     expect(blocked(data, owner, approve('ok'))).toMatch(/at least 10/);
@@ -465,5 +475,57 @@ describe('workflow integrity', () => {
     });
     expect(blocked(scheduled, owner, send(['user-tran'], SCENARIO_PLAN.equipmentIds))).toMatch(/marked off/);
     expect(blocked(scheduled, owner, send([employee], ['roller-cs']))).toMatch(/price includes/);
+  });
+});
+
+describe('checklist and progress', () => {
+  const field = (): AppData => {
+    let data = advanceClock(buildStage('dispatched'), 2 * 24 * 60);
+    data = ok(data, employee, { type: 'clockIn', jobId: ID });
+    return data;
+  };
+  const complete = (data: AppData, itemId: string): Command => ({ type: 'completeChecklistItem', jobId: ID, itemId });
+
+  it('copies the template checklist onto the job at dispatch', () => {
+    const data = buildStage('dispatched');
+    expect(jobOf(data).checklist.map((item) => item.id)).toEqual(['area', 'grade', 'photo', 'site']);
+    expect(progressOf(jobOf(data))).toBe(0);
+  });
+
+  it('calculates progress from the items done', () => {
+    let data = field();
+    data = ok(data, employee, complete(data, 'area'));
+    expect(progressOf(jobOf(data))).toBe(25);
+    data = ok(data, employee, { type: 'reopenChecklistItem', jobId: ID, itemId: 'area' });
+    expect(progressOf(jobOf(data))).toBe(0);
+  });
+
+  it('needs a field photo before an evidence item can be done, and uses each photo once', () => {
+    let data = field();
+    // The photo taken at inspection is not field evidence.
+    expect(blocked(data, employee, complete(data, 'photo'))).toMatch(/Add a photo/);
+    data = ok(data, employee, { type: 'addEvidence', jobId: ID, label: 'Finished grade', image: 'grade' });
+    data = ok(data, employee, complete(data, 'photo'));
+    expect(jobOf(data).checklist.find((item) => item.id === 'photo')?.evidenceId).toBeTruthy();
+  });
+
+  it('blocks submitting with a required item open and names it', () => {
+    let data = field();
+    data = ok(advanceClock(data, 16), employee, { type: 'clockOut', jobId: ID });
+    expect(blocked(data, employee, { type: 'submitWork', jobId: ID, note: '' })).toMatch(/Work area marked out/);
+  });
+
+  it('only the assigned crew can tick items, and the Foreman cannot', () => {
+    const data = field();
+    expect(blocked(data, foreman, complete(data, 'area'))).toBeTruthy();
+    expect(blocked(data, employee, complete(data, 'nope'))).toMatch(/does not exist/);
+  });
+
+  it('sends the last required item back to the crew when work is returned', () => {
+    const done = buildStage('submitted');
+    expect(progressOf(jobOf(done))).toBe(100);
+    const returned = ok(done, foreman, { type: 'returnWork', jobId: ID, comment: 'Edges not cleaned up' });
+    expect(jobOf(returned).stage).toBe('in_progress');
+    expect(progressOf(jobOf(returned))).toBe(75);
   });
 });

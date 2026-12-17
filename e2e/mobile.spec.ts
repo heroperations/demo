@@ -129,10 +129,11 @@ test('the excavation job runs from request to released invoice on phone screens'
   await action(page, 'Clock in').click();
   await expect(action(page, 'Clock out')).toBeVisible();
   await action(page, 'Add progress').click();
-  await page.getByLabel('Progress (%)').fill('40');
   await page.getByLabel('Loads hauled today').fill('36');
-  await button(page, 'Save progress').click();
+  await button(page, 'Save loads').click();
   await button(page, 'Add photo: Finished grade').click();
+  await button(page, 'Mark done: Finished grade photographed').click();
+  await expect(page.getByTestId('progress')).toHaveText('25%');
   await button(page, 'Done').click();
   await action(page, 'Submit work').click();
   await expect(screen(page).getByRole('alert')).toContainText('clock out');

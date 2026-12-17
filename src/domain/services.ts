@@ -6,6 +6,12 @@ export const CONSTRUCTION_TEMPLATE: WorkflowTemplate = {
   name: 'Construction job',
   approvalRequired: true,
   locateRequired: true,
+  checklist: [
+    { id: 'area', label: 'Work area marked out', required: true, kind: 'task' },
+    { id: 'grade', label: 'Excavation and grading complete to plan', required: true, kind: 'task' },
+    { id: 'photo', label: 'Finished grade photographed', required: true, kind: 'evidence' },
+    { id: 'site', label: 'Site left clean and safe', required: true, kind: 'task' },
+  ],
 };
 
 /** Routine work at a configured price: no custom estimate and no approval chain. */
@@ -14,6 +20,10 @@ export const STANDARD_SERVICE_TEMPLATE: WorkflowTemplate = {
   name: 'Standard service order',
   approvalRequired: false,
   locateRequired: false,
+  checklist: [
+    { id: 'done', label: 'Service completed', required: true, kind: 'task' },
+    { id: 'photo', label: 'Photo of the finished work', required: false, kind: 'evidence' },
+  ],
 };
 
 export const serviceOf = (data: AppData, job: Job): Service | undefined =>

@@ -2,6 +2,7 @@ import { IonButton } from '@ionic/react';
 import { useState } from 'react';
 
 import { PERSONA } from '../../../data/catalog';
+import { progressOf } from '../../../domain/checklist';
 import { dateTime, hoursBetween, money } from '../../../domain/format';
 import { actualHours, jobCosts } from '../../../domain/reports';
 import type { Job } from '../../../domain/types';
@@ -10,6 +11,7 @@ import { Facts, NeedsRole, Panel } from '../../shell/Common';
 import { userName } from '../../shell/names';
 import { act } from '../../shell/ui';
 
+import { Checklist } from './Checklist';
 import { EvidenceList, EvidencePicker } from './InspectionPanel';
 import { Shortfalls } from './Shortfalls';
 
@@ -39,28 +41,23 @@ export const TimeEntries: React.FC<{ job: Job; userId?: string }> = ({ job, user
   );
 };
 
-/** Progress, loads and photos for the day. The note also travels with the submitted work. */
+/** Checklist, loads and photos for the day. The note also travels with the submitted work. */
 export const ProgressForm: React.FC<{ job: Job; note: string; setNote: (note: string) => void }> = ({
   job,
   note,
   setNote,
 }) => {
   const today = useHerOpsStore((state) => state.data.now.slice(0, 10));
-  const [percent, setPercent] = useState(String(job.progress));
   const [loads, setLoads] = useState(String(job.loadLog?.[today] ?? ''));
   return (
     <>
       <div className="fields" style={{ marginTop: 12 }}>
         <label className="field">
-          Progress (%)
-          <input type="number" min="0" max="100" value={percent} onChange={(e) => setPercent(e.target.value)} />
-        </label>
-        <label className="field">
           Loads hauled today
           <input type="number" min="0" value={loads} onChange={(e) => setLoads(e.target.value)} />
         </label>
         <label className="field wide">
-          Progress note
+          Note for the reviewer
           <input type="text" value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
       </div>
@@ -68,23 +65,18 @@ export const ProgressForm: React.FC<{ job: Job; note: string; setNote: (note: st
         <IonButton
           fill="outline"
           onClick={() => {
-            const saved = act(
-              { type: 'updateProgress', jobId: job.id, percent: Number(percent), note },
-              'Progress saved.',
-            );
-            if (saved && loads.trim()) {
-              act({ type: 'recordLoads', jobId: job.id, loads: Number(loads) }, 'Progress and loads saved.');
-            }
+            if (loads.trim()) act({ type: 'recordLoads', jobId: job.id, loads: Number(loads) }, 'Loads saved.');
           }}
         >
-          Save progress
+          Save loads
         </IonButton>
       </div>
       <h3 style={{ fontSize: '0.95rem' }}>Photo evidence (sample illustrations)</h3>
       <EvidenceList job={job} />
       <EvidencePicker job={job} />
+      <Checklist job={job} />
       <p className="muted">
-        Progress saved: {job.progress}%. Loads so far: {job.actualLoads ?? 0} of {job.estimate?.loads} planned.
+        Loads so far: {job.actualLoads ?? 0} of {job.estimate?.loads} planned.
       </p>
     </>
   );
@@ -220,7 +212,7 @@ export const FieldPanel: React.FC<{ job: Job }> = ({ job }) => {
       {(role === 'owner' || role === 'accounting') && (
         <>
           <p>
-            Progress {job.progress}% · {actualHours(data, job.id)} hours recorded.
+            Progress {progressOf(job)}% · {actualHours(data, job.id)} hours recorded.
           </p>
           <NeedsRole roles={['employee']} what="Field work" />
         </>

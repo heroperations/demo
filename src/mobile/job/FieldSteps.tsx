@@ -1,6 +1,7 @@
 import { IonButton } from '@ionic/react';
 import { useState } from 'react';
 
+import { progressOf } from '../../domain/checklist';
 import { shortfalls } from '../../domain/completion';
 import { dateTime, day, hoursBetween, money } from '../../domain/format';
 import { actualHours, jobCosts } from '../../domain/reports';
@@ -111,7 +112,7 @@ export const FieldStep: React.FC<{ job: Job }> = ({ job }) => {
       <Step title={STAGE_INFO[job.stage].label} testId="field">
         <Facts
           items={[
-            ['Progress', `${job.progress}%`],
+            ['Progress', `${progressOf(job)}%`],
             ['Hours recorded', actualHours(data, job.id)],
             ['Loads', `${job.actualLoads ?? 0} of ${job.estimate?.loads}`],
           ]}

@@ -66,6 +66,10 @@ export function shiftSteps(plan: ShiftPlan, fromDay = 0, leadClockedIn = false):
   ]);
 }
 
+/** The crew works through every checklist item. Evidence items use the photo added just before. */
+export const checklistSteps = (jobId: string, actorId: string, ids = ['area', 'grade', 'photo', 'site']): Step[] =>
+  ids.map((itemId) => ({ actorId, command: { type: 'completeChecklistItem', jobId, itemId } as Command }));
+
 /** The finished-grade photo a crew adds before handing work over. */
 export const sitePhoto = (jobId: string): Command => ({
   type: 'addEvidence',
@@ -148,7 +152,7 @@ export function stepsThrough(jobId: string, plan: Plan, target: Stage): Step[] {
           true,
         ),
         { actorId: employee, command: sitePhoto(jobId) },
-        { actorId: employee, command: { type: 'updateProgress', jobId, percent: 100, note: 'Grade complete.' } },
+        ...checklistSteps(jobId, employee),
         { actorId: employee, command: { type: 'submitWork', jobId, note: 'Ready for review.' } },
       ],
     ],
