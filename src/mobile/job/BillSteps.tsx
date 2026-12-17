@@ -8,7 +8,7 @@ import { act } from '../../features/shell/ui';
 import { useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 
 import { JobFrame } from './JobFrame';
-import { ContinueAs, Step, Waiting } from './common';
+import { ContinueAs, Step } from './common';
 
 export const CompletedStep: React.FC<{ job: Job }> = ({ job }) => {
   const role = useHerOpsStore((state) => state.role);
@@ -36,7 +36,6 @@ export const CompletedStep: React.FC<{ job: Job }> = ({ job }) => {
         {job.completion?.override && (
           <p className="warning">Shortfall accepted by the Owner: {job.completion.override}</p>
         )}
-        {role !== 'accounting' && <Waiting role="accounting" />}
       </Step>
     </JobFrame>
   );
@@ -70,11 +69,7 @@ export const InvoiceStep: React.FC<{ job: Job }> = ({ job }) => {
           {money(invoice.totalCents)}
         </p>
         <Facts items={[['Bill to', customerName(data, job)]]} />
-        {released ? (
-          <p className="muted">Released and cannot be released again. Nothing was sent or charged.</p>
-        ) : (
-          role !== 'owner' && <Waiting role="owner" />
-        )}
+        {released && <p className="muted">Released and cannot be released again. Nothing was sent or charged.</p>}
       </Step>
     </JobFrame>
   );

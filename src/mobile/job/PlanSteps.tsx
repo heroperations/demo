@@ -14,7 +14,7 @@ import { useCan, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { Sheet } from '../MobileScreen';
 
 import { JobFrame } from './JobFrame';
-import { ContinueAs, Step, Waiting } from './common';
+import { ContinueAs, Step } from './common';
 
 /** Approved, but not yet accepted by the customer. */
 const AcceptStep: React.FC<{ job: Job }> = ({ job }) => {
@@ -41,7 +41,6 @@ const AcceptStep: React.FC<{ job: Job }> = ({ job }) => {
     >
       <Step title="Customer acceptance" testId="acceptance">
         <CustomerPrice job={job} />
-        {role !== 'owner' && <Waiting role="owner" />}
       </Step>
       <Sheet title="Customer declined" open={open} onClose={() => setOpen(false)}>
         <label className="field">
@@ -111,7 +110,6 @@ const ScheduleStep: React.FC<{ job: Job }> = ({ job }) => {
         </p>
         {isStormDay(date, weatherRisk) && <p className="warning">Storms are forecast on {day(date)}.</p>}
         {form.late && <p className="warning">This plan finishes after the customer&rsquo;s date.</p>}
-        {role !== 'owner' && <Waiting role="owner" />}
       </Step>
       <Sheet title="Change the plan" open={open} onClose={() => setOpen(false)}>
         <Forecast />
@@ -184,9 +182,7 @@ export const ScheduledStep: React.FC<{ job: Job }> = ({ job }) => {
               </IonItem>
             ))}
           </IonList>
-        ) : (
-          <Waiting role="owner" />
-        )}
+        ) : null}
       </Step>
       <Sheet
         title={rows.find((row) => row.key === picker)?.label ?? ''}

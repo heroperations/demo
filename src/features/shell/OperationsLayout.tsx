@@ -114,10 +114,10 @@ const DesktopLayout: React.FC = () => {
             </IonButtons>
             <IonTitle data-testid="app-title">{current?.short ?? 'HerOps'}</IonTitle>
             <div slot="end" className="header-tools">
-              <RoleSelect label="Active role" />
-              <IonButton fill="outline" aria-label="Demo controls" onClick={() => setDemoOpen(true)}>
+              <RoleSelect label="Role" />
+              <IonButton fill="outline" aria-label="Demo tools" onClick={() => setDemoOpen(true)}>
                 <Icon icon={optionsOutline} slot="icon-only" />
-                <span className="demo-label">&nbsp;Demo controls</span>
+                <span className="demo-label">&nbsp;Demo tools</span>
               </IonButton>
             </div>
           </IonToolbar>

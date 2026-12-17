@@ -12,7 +12,7 @@ test('a directly loaded app route has a working guide button and menu', async ({
 test('header controls do not overlap', async ({ page }) => {
   desktopOnly(page);
   await page.goto('app/financials');
-  const role = (await page.getByLabel('Active role').boundingBox())!;
+  const role = (await page.getByLabel('Role').boundingBox())!;
   const title = await page.getByTestId('app-title').boundingBox();
   if (title) expect(title.x + title.width).toBeLessThanOrEqual(role.x + 1);
 });
@@ -36,7 +36,7 @@ test('dispatching a different crew still leaves someone who can clock in', async
   await button(page, 'Confirm locate').click();
   await page.getByLabel('Devon Brooks').uncheck();
   await button(page, 'Dispatch job').click();
-  await page.getByLabel('Active role').selectOption('employee');
+  await page.getByLabel('Role').selectOption('employee');
   await expect(page.getByTestId('field')).toBeVisible();
 });
 
@@ -71,7 +71,7 @@ test('a second tab cannot overwrite newer work', async ({ page, context }) => {
   await button(page, 'Record acceptance').click();
   await button(page, 'Confirm schedule').click();
   await expect(other.getByTestId('guide')).toContainText('Dispatch crew');
-  await other.getByLabel('Active role').selectOption('foreman');
+  await other.getByLabel('Role').selectOption('foreman');
   await page.reload();
   await expect(page.getByTestId('guide')).toContainText('Dispatch crew');
 });

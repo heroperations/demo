@@ -87,7 +87,7 @@ test('a resident is verified against the roster and sees only their own page', a
   await offer(page, SNOW).getByRole('button').click();
   await expect(offer(page, SNOW).getByRole('alert')).toContainText('already have an open request');
   // No staff screens, controls or other households.
-  await expect(page.getByRole('button', { name: 'Demo controls' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Demo tools' })).toHaveCount(0);
   await expect(page.getByText('Jamie Cho')).toHaveCount(0);
 });
 

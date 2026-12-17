@@ -19,7 +19,7 @@ import type { ModuleKey } from '../../domain/permissions';
 export const MODULES: { key: ModuleKey; label: string; short: string; icon: string; blurb: string }[] = [
   {
     key: 'dashboard',
-    label: 'Executive dashboard',
+    label: 'Home',
     short: 'Home',
     icon: homeOutline,
     blurb: 'Requests, approvals, crews and revenue at a glance.',

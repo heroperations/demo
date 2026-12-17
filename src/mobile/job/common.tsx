@@ -17,8 +17,6 @@ export const Step: React.FC<{ title: string; testId?: string; children: ReactNod
   </section>
 );
 
-export const Waiting: React.FC<{ role: Role }> = ({ role }) => <p className="muted">Waiting for {ROLE_LABEL[role]}.</p>;
-
 /** The only role switch on a phone screen besides the header. */
 export const ContinueAs: React.FC<{ role: Role }> = ({ role }) => {
   const setRole = useHerOpsStore((state) => state.setRole);

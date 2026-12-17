@@ -2,7 +2,6 @@ import { IonItem, IonLabel, IonList } from '@ionic/react';
 import type { ReactNode } from 'react';
 
 import { day } from '../../domain/format';
-import { STAGES, stageIndex } from '../../domain/stages';
 import type { Job } from '../../domain/types';
 import { StageBadge } from '../../features/shell/Common';
 import { customerName } from '../../features/shell/names';
@@ -32,7 +31,7 @@ export const JobFrame: React.FC<{ job: Job; footer?: ReactNode; children: ReactN
         <p className="m-status">
           <StageBadge stage={job.stage} />
           <span>
-            {stageIndex(job.stage) + 1} of {STAGES.length} · {customerName(data, job)}
+            {customerName(data, job)}
             {job.schedule ? ` · ${day(job.schedule.date)}` : ''}
           </span>
         </p>

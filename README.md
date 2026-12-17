@@ -22,7 +22,7 @@ Copy `.env.example` to `.env` for local settings.
 
 ## Homepage screenshots
 
-`public/assets/screens/` holds real captures of the app. Recapture them after a visible change.
+`public/assets/screens/` holds real captures of the app. Recapture them after a visible change: start `npm run dev`, then `node scripts/capture-screens.mjs http://localhost:5173/`.
 
 ## Demonstration assumptions
 

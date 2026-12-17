@@ -18,7 +18,7 @@ const OwnerHome: React.FC = () => {
     .filter((job) => job.stage === 'completed')
     .reduce((sum, job) => sum + (job.estimate?.totalCents ?? job.servicePrice?.cents ?? 0), 0);
   return (
-    <ListPage title="Executive dashboard">
+    <ListPage title="Home">
       <JobList title="Needs your decision" empty="Nothing is waiting on you." jobs={mine} />
       <Group title="Alerts">
         {alerts(data).map((alert) => (
@@ -74,23 +74,31 @@ const OfficeHome: React.FC = () => {
   if (role === 'owner') return <OwnerHome />;
   const at = (...stages: string[]) => data.jobs.filter((job) => stages.includes(job.stage));
   if (role === 'foreman') {
+    const groups = [
+      ['Crews and reports to verify', at('dispatched', 'in_progress', 'submitted')],
+      ['Pending your approval', at('estimated')],
+      ['Awaiting site inspection', at('analyzed')],
+    ] as const;
     return (
       <ListPage title="Foreman home">
-        <JobList title="Pending your approval" empty="No estimates are waiting." jobs={at('estimated')} />
-        <JobList title="Awaiting site inspection" empty="No inspections are waiting." jobs={at('analyzed')} />
-        <JobList
-          title="Crews and reviews"
-          empty="No crews are out."
-          jobs={at('dispatched', 'in_progress', 'submitted')}
-        />
+        {groups.every(([, jobs]) => jobs.length === 0) && <p className="muted">Nothing needs you right now.</p>}
+        {groups.map(([title, jobs]) => (
+          <JobList key={title} title={title} jobs={jobs} />
+        ))}
       </ListPage>
     );
   }
+  const billing = [
+    ['Ready to invoice', at('completed')],
+    ['Awaiting Owner release', at('invoiced')],
+  ] as const;
   return (
     <ListPage title="Accounting home">
+      {billing.every(([, jobs]) => jobs.length === 0) && <p className="muted">Nothing is waiting on you.</p>}
+      {billing.map(([title, jobs]) => (
+        <JobList key={title} title={title} jobs={jobs} />
+      ))}
       <CampaignPanel />
-      <JobList title="Ready to invoice" empty="No completed jobs are waiting." jobs={at('completed')} />
-      <JobList title="Awaiting Owner release" empty="No drafts are waiting." jobs={at('invoiced')} />
     </ListPage>
   );
 };

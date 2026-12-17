@@ -4,6 +4,9 @@ import type { Role } from '../domain/types';
 
 export const useDemoSheet = create(() => ({ open: false }));
 export const openDemoSheet = (): void => useDemoSheet.setState({ open: true });
+export const useRoleSheet = create(() => ({ open: false }));
+export const openRoleSheet = (): void => useRoleSheet.setState({ open: true });
+export const closeRoleSheet = (): void => useRoleSheet.setState({ open: false });
 export const closeDemoSheet = (): void => useDemoSheet.setState({ open: false });
 
 /** Short enough to sit in a phone header beside the screen title. */

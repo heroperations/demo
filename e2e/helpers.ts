@@ -40,14 +40,24 @@ export const isPhone = (page: Page): boolean => page.viewportSize()!.width < 992
 /** For tests of the desktop job page and navigation; phones have their own screens in mobile.spec.ts. */
 export const desktopOnly = (page: Page): void => test.skip(isPhone(page), 'desktop layout');
 
+const ROLE_NAME: Record<RoleName, string> = {
+  owner: 'Owner / Manager',
+  estimator: 'Estimator',
+  foreman: 'Foreman',
+  employee: 'Field Employee',
+  accounting: 'Accounting',
+};
+
 export async function asRole(page: Page, role: RoleName): Promise<void> {
   if (!isPhone(page)) {
-    await page.getByLabel('Active role').selectOption(role);
+    await page.getByLabel('Role').selectOption(role);
     return;
   }
-  const panel = await openDemoControls(page);
-  await panel.getByLabel('Demo role').selectOption(role);
-  await closeDemoControls(page);
+  const scope = await settled(page);
+  await scope.getByRole('button', { name: /^Change role/ }).click();
+  await page.getByRole('button', { name: ROLE_NAME[role], exact: true }).click();
+  // The next tap on the role button is lost while the picker is still closing.
+  await expect(page.locator('ion-action-sheet')).toBeHidden();
 }
 
 export async function closeDemoControls(page: Page): Promise<void> {
@@ -70,8 +80,13 @@ export async function settled(page: Page, title?: string): Promise<Locator> {
 
 export async function openDemoControls(page: Page): Promise<Locator> {
   // A phone keeps earlier screens in the page; only the one showing has the button to press.
-  const scope = isPhone(page) ? await settled(page) : page;
-  await scope.getByRole('button', { name: 'Demo controls', exact: true }).click();
+  if (isPhone(page)) {
+    const scope = await settled(page);
+    await scope.getByRole('button', { name: /^Change role/ }).click();
+    await page.getByRole('button', { name: 'Demo tools', exact: true }).click();
+  } else {
+    await page.getByRole('button', { name: 'Demo tools', exact: true }).click();
+  }
   const panel = page.getByTestId('demo-panel');
   await expect(panel).toBeVisible();
   return panel;

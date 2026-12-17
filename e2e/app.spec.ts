@@ -1,7 +1,7 @@
 import { asRole, button, desktopOnly, expect, expectNoSidewaysScroll, jumpTo, openDemoControls, test } from './helpers';
 
 const MODULES = [
-  ['dashboard', 'Executive dashboard'],
+  ['dashboard', 'Home'],
   ['inbox', 'AI inbox'],
   ['jobs', 'Jobs'],
   ['estimates', 'Estimates'],
@@ -137,7 +137,7 @@ test('stage jumps load working states and reset restores the start', async ({ pa
   await button(page, 'Reset demonstration data').click();
   await button(page, 'Reset').click();
   await expect(page.getByTestId('guide')).toContainText('Start guided demo');
-  await expect(page.getByLabel('Active role')).toHaveValue('owner');
+  await expect(page.getByLabel('Role')).toHaveValue('owner');
   await page.reload();
   await expect(page.getByTestId('guide')).toContainText('Start guided demo');
 });
@@ -147,7 +147,7 @@ test('damaged saved data recovers to the starting data', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('herops-demo', '{broken'));
   await page.reload();
   await expect(page.getByText('could not be read')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: 'Executive dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
 });
 
 test('job screens fit the viewport at every stage', async ({ page }) => {

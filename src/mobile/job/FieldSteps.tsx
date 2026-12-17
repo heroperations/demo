@@ -11,13 +11,13 @@ import { CloseJob, FollowUp } from '../../features/jobs/panels/OwnerWork';
 import { Shortfalls } from '../../features/jobs/panels/Shortfalls';
 import { MyWork, ReportsReview } from '../../features/jobs/panels/WorkReports';
 import { Facts } from '../../features/shell/Common';
+import { ShiftControls } from '../../features/shell/GuideBar';
 import { act } from '../../features/shell/ui';
 import { useActorId, useCan, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { Sheet } from '../MobileScreen';
-import { openDemoSheet } from '../ui';
 
 import { JobFrame } from './JobFrame';
-import { ContinueAs, Step, Waiting } from './common';
+import { ContinueAs, Step } from './common';
 
 const EmployeeStep: React.FC<{ job: Job }> = ({ job }) => {
   const data = useData();
@@ -66,10 +66,10 @@ const EmployeeStep: React.FC<{ job: Job }> = ({ job }) => {
         </p>
         {early && (
           <p className="hint">
-            Clock-in opens {day(job.schedule!.date)} at the work site.{' '}
-            <button type="button" className="m-link" onClick={openDemoSheet}>
-              Demo shortcuts
-            </button>
+            Clock-in opens {day(job.schedule!.date)} at the work site.
+            <span className="buttons">
+              <ShiftControls job={job} />
+            </span>
           </p>
         )}
         <ul className="m-tasks">
@@ -102,7 +102,7 @@ export const FieldStep: React.FC<{ job: Job }> = ({ job }) => {
     <JobFrame job={job} footer={<ContinueAs role="employee" />}>
       <Step title={STAGE_INFO[job.stage].label} testId="field">
         <Facts items={[['Hours recorded', actualHours(data, job.id)]]} />
-        {job.stage === 'in_progress' ? <ReportsReview job={job} /> : <Waiting role="employee" />}
+        {job.stage === 'in_progress' && <ReportsReview job={job} />}
         {role === 'foreman' && job.stage === 'in_progress' && (
           <IonButton expand="block" fill="outline" onClick={() => setOpen(true)}>
             Add crew time
@@ -164,7 +164,6 @@ export const SubmittedStep: React.FC<{ job: Job }> = ({ job }) => {
           <p className="hint">Contingency left assumes equipment, materials and mobilization as estimated.</p>
         )}
         {shortfalls(data, job).length > 0 && <Shortfalls job={job} />}
-        {role !== 'owner' && <Waiting role="owner" />}
       </Step>
     </JobFrame>
   );
@@ -180,7 +179,6 @@ export const OfficeStep: React.FC<{ job: Job }> = ({ job }) => {
       <Step title={STAGE_INFO[job.stage].label} testId="office">
         <p>The field work is in. Review and invoicing continue in the office.</p>
         {role === 'employee' && <TimeEntries job={job} userId={me} />}
-        {next && <Waiting role={next} />}
       </Step>
     </JobFrame>
   );

@@ -11,11 +11,12 @@ import {
 } from '@ionic/react';
 import { useEffect, useRef, type ReactNode } from 'react';
 
+import { ROLE_LABEL } from '../domain/permissions';
 import { clearNotice, useNotice } from '../features/shell/ui';
 import { useStorageStatus } from '../stores/persistence';
 import { useHerOpsStore } from '../stores/useHerOpsStore';
 
-import { openDemoSheet, SHORT_ROLE } from './ui';
+import { openRoleSheet, SHORT_ROLE } from './ui';
 
 const Notices: React.FC = () => {
   const notice = useNotice((state) => state.notice);
@@ -81,7 +82,7 @@ export const MobileScreen: React.FC<{
           )}
           <IonTitle data-testid="app-title">{title}</IonTitle>
           <IonButtons slot="end">
-            <IonButton className="m-role" aria-label="Demo controls" onClick={openDemoSheet}>
+            <IonButton className="m-role" aria-label={`Change role, now ${ROLE_LABEL[role]}`} onClick={openRoleSheet}>
               {SHORT_ROLE[role]} ▾
             </IonButton>
           </IonButtons>
