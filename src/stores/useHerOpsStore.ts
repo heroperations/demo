@@ -18,15 +18,17 @@ import {
 import { SCENARIO_JOB_ID } from '../data/requests';
 import { buildStage, createSeed, deliverScenario, finishShifts } from '../data/seed';
 import { can } from '../domain/permissions';
-import type { AppData, Capability, Command, Role, Stage } from '../domain/types';
+import type { AppData, Capability, Command, ResidentCommand, Role, Stage } from '../domain/types';
 import { viewFor } from '../domain/visibility';
-import { advanceClock, apply, recordDemoEvent } from '../domain/workflow/apply';
+import { advanceClock, apply, applyResident, recordDemoEvent } from '../domain/workflow/apply';
 
 import { type Persisted, safeStorage, STORAGE_KEY, STORAGE_VERSION } from './persistence';
 
 export interface HerOpsState extends Persisted {
   /** Runs a business command as the active demo role. Returns the reason if it was blocked. */
   run: (command: Command) => string | null;
+  /** Runs a resident command for a household. Returns the reason if it was blocked. */
+  runResident: (command: ResidentCommand) => string | null;
   setRole: (role: Role) => void;
   setEmployee: (employeeId: string) => void;
   advance: (minutes: number) => void;
@@ -87,6 +89,12 @@ export const useHerOpsStore = create<HerOpsState>()(
       run: (command) => {
         const { data } = get();
         const result = apply(data, actorId(get()), command);
+        if (!result.ok) return result.reason;
+        set({ data: result.data });
+        return null;
+      },
+      runResident: (command) => {
+        const result = applyResident(get().data, command);
         if (!result.ok) return result.reason;
         set({ data: result.data });
         return null;

@@ -6,6 +6,7 @@ import { visibleJobs } from '../../../domain/permissions';
 import { alerts, summary } from '../../../domain/reports';
 import { STAGE_INFO } from '../../../domain/stages';
 import { useActorId, useData, useHerOpsStore } from '../../../stores/useHerOpsStore';
+import { CampaignPanel } from '../../hoa/CampaignPanel';
 import ValueSummary from '../../jobs/ValueSummary';
 import { Bars, JobRows, Page, Panel, Stat } from '../../shell/Common';
 import { userName } from '../../shell/names';
@@ -19,7 +20,7 @@ const OwnerDashboard: React.FC = () => {
   const mine = data.jobs.filter((job) => STAGE_INFO[job.stage].role === 'owner' && job.stage !== 'received');
   const unbilled = data.jobs
     .filter((job) => job.stage === 'completed')
-    .reduce((sum, job) => sum + (job.estimate?.totalCents ?? 0), 0);
+    .reduce((sum, job) => sum + (job.estimate?.totalCents ?? job.servicePrice?.cents ?? 0), 0);
   const money4 = [
     { label: 'Open estimates and work', value: totals.pipelineCents - unbilled, tone: 'navy' },
     { label: 'Finished, not yet invoiced', value: unbilled, tone: 'gold' },
@@ -60,6 +61,7 @@ const OwnerDashboard: React.FC = () => {
         <Stat label="Scheduled work" value={totals.scheduled} />
         <Stat label="Crew available" value={`${totals.crewAvailable} of ${totals.crewTotal}`} />
       </div>
+      <CampaignPanel />
       <div className="cols">
         <Panel title="Scheduled and in progress">
           <JobRows jobs={scheduled} empty="No work is scheduled." />
@@ -137,6 +139,7 @@ const DashboardPage: React.FC = () => {
         <Stat label="Draft invoices" value={money(totals.draftCents)} />
         <Stat label="Released invoices" value={money(totals.releasedCents)} />
       </div>
+      <CampaignPanel />
       <Panel title="Ready to invoice">
         <JobRows jobs={data.jobs.filter((job) => job.stage === 'completed')} empty="No completed jobs are waiting." />
       </Panel>

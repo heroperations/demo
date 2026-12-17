@@ -1,6 +1,7 @@
 import { IonReactRouter } from '@ionic/react-router';
 import { Navigate, Route, Routes } from 'react-router-dom';
 
+import PortalPage from '../features/hoa/PortalPage';
 import HomePage from '../features/home/HomePage';
 import OperationsLayout from '../features/shell/OperationsLayout';
 
@@ -12,6 +13,7 @@ const AppRoutes: React.FC = () => (
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/dashboard" element={<Navigate to="/app/dashboard" replace />} />
+      <Route path="/hoa/:communityId" element={<PortalPage />} />
       <Route path="/app/*" element={<OperationsLayout />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

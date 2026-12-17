@@ -1,6 +1,7 @@
 import { day, money } from '../../domain/format';
 import { alerts, summary } from '../../domain/reports';
 import { STAGE_INFO } from '../../domain/stages';
+import { CampaignPanel } from '../../features/hoa/CampaignPanel';
 import { userName } from '../../features/shell/names';
 import { useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { jobPath } from '../ui';
@@ -15,10 +16,11 @@ const OwnerHome: React.FC = () => {
   const active = data.jobs.filter((job) => ['scheduled', 'dispatched', 'in_progress'].includes(job.stage));
   const unbilled = data.jobs
     .filter((job) => job.stage === 'completed')
-    .reduce((sum, job) => sum + (job.estimate?.totalCents ?? 0), 0);
+    .reduce((sum, job) => sum + (job.estimate?.totalCents ?? job.servicePrice?.cents ?? 0), 0);
   return (
     <ListPage title="Executive dashboard">
       <JobList title="Needs your decision" empty="Nothing is waiting on you." jobs={mine} />
+      <CampaignPanel />
       <Group title="Alerts">
         {alerts(data).map((alert) => (
           <Row key={alert.jobId + alert.text} to={jobPath(alert.jobId)} title={alert.text} />
@@ -86,6 +88,7 @@ const OfficeHome: React.FC = () => {
   }
   return (
     <ListPage title="Accounting home">
+      <CampaignPanel />
       <JobList title="Ready to invoice" empty="No completed jobs are waiting." jobs={at('completed')} />
       <JobList title="Awaiting Owner release" empty="No drafts are waiting." jobs={at('invoiced')} />
     </ListPage>

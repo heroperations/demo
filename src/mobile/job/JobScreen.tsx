@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 
 import { SCENARIO_JOB_ID } from '../../data/requests';
 import { canSee, visibleJobs } from '../../domain/permissions';
+import { templateOf } from '../../domain/services';
 import { stageIndex } from '../../domain/stages';
 import type { Job } from '../../domain/types';
 import { useActorId, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
@@ -12,6 +13,7 @@ import { CompletedStep, InvoiceStep } from './BillSteps';
 import { FieldStep, OfficeStep, SubmittedStep } from './FieldSteps';
 import { AnalyzedStep, ApprovalStep, ReceivedStep } from './OfficeSteps';
 import { ApprovedStep, ScheduledStep } from './PlanSteps';
+import { ServiceDoneStep, ServiceStep } from './ServiceStep';
 import { ContinueAs } from './common';
 
 /** Finds the job in the address and hands it on only to a role that may see it. */
@@ -57,6 +59,8 @@ export const WithJob: React.FC<{ children: (job: Job) => React.ReactNode }> = ({
 
 const StageStep: React.FC<{ job: Job }> = ({ job }) => {
   const role = useHerOpsStore((state) => state.role);
+  const data = useData();
+  const fixedPrice = templateOf(data, job).unit === 'tasks';
   const officeOnly =
     (role === 'employee' && stageIndex(job.stage) >= stageIndex('submitted')) ||
     (role === 'foreman' && stageIndex(job.stage) >= stageIndex('completed'));
@@ -72,9 +76,9 @@ const StageStep: React.FC<{ job: Job }> = ({ job }) => {
     case 'owner_review':
       return <ApprovalStep key={job.stage} job={job} />;
     case 'approved':
-      return <ApprovedStep key={job.revision} job={job} />;
+      return fixedPrice ? <ServiceStep job={job} /> : <ApprovedStep key={job.revision} job={job} />;
     case 'scheduled':
-      return <ScheduledStep key={job.schedule?.truckCount} job={job} />;
+      return fixedPrice ? <ServiceStep job={job} /> : <ScheduledStep key={job.schedule?.truckCount} job={job} />;
     case 'dispatched':
     case 'in_progress':
       return <FieldStep job={job} />;
@@ -83,7 +87,7 @@ const StageStep: React.FC<{ job: Job }> = ({ job }) => {
     case 'completed':
       return <CompletedStep job={job} />;
     default:
-      return <InvoiceStep job={job} />;
+      return job.servicePrice?.complimentary ? <ServiceDoneStep job={job} /> : <InvoiceStep job={job} />;
   }
 };
 
