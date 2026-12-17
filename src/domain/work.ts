@@ -2,10 +2,60 @@ import { checklistProgress, openRequired } from './checklist';
 import { hoursBetween } from './format';
 import { templateOf } from './services';
 import type { AppData, Assignment, ChecklistItem, Job, WorkReport } from './types';
-import { TRIPS_PER_TRUCK_PER_DAY } from './weather';
+import { TRIPS_PER_TRUCK_PER_DAY, workDates, workDaysFor } from './weather';
 
+/** The assignments that count. Reassigned and removed ones are history. */
 export const assignmentsOf = (data: AppData, job: Job): Assignment[] =>
+  data.assignments
+    .filter((item) => item.jobId === job.id && item.status === 'active')
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+/** Every assignment the job ever had, including reassigned and removed ones. */
+export const historyOf = (data: AppData, job: Job): Assignment[] =>
   data.assignments.filter((item) => item.jobId === job.id).sort((a, b) => a.date.localeCompare(b.date));
+
+/** The work days of a job: its planned days plus any day management added by assigning follow-up work. */
+export function jobDates(data: AppData, job: Job): string[] {
+  const planned =
+    job.schedule && job.estimate && job.schedule.truckCount > 0
+      ? workDates(job.schedule.date, workDaysFor(job.estimate.loads, job.schedule.truckCount))
+      : job.schedule
+        ? [job.schedule.date]
+        : [];
+  return [...new Set([...planned, ...assignmentsOf(data, job).map((item) => item.date)])].sort();
+}
+
+export interface WorkDay {
+  date: string;
+  planned: number;
+  assigned: number;
+  reported: number;
+  verified: number;
+}
+
+/** Per work day: what was planned, what is assigned, and what was reported and verified. Counted work only. */
+export function workloadOf(data: AppData, job: Job): { days: WorkDay[]; unassigned: number } {
+  if (templateOf(data, job).unit !== 'loads' || !job.schedule || !job.estimate) return { days: [], unassigned: 0 };
+  const perDay = job.schedule.truckCount * TRIPS_PER_TRUCK_PER_DAY;
+  const original = workDates(job.schedule.date, workDaysFor(job.estimate.loads, job.schedule.truckCount));
+  const active = assignmentsOf(data, job);
+  const reports = reportsOf(data, job).filter((item) => item.status !== 'returned');
+  const days = jobDates(data, job).map((date) => {
+    const assigned = active.filter((item) => item.date === date).reduce((sum, item) => sum + item.targetQuantity, 0);
+    const index = original.indexOf(date);
+    return {
+      date,
+      planned: index >= 0 ? Math.min(perDay, job.estimate!.loads - index * perDay) : assigned,
+      assigned,
+      reported: reports.filter((item) => item.date === date).reduce((sum, item) => sum + item.quantity, 0),
+      verified: reports
+        .filter((item) => item.date === date && item.status === 'verified')
+        .reduce((sum, item) => sum + item.quantity, 0),
+    };
+  });
+  const open = active.filter((item) => !currentReport(data, item)).reduce((sum, item) => sum + item.targetQuantity, 0);
+  return { days, unassigned: Math.max(0, outstandingOf(data, job).remaining - open) };
+}
 
 export const reportsOf = (data: AppData, job: Job): WorkReport[] =>
   data.workReports.filter((item) => item.jobId === job.id);
@@ -90,6 +140,8 @@ export function reportFlags(data: AppData, report: WorkReport): string[] {
     flags.push(`${report.quantity} of ${assignment.targetQuantity} assigned loads`);
   }
   if (report.hours === 0) flags.push('no time recorded');
+  if (report.incompleteTasks?.length) flags.push(`${report.incompleteTasks.length} tasks not done`);
+  if (report.simulated) flags.push('simulated');
   if (report.evidenceMissing) flags.push('no photo');
   if (report.issue) flags.push('issue reported');
   return flags;

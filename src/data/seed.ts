@@ -230,6 +230,7 @@ export function createSeed(): AppData {
     workReports: [],
     communities: COMMUNITIES,
     households: HOUSEHOLDS,
+    guidedDemo: false,
     seq: 100,
     weatherRisk: false,
     users: USERS,
@@ -327,8 +328,14 @@ export function finishShifts(data: AppData, jobId: string): AppData {
   const job = data.jobs.find((item) => item.id === jobId);
   if (job?.stage !== 'in_progress' || !job.dispatch || !job.estimate) return data;
   const open = data.timeEntries.find((entry) => entry.jobId === jobId && !entry.clockOut);
-  const waiting = data.assignments.filter((item) => item.jobId === jobId && !currentReport(data, item));
-  const dates = [...new Set(data.assignments.filter((item) => item.jobId === jobId).map((item) => item.date))].sort();
+  const waiting = data.assignments.filter(
+    (item) => item.jobId === jobId && item.status === 'active' && !currentReport(data, item),
+  );
+  const dates = [
+    ...new Set(
+      data.assignments.filter((item) => item.jobId === jobId && item.status === 'active').map((item) => item.date),
+    ),
+  ].sort();
   const crew = job.dispatch.employeeIds.length;
   // Rounded to the half hour, so recorded time lands close to the estimate.
   const hours = Math.min(8, Math.max(1, Math.round((2 * job.estimate.laborHours) / (dates.length * crew)) / 2));

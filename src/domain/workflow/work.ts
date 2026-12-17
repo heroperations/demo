@@ -1,7 +1,10 @@
 import { checklistProgress, unlinkedEvidence } from '../checklist';
 import { shortfalls } from '../completion';
+import { templateOf } from '../services';
 import type { AppData, Assignment, Command, Job, User, WorkReport } from '../types';
 import {
+  assignmentsOf,
+  jobDates,
   awaitingVerification,
   currentReport,
   dailyLoadLimit,
@@ -69,7 +72,9 @@ export function reopenChecklistItem(data: AppData, actor: User, command: Of<'reo
 }
 
 const assignmentOn = (data: AppData, jobId: string, userId: string, date: string): Assignment | undefined =>
-  data.assignments.find((item) => item.jobId === jobId && item.userId === userId && item.date === date);
+  data.assignments.find(
+    (item) => item.jobId === jobId && item.userId === userId && item.date === date && item.status === 'active',
+  );
 
 /** An employee reports what they actually did. Each person reports on their own assignment. */
 export function submitWorkReport(data: AppData, actor: User, command: Of<'submitWorkReport'>): void {
@@ -85,6 +90,11 @@ export function submitWorkReport(data: AppData, actor: User, command: Of<'submit
     'Clock out before submitting your report.',
   );
   const note = command.note.trim();
+  const incomplete = [...new Set(command.incompleteTasks ?? [])];
+  ensure(
+    incomplete.every((id) => job.checklist.some((item) => item.id === id && !item.done)),
+    'Only tasks that are still open can be listed as incomplete.',
+  );
   const counted = assignment.unit === 'loads';
   const quantity = counted ? command.quantity : 0;
   if (counted) {
@@ -110,6 +120,7 @@ export function submitWorkReport(data: AppData, actor: User, command: Of<'submit
     quantity,
     note,
     issue: command.issue?.trim() || undefined,
+    incompleteTasks: incomplete.length > 0 ? incomplete : undefined,
     hours: hoursOnDay(data, job.id, actor.id, command.date),
     evidenceMissing: !job.evidence.some((item) => item.byId === actor.id && item.at.slice(0, 10) === command.date),
     status: 'submitted',
@@ -157,6 +168,24 @@ export function returnWorkReport(data: AppData, actor: User, command: Of<'return
   log(data, actor, `Returned ${name}'s report on ${job.number}: ${reason}`, job.id);
 }
 
+const HOLDING = ['scheduled', 'dispatched', 'in_progress', 'submitted'];
+
+/** A follow-up day is refused when another job already holds this job's trucks, drivers or equipment that day. */
+function requireAssetsFree(data: AppData, job: Job, date: string): void {
+  if (!job.dispatch) return;
+  const mine = [...job.dispatch.truckIds, ...job.dispatch.driverIds, ...job.dispatch.equipmentIds];
+  for (const other of data.jobs) {
+    if (other.id === job.id || !other.dispatch || !HOLDING.includes(other.stage)) continue;
+    if (!jobDates(data, other).includes(date)) continue;
+    const held = [...other.dispatch.truckIds, ...other.dispatch.driverIds, ...other.dispatch.equipmentIds];
+    const clash = mine.find((id) => held.includes(id));
+    if (clash) {
+      const name = [...data.trucks, ...data.equipment, ...data.users].find((item) => item.id === clash)?.name;
+      ensure(false, `${name ?? clash} is already assigned to ${other.number} on that day.`);
+    }
+  }
+}
+
 /** Schedules more of the outstanding work, with the same or different people. No new approvals are needed. */
 export function assignFollowUp(data: AppData, actor: User, command: Of<'assignFollowUp'>): void {
   const job = findJob(data, command.jobId);
@@ -172,7 +201,13 @@ export function assignFollowUp(data: AppData, actor: User, command: Of<'assignFo
     quantity = command.targetQuantity;
     ensure(Number.isInteger(quantity) && quantity >= 1, 'Enter how many loads to assign.');
     const planned = data.assignments
-      .filter((item) => item.jobId === job.id && item.date >= data.now.slice(0, 10) && !currentReport(data, item))
+      .filter(
+        (item) =>
+          item.jobId === job.id &&
+          item.status === 'active' &&
+          item.date >= data.now.slice(0, 10) &&
+          !currentReport(data, item),
+      )
       .reduce((sum, item) => sum + item.targetQuantity, 0);
     ensure(quantity + planned <= left.remaining, `Only ${Math.max(0, left.remaining - planned)} loads are unassigned.`);
     ensure(
@@ -180,6 +215,7 @@ export function assignFollowUp(data: AppData, actor: User, command: Of<'assignFo
       `${job.schedule?.truckCount} trucks can haul at most ${dailyLoadLimit(job)} loads in a day.`,
     );
   }
+  requireAssetsFree(data, job, command.date);
   const shares = splitQuantity(quantity, command.userIds.length);
   command.userIds.forEach((userId, index) => {
     const user = data.users.find((item) => item.id === userId);
@@ -188,7 +224,11 @@ export function assignFollowUp(data: AppData, actor: User, command: Of<'assignFo
     ensure(!assignmentOn(data, job.id, userId, command.date), `${user.name} already has an assignment on that day.`);
     const clash = data.assignments.find(
       (item) =>
-        item.userId === userId && item.date === command.date && item.jobId !== job.id && !currentReport(data, item),
+        item.userId === userId &&
+        item.date === command.date &&
+        item.jobId !== job.id &&
+        item.status === 'active' &&
+        !currentReport(data, item),
     );
     ensure(
       !clash,
@@ -206,6 +246,7 @@ export function assignFollowUp(data: AppData, actor: User, command: Of<'assignFo
       targetQuantity: shares[index],
       createdById: actor.id,
       createdAt: data.now,
+      status: 'active',
     });
     if (job.dispatch && !job.dispatch.employeeIds.includes(userId)) job.dispatch.employeeIds.push(userId);
   });
@@ -234,19 +275,98 @@ export function reassignWork(data: AppData, actor: User, command: Of<'reassignWo
     ensure(!assignmentOn(data, job.id, to.id, item.date), `${to.name} already has an assignment on that day.`);
     const clash = data.assignments.find(
       (other) =>
-        other.userId === to.id && other.date === item.date && other.jobId !== job.id && !currentReport(data, other),
+        other.userId === to.id &&
+        other.date === item.date &&
+        other.jobId !== job.id &&
+        other.status === 'active' &&
+        !currentReport(data, other),
     );
     ensure(
       !clash,
       `${to.name} is already assigned to ${data.jobs.find((j) => j.id === clash?.jobId)?.number} that day.`,
     );
-    item.userId = to.id;
+    // The old record stays as history and points to its replacement.
+    const replacement: Assignment = {
+      ...item,
+      id: nextId(data, 'asg'),
+      userId: to.id,
+      createdById: actor.id,
+      createdAt: data.now,
+      status: 'active',
+      replacedById: undefined,
+    };
+    item.status = 'reassigned';
+    item.replacedById = replacement.id;
+    data.assignments.push(replacement);
     if (job.dispatch && !job.dispatch.employeeIds.includes(to.id)) job.dispatch.employeeIds.push(to.id);
     log(data, actor, `Moved ${from?.name}'s ${item.date} assignment to ${to.name} on ${job.number}`, job.id);
   } else {
-    data.assignments = data.assignments.filter((other) => other.id !== item.id);
+    item.status = 'removed';
     log(data, actor, `Removed ${from?.name} from ${item.date} on ${job.number}`, job.id);
   }
+}
+
+/**
+ * Management moves quantity between the people assigned on one day. The day's total does not change, everyone
+ * keeps at least one load, and the day stays within what the trucks can haul.
+ */
+export function adjustTargets(data: AppData, actor: User, command: Of<'adjustTargets'>): void {
+  const job = findJob(data, command.jobId);
+  requireStage(job, 'in_progress');
+  ensure(templateOf(data, job).unit === 'loads', 'Only counted work has quantities to adjust.');
+  ensure(command.targets.length > 0, 'Choose the people whose targets change.');
+  ensure(new Set(command.targets.map((t) => t.userId)).size === command.targets.length, 'Each person appears once.');
+  const items = command.targets.map((target) => {
+    const item = assignmentOn(data, job.id, target.userId, command.date);
+    ensure(
+      item,
+      `${data.users.find((u) => u.id === target.userId)?.name ?? 'That person'} has no assignment that day.`,
+    );
+    ensure(!currentReport(data, item), 'Reported work cannot be adjusted; return the report first.');
+    ensure(
+      Number.isInteger(target.quantity) && target.quantity >= 1,
+      'Each person keeps at least one load, as a whole number.',
+    );
+    return { item, quantity: target.quantity };
+  });
+  const before = items.reduce((sum, entry) => sum + entry.item.targetQuantity, 0);
+  const after = items.reduce((sum, entry) => sum + entry.quantity, 0);
+  ensure(after === before, `The day's total must stay ${before} loads. These targets add up to ${after}.`);
+  for (const { item, quantity } of items) {
+    item.originalTarget ??= item.targetQuantity;
+    item.targetQuantity = quantity;
+  }
+  const dayTotal = assignmentsOf(data, job)
+    .filter((item) => item.date === command.date)
+    .reduce((sum, item) => sum + item.targetQuantity, 0);
+  ensure(
+    dayTotal <= dailyLoadLimit(job),
+    `${job.schedule?.truckCount} trucks can haul at most ${dailyLoadLimit(job)} loads in a day.`,
+  );
+  log(
+    data,
+    actor,
+    `Adjusted individual targets on ${command.date} for ${job.number} (total unchanged at ${after})`,
+    job.id,
+  );
+}
+
+/** Anyone on the job records an operational issue or work left incomplete. */
+export function recordIssue(data: AppData, actor: User, command: Of<'recordIssue'>): void {
+  const job = findJob(data, command.jobId);
+  requireStage(job, 'dispatched', 'in_progress', 'submitted');
+  if (actor.role === 'employee') requireAssigned(job, actor);
+  const text = requireText(command.text, 'a description');
+  job.issues = [
+    ...(job.issues ?? []),
+    { id: nextId(data, 'iss'), text, kind: command.kind, byId: actor.id, at: data.now },
+  ];
+  log(
+    data,
+    actor,
+    `${command.kind === 'issue' ? 'Issue' : 'Incomplete work'} recorded on ${job.number}: ${text}`,
+    job.id,
+  );
 }
 
 /**

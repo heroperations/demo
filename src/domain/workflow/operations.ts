@@ -1,8 +1,8 @@
 import { day, hoursBetween, money } from '../format';
 import { templateOf } from '../services';
 import type { AppData, Assignment, Command, Job, User } from '../types';
-import { TRIPS_PER_TRUCK_PER_DAY, workDates, workDaysFor } from '../weather';
-import { splitQuantity } from '../work';
+import { TRIPS_PER_TRUCK_PER_DAY } from '../weather';
+import { jobDates, splitQuantity } from '../work';
 
 import { ensure, findJob, log, nextId, requireAssigned, requireStage } from './context';
 
@@ -55,13 +55,6 @@ export function schedule(data: AppData, actor: User, command: Of<'schedule'>): v
   log(data, actor, `Scheduled ${job.number} for ${day(command.date)} with ${command.truckCount} trucks`, job.id);
 }
 
-const datesOf = (job: Job): string[] =>
-  job.schedule && job.estimate && job.schedule.truckCount > 0
-    ? workDates(job.schedule.date, workDaysFor(job.estimate.loads, job.schedule.truckCount))
-    : job.schedule
-      ? [job.schedule.date]
-      : [];
-
 /** Counted hauling work needs trucks; fixed-price task services do not. */
 const approvalOrLoads = (template: { unit: string }): boolean => template.unit === 'loads';
 
@@ -69,7 +62,7 @@ const approvalOrLoads = (template: { unit: string }): boolean => template.unit =
 function conflictFor(data: AppData, job: Job, ids: string[]): string | null {
   for (const other of data.jobs) {
     if (other.id === job.id || !other.dispatch || !ACTIVE.includes(other.stage)) continue;
-    if (!datesOf(other).some((date) => datesOf(job).includes(date))) continue;
+    if (!jobDates(data, other).some((date) => jobDates(data, job).includes(date))) continue;
     const { foremanId, employeeIds, truckIds, driverIds, equipmentIds } = other.dispatch;
     const held = [...employeeIds, ...truckIds, ...driverIds, ...equipmentIds];
     const clash = ids.find((id) => id !== foremanId && held.includes(id));
@@ -91,12 +84,13 @@ function firstAssignments(data: AppData, job: Job, employeeIds: string[], actor:
     userId,
     date,
     targetQuantity,
+    status: 'active',
   });
   if (unit === 'tasks' || !job.estimate || !job.schedule) {
     return employeeIds.map((userId) => make(userId, job.schedule?.date ?? data.now.slice(0, 10), 0));
   }
   const perDay = job.schedule.truckCount * TRIPS_PER_TRUCK_PER_DAY;
-  return datesOf(job).flatMap((date, day) =>
+  return jobDates(data, job).flatMap((date, day) =>
     splitQuantity(Math.min(perDay, job.estimate!.loads - day * perDay), employeeIds.length).flatMap((share, index) =>
       share > 0 ? [make(employeeIds[index], date, share)] : [],
     ),

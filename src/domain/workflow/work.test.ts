@@ -8,10 +8,12 @@ import type { AppData, Command } from '../types';
 import {
   assignmentsOf,
   awaitingVerification,
+  historyOf,
   jobProgress,
   outstandingOf,
   reportFlags,
   verifiedQuantity,
+  workloadOf,
 } from '../work';
 
 import { advanceClock, apply } from './apply';
@@ -237,7 +239,11 @@ describe('reassignment and the multi-day exit criterion', () => {
     expect(blocked(data, foreman, move)).toMatch(/needs the/);
     const moved = ok(data, owner, move);
     expect(moved.assignments.some((a) => a.userId === 'user-reyes' && a.date === day2)).toBe(true);
-    expect(moved.assignments.some((a) => a.userId === employee && a.date === day2)).toBe(false);
+    // The old record is kept as history and points to its replacement.
+    const old = moved.assignments.find((a) => a.userId === employee && a.date === day2 && a.status === 'reassigned');
+    expect(old?.replacedById).toBe(moved.assignments.find((a) => a.userId === 'user-reyes' && a.date === day2)?.id);
+    expect(assignmentsOf(moved, jobOf(moved)).some((a) => a.userId === employee && a.date === day2)).toBe(false);
+    expect(historyOf(moved, jobOf(moved)).some((a) => a.id === old?.id)).toBe(true);
     expect(jobOf(moved).dispatch?.employeeIds).toContain('user-reyes');
     expect(blocked(moved, owner, move)).toMatch(/no assignment/);
     const removed = ok(data, owner, { type: 'reassignWork', jobId: ID, date: day2, fromUserId: hale });
@@ -280,5 +286,152 @@ describe('reassignment and the multi-day exit criterion', () => {
     expect(jobOf(data).stage).toBe('submitted');
     data = ok(data, owner, close());
     expect(jobOf(data).completion?.override).toBeUndefined();
+  });
+});
+
+describe('workload, targets, history and issues', () => {
+  const withIncomplete = (incompleteTasks: string[]): Command => ({
+    type: 'submitWorkReport',
+    jobId: ID,
+    date: DAY,
+    quantity: 10,
+    note: 'Done for the day.',
+    incompleteTasks,
+  });
+  const adjust = (date: string, targets: { userId: string; quantity: number }[]): Command => ({
+    type: 'adjustTargets',
+    jobId: ID,
+    date,
+    targets,
+  });
+
+  it('lets management move quantity between people without changing the day total', () => {
+    const data = dayOne();
+    const day2 = '2026-12-18';
+    expect(
+      blocked(
+        data,
+        foreman,
+        adjust(day2, [
+          { userId: employee, quantity: 20 },
+          { userId: hale, quantity: 16 },
+        ]),
+      ),
+    ).toMatch(/needs the/);
+    expect(
+      blocked(
+        data,
+        owner,
+        adjust(day2, [
+          { userId: employee, quantity: 20 },
+          { userId: hale, quantity: 20 },
+        ]),
+      ),
+    ).toMatch(/total must stay 36/);
+    expect(
+      blocked(
+        data,
+        owner,
+        adjust(day2, [
+          { userId: employee, quantity: 0 },
+          { userId: hale, quantity: 36 },
+        ]),
+      ),
+    ).toMatch(/at least one load/);
+    const next = ok(
+      data,
+      owner,
+      adjust(day2, [
+        { userId: employee, quantity: 10 },
+        { userId: hale, quantity: 26 },
+      ]),
+    );
+    const mine = next.assignments.find((a) => a.userId === employee && a.date === day2)!;
+    expect(mine).toMatchObject({ targetQuantity: 10, originalTarget: 18 });
+    const day = workloadOf(next, jobOf(next)).days.find((d) => d.date === day2)!;
+    expect(day).toMatchObject({ planned: 36, assigned: 36 });
+    // Reported work cannot be adjusted.
+    const reported = ok(data, employee, report(18));
+    expect(
+      blocked(
+        reported,
+        owner,
+        adjust(DAY, [
+          { userId: employee, quantity: 10 },
+          { userId: hale, quantity: 26 },
+        ]),
+      ),
+    ).toMatch(/Reported work/);
+  });
+
+  it('shows unassigned loads and refuses to allocate them twice', () => {
+    let data = dayOne();
+    data = ok(data, employee, report(10));
+    data = ok(data, foreman, verify(employee));
+    data = ok(data, hale, report(12));
+    data = ok(data, foreman, verify(hale));
+    const left = workloadOf(data, jobOf(data));
+    expect(left.days[0]).toMatchObject({ reported: 22, verified: 22 });
+    expect(left.unassigned).toBeGreaterThan(0);
+    const date = '2026-12-29';
+    const follow = (quantity: number): Command => ({
+      type: 'assignFollowUp',
+      jobId: ID,
+      date,
+      userIds: [employee],
+      targetQuantity: quantity,
+    });
+    expect(blocked(data, owner, follow(left.unassigned + 1))).toMatch(/unassigned/);
+    const done = ok(data, owner, follow(left.unassigned));
+    expect(workloadOf(done, jobOf(done)).unassigned).toBe(0);
+    expect(blocked(done, owner, { ...follow(1), date: '2026-12-30' } as Command)).toMatch(/unassigned/);
+  });
+
+  it('keeps removed assignments as history', () => {
+    const data = dayOne();
+    const removed = ok(data, owner, { type: 'reassignWork', jobId: ID, date: '2026-12-18', fromUserId: hale });
+    expect(removed.assignments.find((a) => a.userId === hale && a.date === '2026-12-18')?.status).toBe('removed');
+    expect(assignmentsOf(removed, jobOf(removed)).some((a) => a.userId === hale && a.date === '2026-12-18')).toBe(
+      false,
+    );
+  });
+
+  it('refuses a follow-up day when another job holds the trucks or equipment', () => {
+    const data = dayOne();
+    const other = data.jobs.find((job) => job.id !== ID && job.stage === 'received')!;
+    Object.assign(other, {
+      stage: 'dispatched',
+      schedule: { date: '2026-12-28', startTime: '07:00', truckCount: 1, weatherRisk: false },
+      dispatch: { ...jobOf(data).dispatch! },
+    });
+    expect(
+      blocked(data, owner, {
+        type: 'assignFollowUp',
+        jobId: ID,
+        date: '2026-12-28',
+        userIds: ['user-reyes'],
+        targetQuantity: 1,
+      }),
+    ).toMatch(/already assigned to/);
+  });
+
+  it('records incomplete tasks on a report and operational issues on the job', () => {
+    let data = dayOne();
+    expect(blocked(data, employee, withIncomplete(['nope']))).toMatch(/still open/);
+    data = ok(data, employee, withIncomplete(['grade']));
+    const filed = data.workReports.at(-1)!;
+    expect(filed.incompleteTasks).toEqual(['grade']);
+    expect(reportFlags(data, filed)).toContain('1 tasks not done');
+    data = ok(data, foreman, {
+      type: 'recordIssue',
+      jobId: ID,
+      kind: 'issue',
+      text: 'Soft ground at the north corner',
+    });
+    data = ok(data, owner, { type: 'recordIssue', jobId: ID, kind: 'incomplete', text: 'East ramp left for day two' });
+    expect(jobOf(data).issues?.map((i) => i.kind)).toEqual(['issue', 'incomplete']);
+    expect(blocked(data, accounting, { type: 'recordIssue', jobId: ID, kind: 'issue', text: 'Not my job' })).toMatch(
+      /needs the/,
+    );
   });
 });

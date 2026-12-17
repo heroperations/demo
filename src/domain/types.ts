@@ -32,6 +32,7 @@ export type Capability =
   | 'act.field'
   | 'act.assign'
   | 'act.closeJob'
+  | 'act.issue'
   | 'act.crewTime'
   | 'act.completionReview'
   | 'act.invoicePrepare'
@@ -62,6 +63,8 @@ export interface ChecklistItem extends ChecklistTemplateItem {
   doneById?: string;
   doneAt?: string;
   evidenceId?: string;
+  /** Produced by the guided crew simulation, not entered by a person. */
+  simulated?: boolean;
 }
 
 /** The rules a kind of service follows. Services that need no custom price skip the approval chain. */
@@ -247,6 +250,7 @@ export interface Evidence {
   category?: EvidenceCategory;
   byId: string;
   at: string;
+  simulated?: boolean;
 }
 
 export interface Inspection {
@@ -346,6 +350,8 @@ export interface Job {
   reply?: { text: string; byId: string; at: string };
   /** The resident household that ordered this service. */
   householdId?: string;
+  /** Operational issues and incomplete work recorded by the crew, Foreman or management. */
+  issues?: JobIssue[];
   /** The configured price of a fixed-price service. A complimentary service is charged nothing. */
   servicePrice?: { cents: number; complimentary: boolean };
   /** Final closure. `override` is the Owner's reason for closing with work outstanding; `variance` notes hours below the estimate. */
@@ -361,6 +367,15 @@ export interface TimeEntry {
   clockIn: string;
   clockOut?: string;
   enteredById: string;
+  simulated?: boolean;
+}
+
+export interface JobIssue {
+  id: string;
+  text: string;
+  kind: 'issue' | 'incomplete';
+  byId: string;
+  at: string;
 }
 
 /** Who is responsible for how much work on one day. One per person, job and day. */
@@ -374,6 +389,11 @@ export interface Assignment {
   targetQuantity: number;
   createdById: string;
   createdAt: string;
+  /** A reassigned or removed assignment is kept for the record. Only active ones count. */
+  status: 'active' | 'reassigned' | 'removed';
+  replacedById?: string;
+  /** The target before management adjusted it. */
+  originalTarget?: number;
 }
 
 /** What one employee actually accomplished on their assignment. The Foreman verifies it. */
@@ -390,6 +410,9 @@ export interface WorkReport {
   hours: number;
   /** No photo from this person on this day. Flagged for follow-up, never a block. */
   evidenceMissing: boolean;
+  /** Required tasks the employee says are not done. */
+  incompleteTasks?: string[];
+  simulated?: boolean;
   status: 'submitted' | 'verified' | 'returned';
   submittedAt: string;
   verifiedById?: string;
@@ -434,6 +457,8 @@ export interface AppData {
   workReports: WorkReport[];
   communities: Community[];
   households: Household[];
+  /** True while the guided demonstration is running. Automatic crew simulation is only allowed then. */
+  guidedDemo: boolean;
   seq: number;
   weatherRisk: boolean;
   users: User[];
@@ -485,10 +510,20 @@ export type Command =
   | { type: 'completeChecklistItem'; jobId: string; itemId: string; evidenceId?: string }
   | { type: 'reopenChecklistItem'; jobId: string; itemId: string }
   | { type: 'addCrewTime'; jobId: string; userId: string; hours: number }
-  | { type: 'submitWorkReport'; jobId: string; date: string; quantity: number; note: string; issue?: string }
+  | {
+      type: 'submitWorkReport';
+      jobId: string;
+      date: string;
+      quantity: number;
+      note: string;
+      issue?: string;
+      incompleteTasks?: string[];
+    }
   | { type: 'verifyWorkReport'; jobId: string; userId: string; date: string; comment: string }
   | { type: 'returnWorkReport'; jobId: string; userId: string; date: string; comment: string }
   | { type: 'assignFollowUp'; jobId: string; date: string; userIds: string[]; targetQuantity: number }
+  | { type: 'adjustTargets'; jobId: string; date: string; targets: { userId: string; quantity: number }[] }
+  | { type: 'recordIssue'; jobId: string; text: string; kind: 'issue' | 'incomplete' }
   | { type: 'reassignWork'; jobId: string; date: string; fromUserId: string; toUserId?: string }
   | { type: 'closeJob'; jobId: string; comment: string; justification?: string }
   | { type: 'recordCustomerDecision'; jobId: string; accepted: boolean; note: string }
