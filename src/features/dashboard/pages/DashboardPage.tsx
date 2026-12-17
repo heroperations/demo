@@ -28,7 +28,7 @@ const OwnerDashboard: React.FC = () => {
     { label: 'Released invoices', value: totals.releasedCents, tone: 'green' },
   ];
   return (
-    <Page title="Executive dashboard" lede={`As of ${dateTime(data.now)} · demonstration data`}>
+    <Page title="Home" lede={`As of ${dateTime(data.now)} · demonstration data`}>
       <div className="stats hero-stats">
         <Stat label="Waiting on your decision" value={mine.length} />
         <Stat label="Money one step from billing" value={money(unbilled + totals.draftCents)} />

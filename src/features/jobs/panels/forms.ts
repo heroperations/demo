@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import { driversFor } from '../../../data/scripts';
+import { crewFor } from '../../../domain/subcontractors';
 import type { Difficulty, Job } from '../../../domain/types';
 import { dueDate, finishDate, recommend } from '../../../domain/weather';
 import { useData, useHerOpsStore } from '../../../stores/useHerOpsStore';
@@ -65,18 +66,24 @@ export function useScheduleForm(job: Job) {
 }
 
 export function useDispatchForm(job: Job) {
-  const { users, trucks } = useData();
+  const data = useData();
+  const { users, trucks } = data;
+  const candidates = crewFor(data, job);
   const foremen = users.filter((user) => user.role === 'foreman');
   const [foremanId, setForemanId] = useState(foremen[0]?.id ?? '');
-  const [employeeIds, setEmployeeIds] = useState(['user-employee', 'user-hale']);
-  const [truckIds, setTrucks] = useState(() => trucks.slice(0, job.schedule?.truckCount ?? 1).map((t) => t.id));
-  const [equipmentIds, setEquipmentIds] = useState(job.inspection?.equipmentIds ?? []);
+  const [employeeIds, setEmployeeIds] = useState(() =>
+    job.outsourced ? candidates.map((u) => u.id) : ['user-employee', 'user-hale'],
+  );
+  const [truckIds, setTrucks] = useState(() =>
+    job.outsourced ? [] : trucks.slice(0, job.schedule?.truckCount ?? 1).map((t) => t.id),
+  );
+  const [equipmentIds, setEquipmentIds] = useState(job.outsourced ? [] : (job.inspection?.equipmentIds ?? []));
   const [driverIds, setDriverIds] = useState(() => driversFor(truckIds));
   return {
     foremen,
     foremanId,
     setForemanId,
-    crew: users.filter((u) => u.role === 'employee' && !u.driver).map((u) => ({ ...u, disabled: !u.available })),
+    crew: candidates.map((u) => ({ ...u, disabled: !u.available })),
     employeeIds,
     setEmployeeIds,
     truckIds,

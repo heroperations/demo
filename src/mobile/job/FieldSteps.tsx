@@ -3,21 +3,23 @@ import { useState } from 'react';
 
 import { shortfalls } from '../../domain/completion';
 import { dateTime, day, hoursBetween, money } from '../../domain/format';
+import { guideFor } from '../../domain/guide';
 import { actualHours, jobCosts } from '../../domain/reports';
 import { STAGE_INFO } from '../../domain/stages';
 import type { Job } from '../../domain/types';
 import { ForemanCrewTime, TimeEntries } from '../../features/jobs/panels/FieldPanels';
 import { CloseJob, FollowUp } from '../../features/jobs/panels/OwnerWork';
+import { QuotaCard } from '../../features/jobs/panels/Quota';
 import { Shortfalls } from '../../features/jobs/panels/Shortfalls';
 import { MyWork, ReportsReview } from '../../features/jobs/panels/WorkReports';
 import { Facts } from '../../features/shell/Common';
+import { ShiftControls } from '../../features/shell/GuideBar';
 import { act } from '../../features/shell/ui';
 import { useActorId, useCan, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { Sheet } from '../MobileScreen';
-import { openDemoSheet } from '../ui';
 
 import { JobFrame } from './JobFrame';
-import { ContinueAs, Step, Waiting } from './common';
+import { ContinueAs, Step } from './common';
 
 const EmployeeStep: React.FC<{ job: Job }> = ({ job }) => {
   const data = useData();
@@ -28,12 +30,15 @@ const EmployeeStep: React.FC<{ job: Job }> = ({ job }) => {
   const early = !clockedIn && data.now.slice(0, 10) < (job.schedule?.date ?? '');
   const hours = entries.reduce((sum, e) => sum + (e.clockOut ? hoursBetween(e.clockIn, e.clockOut) : 0), 0);
   const working = job.stage === 'in_progress';
+  const step = guideFor(data, job);
   return (
     <JobFrame
       job={job}
       footer={
         <>
-          {clockedIn ? (
+          {!clockedIn && step.role && step.role !== 'employee' ? (
+            <ContinueAs role={step.role} />
+          ) : clockedIn ? (
             <IonButton
               expand="block"
               color="danger"
@@ -54,6 +59,7 @@ const EmployeeStep: React.FC<{ job: Job }> = ({ job }) => {
         </>
       }
     >
+      <QuotaCard job={job} />
       {job.returnNote && <p className="warning">Returned by the reviewer: {job.returnNote}</p>}
       <Step title={clockedIn ? 'You are clocked in' : 'Your shift'} testId="field">
         <p>
@@ -66,10 +72,10 @@ const EmployeeStep: React.FC<{ job: Job }> = ({ job }) => {
         </p>
         {early && (
           <p className="hint">
-            Clock-in opens {day(job.schedule!.date)} at the work site.{' '}
-            <button type="button" className="m-link" onClick={openDemoSheet}>
-              Demo shortcuts
-            </button>
+            Clock-in opens {day(job.schedule!.date)} at the work site.
+            <span className="buttons">
+              <ShiftControls job={job} />
+            </span>
           </p>
         )}
         <ul className="m-tasks">
@@ -98,11 +104,14 @@ export const FieldStep: React.FC<{ job: Job }> = ({ job }) => {
   const data = useData();
   const [open, setOpen] = useState(false);
   if (role === 'employee') return <EmployeeStep job={job} />;
+  const guide = guideFor(data, job);
+  const nextRole = guide.role;
   return (
-    <JobFrame job={job} footer={<ContinueAs role="employee" />}>
+    <JobFrame job={job} footer={nextRole && nextRole !== role ? <ContinueAs role={nextRole} /> : undefined}>
       <Step title={STAGE_INFO[job.stage].label} testId="field">
+        {guide.why && <p className="hint">{guide.why}</p>}
         <Facts items={[['Hours recorded', actualHours(data, job.id)]]} />
-        {job.stage === 'in_progress' ? <ReportsReview job={job} /> : <Waiting role="employee" />}
+        {job.stage === 'in_progress' && <ReportsReview job={job} />}
         {role === 'foreman' && job.stage === 'in_progress' && (
           <IonButton expand="block" fill="outline" onClick={() => setOpen(true)}>
             Add crew time
@@ -164,7 +173,6 @@ export const SubmittedStep: React.FC<{ job: Job }> = ({ job }) => {
           <p className="hint">Contingency left assumes equipment, materials and mobilization as estimated.</p>
         )}
         {shortfalls(data, job).length > 0 && <Shortfalls job={job} />}
-        {role !== 'owner' && <Waiting role="owner" />}
       </Step>
     </JobFrame>
   );
@@ -180,7 +188,6 @@ export const OfficeStep: React.FC<{ job: Job }> = ({ job }) => {
       <Step title={STAGE_INFO[job.stage].label} testId="office">
         <p>The field work is in. Review and invoicing continue in the office.</p>
         {role === 'employee' && <TimeEntries job={job} userId={me} />}
-        {next && <Waiting role={next} />}
       </Step>
     </JobFrame>
   );

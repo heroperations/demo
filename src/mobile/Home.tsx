@@ -2,8 +2,10 @@ import { IonButton, IonItem, IonLabel, IonList, IonPage, useIonRouter } from '@i
 
 import { SCENARIO_JOB_ID } from '../data/requests';
 import { day } from '../domain/format';
-import { visibleJobs } from '../domain/permissions';
+import { guideFor } from '../domain/guide';
+import { ROLE_LABEL, visibleJobs } from '../domain/permissions';
 import { STAGE_INFO, STAGES, stageIndex } from '../domain/stages';
+import { QuotaCard } from '../features/jobs/panels/Quota';
 import { customerName } from '../features/shell/names';
 import { act } from '../features/shell/ui';
 import { useActorId, useData, useHerOpsStore } from '../stores/useHerOpsStore';
@@ -12,23 +14,42 @@ import { MobileScreen } from './MobileScreen';
 import OfficeHome from './lists/OfficeHome';
 import { jobPath } from './ui';
 
-/** One line that says where the guided job stands. */
+/** Where the guided job stands, who has the next step, and the one button that moves it on. */
 const Guide: React.FC = () => {
   const job = useHerOpsStore((state) => state.data.jobs.find((item) => item.id === SCENARIO_JOB_ID));
+  const role = useHerOpsStore((state) => state.role);
+  const setRole = useHerOpsStore((state) => state.setRole);
   const simulateRequest = useHerOpsStore((state) => state.simulateRequest);
   const router = useIonRouter();
+  const data = useData();
+  const step = job ? guideFor(data, job) : undefined;
+  const owner = step?.role ?? undefined;
+  const takeOver = owner && owner !== role ? owner : undefined;
   return (
     <div className="m-guide" data-testid="guide">
-      <span>{job ? `${job.number} · step ${stageIndex(job.stage) + 1} of ${STAGES.length}` : 'Guided demo'}</span>
+      <span>
+        {job ? (
+          <>
+            <strong>
+              {job.number} · step {stageIndex(job.stage) + 1} of {STAGES.length}
+            </strong>
+            <small>{step?.text}</small>
+            {step?.why && <small>{step.why}</small>}
+          </>
+        ) : (
+          'Guided demo'
+        )}
+      </span>
       <button
         type="button"
         className="guide-button primary"
         onClick={() => {
           simulateRequest();
+          if (takeOver) setRole(takeOver);
           router.push(jobPath(SCENARIO_JOB_ID));
         }}
       >
-        {job ? 'Continue' : 'Start guided demo'}
+        {!job ? 'Start guided demo' : takeOver ? `Continue as ${ROLE_LABEL[takeOver]}` : 'Continue'}
       </button>
     </div>
   );
@@ -56,6 +77,7 @@ const FieldHome: React.FC = () => {
   const clockedIn = data.timeEntries.some((e) => e.jobId === job.id && e.userId === me && !e.clockOut);
   return (
     <div className="page">
+      <QuotaCard job={job} />
       <section className="panel action" data-testid="assignment">
         <p className="m-when">
           {date <= today ? 'Today' : `Starts ${day(date)}`} at {job.schedule!.startTime}

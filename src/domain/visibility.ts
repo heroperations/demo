@@ -33,6 +33,7 @@ export function viewFor(data: AppData, role: Role): AppData {
       ? data.materials
       : data.materials.map((item) => ({ ...item, priceCents: 0 })),
     services: data.services.map((item) => (item.priceCents === undefined ? item : { ...item, priceCents: 0 })),
+    bids: data.bids.map((bid) => (seesMoney(companyOfJob(bid.jobId)) ? bid : { ...bid, priceCents: 0 })),
     jobs: data.jobs.map(redact),
     invoices: data.invoices.filter((invoice) => seesMoney(companyOfJob(invoice.jobId))),
     audit: data.audit.filter((event) => !event.restricted || seesMoney(companyOfJob(event.jobId))),

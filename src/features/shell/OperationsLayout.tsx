@@ -33,6 +33,7 @@ import EquipmentPage from '../resources/EquipmentPage';
 import FinancialsPage from '../resources/FinancialsPage';
 import OpportunitiesPage from '../resources/OpportunitiesPage';
 import RoadmapPage from '../resources/RoadmapPage';
+import SubcontractorsPage from '../resources/SubcontractorsPage';
 import SuppliersPage from '../resources/SuppliersPage';
 import WorkforcePage from '../resources/WorkforcePage';
 import SchedulePage from '../scheduling/SchedulePage';
@@ -41,6 +42,7 @@ import { NeedsRole, Page, Panel } from './Common';
 import DemoPanel, { RoleSelect } from './DemoPanel';
 import GuideBar from './GuideBar';
 import Icon from './Icon';
+import { ScenarioLinks } from './ScenarioLinks';
 import { MODULES } from './modules';
 import { clearNotice, clearOldNotice, useNotice } from './ui';
 
@@ -57,6 +59,7 @@ const PAGES: Record<ModuleKey, React.FC> = {
   suppliers: SuppliersPage,
   financials: FinancialsPage,
   opportunities: OpportunitiesPage,
+  subcontractors: SubcontractorsPage,
   roadmap: RoadmapPage,
 };
 
@@ -113,10 +116,10 @@ const DesktopLayout: React.FC = () => {
             </IonButtons>
             <IonTitle data-testid="app-title">{current?.short ?? 'HerOps'}</IonTitle>
             <div slot="end" className="header-tools">
-              <RoleSelect label="Active role" />
-              <IonButton fill="outline" aria-label="Demo controls" onClick={() => setDemoOpen(true)}>
+              <RoleSelect label="Role" />
+              <IonButton fill="outline" aria-label="Demo tools" onClick={() => setDemoOpen(true)}>
                 <Icon icon={optionsOutline} slot="icon-only" />
-                <span className="demo-label">&nbsp;Demo controls</span>
+                <span className="demo-label">&nbsp;Demo tools</span>
               </IonButton>
             </div>
           </IonToolbar>
@@ -192,6 +195,16 @@ const DesktopLayout: React.FC = () => {
                 </IonMenuToggle>
               </Fragment>
             ))}
+            <div className="side-group">Scenarios</div>
+            <ScenarioLinks
+              render={(label, onClick) => (
+                <IonMenuToggle menu="ops-menu" autoHide={false} key={label}>
+                  <button type="button" className="side-link" onClick={onClick}>
+                    {label}
+                  </button>
+                </IonMenuToggle>
+              )}
+            />
             <IonMenuToggle menu="ops-menu" autoHide={false}>
               <Link to="/" className="side-link">
                 ← Product homepage

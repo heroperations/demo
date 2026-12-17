@@ -80,38 +80,45 @@ export const MyWork: React.FC<{ job: Job }> = ({ job }) => {
   const counted = next?.unit === 'loads';
   return (
     <div data-testid="my-work">
-      <h3 style={{ fontSize: '0.95rem' }}>My assignments</h3>
-      {mine.length === 0 ? (
-        <p className="muted">You have no assignment on this job.</p>
-      ) : (
-        <ul className="rows">
-          {mine.map((item) => {
-            const report = currentReport(data, item);
-            return (
-              <li key={item.id}>
-                <div className="row">
-                  <div>
-                    <strong>{day(item.date)}</strong>
-                    <small>
-                      {item.unit === 'loads' ? `${item.targetQuantity} loads assigned` : 'Complete the required tasks'}
-                      {report && item.unit === 'loads' ? ` · ${report.quantity} reported` : ''}
-                    </small>
-                    {item.unit === 'loads' && (
-                      <small data-testid="my-progress">
-                        Progress: {report ? report.quantity : 0} of {item.targetQuantity} loads (
-                        {Math.round(((report ? report.quantity : 0) / Math.max(1, item.targetQuantity)) * 100)}%) ·
-                        Hours worked: {hoursOnDay(data, job.id, me, item.date)}
+      {mine.length === 0 && <p className="muted">You have no assignment on this job.</p>}
+      {mine.length > 0 && (
+        <details className="history" data-testid="my-history">
+          <summary>Assignment history ({mine.length})</summary>
+          <ul className="rows">
+            {mine.map((item) => {
+              const report = currentReport(data, item);
+              return (
+                <li key={item.id}>
+                  <div className="row">
+                    <div>
+                      <strong>{day(item.date)}</strong>
+                      <small>
+                        {item.unit === 'loads'
+                          ? `${item.targetQuantity} loads assigned`
+                          : 'Complete the required tasks'}
+                        {report && item.unit === 'loads' ? ` · ${report.quantity} reported` : ''}
                       </small>
-                    )}
+                      {item.unit === 'loads' && (
+                        <small data-testid="my-progress">
+                          Progress: {report ? report.quantity : 0} of {item.targetQuantity} loads (
+                          {Math.round(((report ? report.quantity : 0) / Math.max(1, item.targetQuantity)) * 100)}%) ·
+                          Hours worked: {hoursOnDay(data, job.id, me, item.date)}
+                        </small>
+                      )}
+                    </div>
+                    <span className={report?.status === 'verified' ? 'badge ok' : 'badge'}>
+                      {report
+                        ? report.status === 'verified'
+                          ? 'Verified'
+                          : 'Waiting for the Foreman'
+                        : 'Not reported'}
+                    </span>
                   </div>
-                  <span className={report?.status === 'verified' ? 'badge ok' : 'badge'}>
-                    {report ? (report.status === 'verified' ? 'Verified' : 'Waiting for the Foreman') : 'Not reported'}
-                  </span>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
       )}
       {next ? (
         <>
@@ -120,7 +127,31 @@ export const MyWork: React.FC<{ job: Job }> = ({ job }) => {
               <label className="field">
                 Loads completed
                 <input type="number" min="0" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+                <small data-testid="remaining-preview">
+                  {quantity === ''
+                    ? `Assigned ${next.targetQuantity} loads`
+                    : `${Math.max(0, next.targetQuantity - Number(quantity))} of ${next.targetQuantity} loads would remain`}
+                </small>
               </label>
+            )}
+            {counted && data.guidedDemo && (
+              <div className="field wide buttons" data-testid="demo-paths">
+                <IonButton fill="outline" className="small" onClick={() => setQuantity(String(next.targetQuantity))}>
+                  Demo: quota met ({next.targetQuantity})
+                </IonButton>
+                <IonButton
+                  fill="outline"
+                  className="small"
+                  onClick={() =>
+                    setQuantity(
+                      String(Math.max(0, next.targetQuantity - Math.max(1, Math.round(next.targetQuantity / 6)))),
+                    )
+                  }
+                >
+                  Demo: quota missed (
+                  {Math.max(0, next.targetQuantity - Math.max(1, Math.round(next.targetQuantity / 6)))})
+                </IonButton>
+              </div>
             )}
             <label className="field wide">
               Note for the Foreman

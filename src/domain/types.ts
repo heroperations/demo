@@ -13,6 +13,7 @@ export type ModuleKey =
   | 'suppliers'
   | 'financials'
   | 'opportunities'
+  | 'subcontractors'
   | 'roadmap';
 
 /** What a role may do. Every command needs one `act.*` capability; every module needs its `module.*` one. */
@@ -37,7 +38,8 @@ export type Capability =
   | 'act.completionReview'
   | 'act.invoicePrepare'
   | 'act.invoiceRelease'
-  | 'act.project';
+  | 'act.project'
+  | 'act.subcontract';
 
 export type Permissions = Record<Role, Capability[]>;
 
@@ -215,6 +217,31 @@ export interface User {
   available: boolean;
   /** Drives a dump truck. Drivers are dispatched with trucks, not as field crew. */
   driver?: boolean;
+  /** Set for crew of a subcontractor company. They are never part of the internal crew. */
+  subcontractorId?: string;
+}
+
+/** A fictional outside company that can take a work package. It has its own crew, trucks and equipment. */
+export interface Subcontractor {
+  id: string;
+  name: string;
+  trade: string;
+  /** The people who report work for it. They sign in as field employees of this company. */
+  crewIds: string[];
+}
+
+/** A simulated offer from a subcontractor for one work package. No real bidding integration exists. */
+export interface SubBid {
+  id: string;
+  jobId: string;
+  subcontractorId: string;
+  priceCents: number;
+  days: number;
+  trucks: number;
+  note: string;
+  status: 'open' | 'selected' | 'declined';
+  simulated: true;
+  at: string;
 }
 
 export interface Customer {
@@ -390,6 +417,8 @@ export interface Job {
   closedAt?: string;
   /** Operational issues and incomplete work recorded by the crew, Foreman or management. */
   issues?: JobIssue[];
+  /** Set when management gives the work to a subcontractor. Its crew then replaces the internal crew. */
+  outsourced?: { subcontractorId: string; bidId: string; selectedById: string; selectedAt: string };
   /** The configured price of a fixed-price service. A complimentary service is charged nothing. */
   servicePrice?: { cents: number; complimentary: boolean };
   /** Final closure. `override` is the Owner's reason for closing with work outstanding; `variance` notes hours below the estimate. */
@@ -493,6 +522,8 @@ export interface AppData {
   blockers: Blocker[];
   assignments: Assignment[];
   workReports: WorkReport[];
+  subcontractors: Subcontractor[];
+  bids: SubBid[];
   communities: Community[];
   households: Household[];
   /** True while the guided demonstration is running. Automatic crew simulation is only allowed then. */
@@ -580,6 +611,8 @@ export type Command =
   | { type: 'closeJob'; jobId: string; comment: string; justification?: string }
   | { type: 'recordCustomerDecision'; jobId: string; accepted: boolean; note: string }
   | { type: 'prepareInvoice'; jobId: string }
+  | { type: 'requestBids'; jobId: string }
+  | { type: 'selectBid'; jobId: string; bidId: string }
   | { type: 'releaseInvoice'; invoiceId: string };
 
 export type Result = { ok: true; data: AppData } | { ok: false; reason: string };

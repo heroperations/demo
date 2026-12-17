@@ -16,7 +16,7 @@ import { Sheet } from '../MobileScreen';
 import { jobPath } from '../ui';
 
 import { JobFrame } from './JobFrame';
-import { ContinueAs, Step, Waiting } from './common';
+import { ContinueAs, Step } from './common';
 
 export const ReceivedStep: React.FC<{ job: Job }> = ({ job }) => {
   const role = useHerOpsStore((state) => state.role);
@@ -42,7 +42,6 @@ export const ReceivedStep: React.FC<{ job: Job }> = ({ job }) => {
           <strong>{job.request.subject}</strong>
         </p>
         <p className="m-clamp">{job.request.body}</p>
-        {!canAct && <Waiting role="owner" />}
       </Step>
     </JobFrame>
   );
@@ -76,7 +75,6 @@ export const AnalyzedStep: React.FC<{ job: Job }> = ({ job }) => {
         <span className="sim">Simulated AI · advisory only</span>
         <Facts items={grouped(findings(job.request.body))} />
         {gaps.length > 0 && <p className="warning">Not in the email: {gaps.join(', ')}.</p>}
-        {role !== 'foreman' && <Waiting role="foreman" />}
       </Step>
     </JobFrame>
   );
@@ -129,7 +127,6 @@ export const ApprovalStep: React.FC<{ job: Job }> = ({ job }) => {
         />
         {job.stage === 'pricing' && <Unpriced job={job} />}
         <ApprovalStamps job={job} />
-        {!canAct && <Waiting role={waitingRole} />}
       </Step>
       <Sheet title={step.title} open={open} onClose={() => setOpen(false)}>
         <label className="field">

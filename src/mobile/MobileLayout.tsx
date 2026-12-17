@@ -1,4 +1,14 @@
-import { IonItem, IonLabel, IonList, IonPage, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/react';
+import {
+  IonActionSheet,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonPage,
+  IonRouterOutlet,
+  IonTabBar,
+  IonTabButton,
+  IonTabs,
+} from '@ionic/react';
 import { ellipsisHorizontal } from 'ionicons/icons';
 import { useEffect } from 'react';
 import { Navigate, Route, useLocation } from 'react-router-dom';
@@ -11,6 +21,7 @@ import { NeedsRole, Panel } from '../features/shell/Common';
 import DemoPanel from '../features/shell/DemoPanel';
 import { ShiftControls } from '../features/shell/GuideBar';
 import Icon from '../features/shell/Icon';
+import { ScenarioLinks } from '../features/shell/ScenarioLinks';
 import { MODULES } from '../features/shell/modules';
 import { userName } from '../features/shell/names';
 import { clearNotice, clearOldNotice } from '../features/shell/ui';
@@ -22,7 +33,7 @@ import InspectScreen from './job/InspectScreen';
 import JobScreen from './job/JobScreen';
 import SectionScreen from './job/SectionScreen';
 import { PHONE_PAGES } from './lists';
-import { closeDemoSheet, useDemoSheet } from './ui';
+import { closeDemoSheet, closeRoleSheet, openDemoSheet, useDemoSheet, useRoleSheet } from './ui';
 
 import './mobile.css';
 
@@ -77,6 +88,16 @@ const MoreScreen: React.FC = () => {
                 <IonLabel>{item.label}</IonLabel>
               </IonItem>
             ))}
+            <ScenarioLinks
+              render={(label, onClick) => (
+                <IonItem key={label} button detail onClick={onClick}>
+                  <IonLabel>{label}</IonLabel>
+                </IonItem>
+              )}
+            />
+            <IonItem button detail onClick={openDemoSheet}>
+              <IonLabel>Demo tools</IonLabel>
+            </IonItem>
             <IonItem routerLink="/" routerDirection="root">
               <IonLabel>Product homepage</IonLabel>
             </IonItem>
@@ -122,11 +143,14 @@ const PhoneDemoControls: React.FC = () => {
 const MobileLayout: React.FC<{ pages: Record<ModuleKey, React.FC> }> = ({ pages }) => {
   const role = useHerOpsStore((state) => state.role);
   const open = useDemoSheet((state) => state.open);
+  const roleOpen = useRoleSheet((state) => state.open);
+  const setRole = useHerOpsStore((state) => state.setRole);
   const { pathname } = useLocation();
 
   useEffect(() => clearNotice, []);
   useEffect(clearOldNotice, [pathname]);
   useEffect(() => closeDemoSheet, []);
+  useEffect(() => closeRoleSheet, []);
 
   return (
     <>
@@ -165,6 +189,26 @@ const MobileLayout: React.FC<{ pages: Record<ModuleKey, React.FC> }> = ({ pages 
           ]}
         </IonTabBar>
       </IonTabs>
+      <IonActionSheet
+        isOpen={roleOpen}
+        header="Switch role"
+        onDidDismiss={({ detail }) => {
+          closeRoleSheet();
+          if (detail.data?.demo) openDemoSheet();
+        }}
+        buttons={[
+          ...(Object.keys(ROLE_LABEL) as Role[]).map((value) => ({
+            text: ROLE_LABEL[value],
+            cssClass: value === role ? 'current-role' : undefined,
+            handler: () => {
+              clearNotice();
+              setRole(value);
+            },
+          })),
+          { text: 'Demo tools', data: { demo: true } },
+          { text: 'Cancel', role: 'cancel' },
+        ]}
+      />
       <DemoPanel open={open} onClose={closeDemoSheet} extra={<PhoneDemoControls />} />
     </>
   );

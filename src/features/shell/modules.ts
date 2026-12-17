@@ -10,6 +10,7 @@ import {
   homeOutline,
   mailOutline,
   mapOutline,
+  peopleCircleOutline,
   peopleOutline,
   receiptOutline,
 } from 'ionicons/icons';
@@ -19,7 +20,7 @@ import type { ModuleKey } from '../../domain/permissions';
 export const MODULES: { key: ModuleKey; label: string; short: string; icon: string; blurb: string }[] = [
   {
     key: 'dashboard',
-    label: 'Executive dashboard',
+    label: 'Home',
     short: 'Home',
     icon: homeOutline,
     blurb: 'Requests, approvals, crews and revenue at a glance.',
@@ -93,6 +94,13 @@ export const MODULES: { key: ModuleKey; label: string; short: string; icon: stri
     short: 'Financials',
     icon: barChartOutline,
     blurb: 'Estimated against actual, job by job.',
+  },
+  {
+    key: 'subcontractors',
+    label: 'Subcontractors',
+    short: 'Subs',
+    icon: peopleCircleOutline,
+    blurb: 'Compare simulated bids and give work to an outside crew.',
   },
   {
     key: 'opportunities',

@@ -49,6 +49,8 @@ export const COMMAND_CAPABILITY: Record<Command['type'], Capability> = {
   addCrewTime: 'act.crewTime',
   verifyWorkReport: 'act.completionReview',
   returnWorkReport: 'act.completionReview',
+  requestBids: 'act.subcontract',
+  selectBid: 'act.subcontract',
   prepareInvoice: 'act.invoicePrepare',
   releaseInvoice: 'act.invoiceRelease',
 };
@@ -71,6 +73,7 @@ export const defaultPermissions = (): Permissions => ({
       'suppliers',
       'financials',
       'opportunities',
+      'subcontractors',
       'roadmap',
     ),
     'data.finance',
@@ -85,9 +88,10 @@ export const defaultPermissions = (): Permissions => ({
     'act.issue',
     'act.invoiceRelease',
     'act.project',
+    'act.subcontract',
   ],
   estimator: [
-    ...modules('dashboard', 'jobs', 'estimates', 'approvals', 'suppliers', 'roadmap'),
+    ...modules('dashboard', 'jobs', 'estimates', 'approvals', 'suppliers', 'subcontractors', 'roadmap'),
     'data.finance',
     'act.price',
     'act.returnForRevision',

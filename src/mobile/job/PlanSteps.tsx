@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { day, money, plural } from '../../domain/format';
 import { awaitingCustomer } from '../../domain/stages';
+import { subcontractorOf } from '../../domain/subcontractors';
 import type { Job } from '../../domain/types';
 import { EARLIEST_START, isStormDay, TRIPS_PER_TRUCK_PER_DAY } from '../../domain/weather';
 import { CustomerPrice } from '../../features/jobs/panels/CustomerDecision';
@@ -14,7 +15,7 @@ import { useCan, useData, useHerOpsStore } from '../../stores/useHerOpsStore';
 import { Sheet } from '../MobileScreen';
 
 import { JobFrame } from './JobFrame';
-import { ContinueAs, Step, Waiting } from './common';
+import { ContinueAs, Step } from './common';
 
 /** Approved, but not yet accepted by the customer. */
 const AcceptStep: React.FC<{ job: Job }> = ({ job }) => {
@@ -41,7 +42,6 @@ const AcceptStep: React.FC<{ job: Job }> = ({ job }) => {
     >
       <Step title="Customer acceptance" testId="acceptance">
         <CustomerPrice job={job} />
-        {role !== 'owner' && <Waiting role="owner" />}
       </Step>
       <Sheet title="Customer declined" open={open} onClose={() => setOpen(false)}>
         <label className="field">
@@ -111,7 +111,6 @@ const ScheduleStep: React.FC<{ job: Job }> = ({ job }) => {
         </p>
         {isStormDay(date, weatherRisk) && <p className="warning">Storms are forecast on {day(date)}.</p>}
         {form.late && <p className="warning">This plan finishes after the customer&rsquo;s date.</p>}
-        {role !== 'owner' && <Waiting role="owner" />}
       </Step>
       <Sheet title="Change the plan" open={open} onClose={() => setOpen(false)}>
         <Forecast />
@@ -153,12 +152,16 @@ export const ScheduledStep: React.FC<{ job: Job }> = ({ job }) => {
   const rows: { key: Picker; label: string; value: string }[] = [
     { key: 'foreman', label: 'Foreman', value: userName(data, form.foremanId) },
     { key: 'crew', label: 'Crew', value: form.employeeIds.map((id) => userName(data, id)).join(', ') || 'None' },
-    {
-      key: 'trucks',
-      label: 'Trucks and drivers',
-      value: `${form.truckIds.length} trucks, ${form.driverIds.length} drivers`,
-    },
-    { key: 'equipment', label: 'Equipment', value: plural(form.equipmentIds.length, 'machine') },
+    ...(job.outsourced
+      ? []
+      : ([
+          {
+            key: 'trucks',
+            label: 'Trucks and drivers',
+            value: `${form.truckIds.length} trucks, ${form.driverIds.length} drivers`,
+          },
+          { key: 'equipment', label: 'Equipment', value: plural(form.equipmentIds.length, 'machine') },
+        ] as { key: Picker; label: string; value: string }[])),
   ];
   return (
     <JobFrame
@@ -175,6 +178,9 @@ export const ScheduledStep: React.FC<{ job: Job }> = ({ job }) => {
     >
       <Step title="Dispatch crew and equipment" testId="dispatch">
         <LocateCheck job={job} />
+        {job.outsourced && (
+          <p className="hint">{subcontractorOf(data, job)?.name} brings its own trucks, drivers and equipment.</p>
+        )}
         {role === 'owner' ? (
           <IonList className="m-picks">
             {rows.map((row) => (
@@ -184,9 +190,7 @@ export const ScheduledStep: React.FC<{ job: Job }> = ({ job }) => {
               </IonItem>
             ))}
           </IonList>
-        ) : (
-          <Waiting role="owner" />
-        )}
+        ) : null}
       </Step>
       <Sheet
         title={rows.find((row) => row.key === picker)?.label ?? ''}

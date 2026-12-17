@@ -193,7 +193,7 @@ const PortalPage: React.FC = () => {
         />
       )}
       <footer>
-        <Link to="/">About this demonstration</Link>
+        <Link to="/">About this demonstration</Link> · <Link to="/app/dashboard">Staff application</Link>
       </footer>
     </main>
   );

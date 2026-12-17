@@ -7,6 +7,7 @@ import {
   STANDARD_SERVICE_TEMPLATE,
 } from '../domain/services';
 import type {
+  Subcontractor,
   Community,
   Company,
   Customer,
@@ -125,6 +126,34 @@ const person = (id: string, name: string, role: User['role'], title: string, ava
   available,
 });
 
+const subPerson = (id: string, name: string, title: string, subcontractorId: string): User => ({
+  ...person(id, name, 'employee', title),
+  subcontractorId,
+});
+
+const SUB_CREW: User[] = [
+  subPerson('sub-redline-1', 'Mateo Cruz', 'Crew lead, Redline Haul & Grade (subcontractor)', 'sub-redline'),
+  subPerson('sub-redline-2', 'Isla Brandt', 'Operator, Redline Haul & Grade (subcontractor)', 'sub-redline'),
+  subPerson('sub-cedar-1', 'Noor Haddad', 'Crew lead, Cedar Ridge Earthworks (subcontractor)', 'sub-cedar'),
+  subPerson('sub-cedar-2', 'Pavel Sokol', 'Operator, Cedar Ridge Earthworks (subcontractor)', 'sub-cedar'),
+];
+
+/** Two invented outside companies. Not real businesses; their bids are simulated. */
+export const SUBCONTRACTORS: Subcontractor[] = [
+  {
+    id: 'sub-redline',
+    name: 'Redline Haul & Grade',
+    trade: 'Hauling and grading',
+    crewIds: ['sub-redline-1', 'sub-redline-2'],
+  },
+  {
+    id: 'sub-cedar',
+    name: 'Cedar Ridge Earthworks',
+    trade: 'Excavation and spoil removal',
+    crewIds: ['sub-cedar-1', 'sub-cedar-2'],
+  },
+];
+
 export const USERS: User[] = [
   person(PERSONA.owner, 'Elena Vance', 'owner', 'Owner and operations manager'),
   person(PERSONA.estimator, 'Tessa Moreno', 'estimator', 'Estimator'),
@@ -135,6 +164,8 @@ export const USERS: User[] = [
   person('user-reyes', 'Marisol Reyes', 'employee', 'Grade checker'),
   person('user-okafor', 'Sam Okafor', 'employee', 'Laborer'),
   person('user-tran', 'Linh Tran', 'employee', 'Laborer', false),
+  // Crew of two fictional subcontractor companies. They report as field employees of their own company.
+  ...SUB_CREW,
   // One driver per dump truck, in truck order.
   ...['Ana Ruiz', 'Ben Carter', 'Chidi Eze', 'Dee Walsh', 'Eli Novak', 'Fran Ito', 'Gus Ortega', 'Hana Lee'].map(
     (name, index) => ({ ...person(`driver-${index + 1}`, name, 'employee', 'Truck driver'), driver: true }),

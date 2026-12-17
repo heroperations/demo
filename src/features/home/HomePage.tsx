@@ -9,11 +9,13 @@ import { STAGE_INFO, stageIndex } from '../../domain/stages';
 import { useHerOpsStore } from '../../stores/useHerOpsStore';
 import { ROADMAP } from '../resources/roadmap';
 import Icon from '../shell/Icon';
+import { useScenarioEntries } from '../shell/entries';
 import { MODULES } from '../shell/modules';
 import { notify } from '../shell/ui';
 import './home.css';
 
 const SECTIONS = [
+  ['scenarios', 'Scenarios'],
   ['operations', 'How it works'],
   ['platform', 'Platform'],
   ['automation', 'Automation'],
@@ -79,6 +81,7 @@ const HomePage: React.FC = () => {
   const simulateRequest = useHerOpsStore((state) => state.simulateRequest);
   const setRole = useHerOpsStore((state) => state.setRole);
   const jumpTo = useHerOpsStore((state) => state.jumpTo);
+  const entries = useScenarioEntries();
   const content = useRef<HTMLIonContentElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -175,7 +178,40 @@ const HomePage: React.FC = () => {
               </div>
             </section>
 
-            <section id="operations" className="hp-section">
+            <section id="scenarios" className="hp-section">
+              <div className="hp-wrap">
+                <h2>Choose a scenario</h2>
+                <p className="hp-sub">Three ways in. Each opens at the first useful screen and keeps your progress.</p>
+                <ul className="hp-grid hp-scenarios">
+                  <li>
+                    <h3>Excavation job</h3>
+                    <p>One request from email to released invoice, with every approval in between.</p>
+                    <button type="button" className="hp-button navy" onClick={launch}>
+                      Start the guided job
+                    </button>
+                  </li>
+                  <li>
+                    <h3>HOA resident services</h3>
+                    <p>Residents request fixed-price services. The first one is complimentary.</p>
+                    <button type="button" className="hp-button navy" onClick={entries.hoaResident}>
+                      Open the resident link
+                    </button>
+                    <button type="button" className="hp-button line" onClick={entries.hoaCampaign}>
+                      See the campaign as Owner
+                    </button>
+                  </li>
+                  <li>
+                    <h3>Construction bid package</h3>
+                    <p>Nine fictional documents that disagree, a blocker to resolve, then a multi-day crew job.</p>
+                    <button type="button" className="hp-button navy" onClick={entries.construction}>
+                      Open the construction package
+                    </button>
+                  </li>
+                </ul>
+              </div>
+            </section>
+
+            <section id="operations" className="hp-section alt">
               <div className="hp-wrap">
                 <h2>One connected operation</h2>
                 <p className="hp-sub">Each step feeds the next. Nothing is retyped and nothing skips a check.</p>
@@ -190,7 +226,7 @@ const HomePage: React.FC = () => {
               </div>
             </section>
 
-            <section id="platform" className="hp-section alt">
+            <section id="platform" className="hp-section">
               <div className="hp-wrap">
                 <h2>Explore the platform</h2>
                 <p className="hp-sub">Open any module. They all read the same job records.</p>

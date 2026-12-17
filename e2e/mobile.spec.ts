@@ -124,9 +124,7 @@ test('the excavation job runs from request to released invoice on phone screens'
   await action(page, 'Continue as Field Employee').click();
   await ready(page, 'Clock in');
   await expect(action(page, 'Clock in')).toBeDisabled();
-  await button(page, 'Demo shortcuts').click();
   await button(page, 'Demo: go to work day').click();
-  await closeDemoControls(page);
   await action(page, 'Clock in').click();
   await expect(action(page, 'Clock out')).toBeVisible();
   await action(page, 'Report work').click();
@@ -279,7 +277,9 @@ test('reset returns to the start as the Owner', async ({ page }) => {
 
 test('header controls do not overlap and are easy to hit', async ({ page }) => {
   await page.goto('./app/jobs/job-2040');
-  const role = (await screen(page).getByRole('button', { name: 'Demo controls' }).boundingBox())!;
+  const role = (await screen(page)
+    .getByRole('button', { name: /^Change role/ })
+    .boundingBox())!;
   const heading = (await title(page).boundingBox())!;
   const arrow = (await screen(page).locator('ion-back-button').boundingBox())!;
   expect(arrow.x + arrow.width).toBeLessThanOrEqual(heading.x + 1);
@@ -289,8 +289,9 @@ test('header controls do not overlap and are easy to hit', async ({ page }) => {
     expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
   await screen(page).locator('ion-button.m-role').click();
-  const close = page.locator('ion-modal ion-header ion-button').filter({ hasText: 'Close' });
-  await expect.poll(async () => (await close.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+  const options = page.locator('ion-action-sheet button');
+  await expect(options.first()).toBeVisible();
+  for (const option of await options.all()) expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
 });
 
 test('tabs, More and back move between screens', async ({ page }) => {

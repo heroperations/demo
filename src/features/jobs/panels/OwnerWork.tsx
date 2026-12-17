@@ -1,6 +1,7 @@
 import { IonButton } from '@ionic/react';
 import { useState } from 'react';
 
+import { crewFor } from '../../../domain/subcontractors';
 import type { Job } from '../../../domain/types';
 import { assignmentsOf, currentReport, outstandingOf } from '../../../domain/work';
 import { useCan, useData } from '../../../stores/useHerOpsStore';
@@ -29,7 +30,7 @@ export const FollowUp: React.FC<{ job: Job }> = ({ job }) => {
   const [chosen, setChosen] = useState<string[]>([]);
   if (!allowed) return null;
   if (left.remaining === 0 && left.openItems.length === 0) return <Assignments job={job} />;
-  const crew = data.users.filter((user) => user.role === 'employee' && !user.driver);
+  const crew = crewFor(data, job);
   const toggle = (id: string) =>
     setChosen((list) => (list.includes(id) ? list.filter((item) => item !== id) : [...list, id]));
   return (
@@ -80,7 +81,7 @@ const Reassign: React.FC<{ job: Job }> = ({ job }) => {
   const [target, setTarget] = useState<Record<string, string>>({});
   const open = assignmentsOf(data, job).filter((item) => !currentReport(data, item));
   if (open.length === 0) return null;
-  const crew = data.users.filter((user) => user.role === 'employee' && !user.driver);
+  const crew = crewFor(data, job);
   const name = (id: string) => crew.find((user) => user.id === id)?.name ?? id;
   return (
     <div data-testid="reassign">
