@@ -87,22 +87,25 @@ const GuideBar: React.FC = () => {
           Start again
         </button>
       )}
-      {info.role && info.role !== role && (
+      {/* One next action: take over the role that has the step, else return to the job. */}
+      {info.role && info.role !== role ? (
         <button
           type="button"
-          className="guide-button"
+          className="guide-button primary"
           onClick={() => {
             clearNotice();
             setRole(info.role!);
+            if (pathname !== path) navigate(path);
           }}
         >
           Continue as {ROLE_LABEL[info.role]}
         </button>
-      )}
-      {pathname !== path && (
-        <button type="button" className="guide-button primary" onClick={() => navigate(path)}>
-          Go to job
-        </button>
+      ) : (
+        pathname !== path && (
+          <button type="button" className="guide-button primary" onClick={() => navigate(path)}>
+            Go to job
+          </button>
+        )
       )}
     </div>
   );

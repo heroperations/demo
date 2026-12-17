@@ -11,6 +11,7 @@ import { NeedsRole, Panel } from '../features/shell/Common';
 import DemoPanel from '../features/shell/DemoPanel';
 import { ShiftControls } from '../features/shell/GuideBar';
 import Icon from '../features/shell/Icon';
+import { ScenarioLinks } from '../features/shell/ScenarioLinks';
 import { MODULES } from '../features/shell/modules';
 import { userName } from '../features/shell/names';
 import { clearNotice, clearOldNotice } from '../features/shell/ui';
@@ -77,6 +78,13 @@ const MoreScreen: React.FC = () => {
                 <IonLabel>{item.label}</IonLabel>
               </IonItem>
             ))}
+            <ScenarioLinks
+              render={(label, onClick) => (
+                <IonItem key={label} button detail onClick={onClick}>
+                  <IonLabel>{label}</IonLabel>
+                </IonItem>
+              )}
+            />
             <IonItem routerLink="/" routerDirection="root">
               <IonLabel>Product homepage</IonLabel>
             </IonItem>

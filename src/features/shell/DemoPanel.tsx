@@ -61,8 +61,7 @@ const DemoPanel: React.FC<{ open: boolean; onClose: () => void; extra?: ReactNod
       <IonContent>
         <div className="page" data-testid="demo-panel">
           <p className="hint">
-            Demonstration mode. Role switching shows how permissions behave. It is not sign-in or security. Data is
-            saved only in this browser.
+            Switching role shows how permissions behave. It is not sign-in. Data stays in this browser.
           </p>
           <section className="panel">
             <h2>Role and time</h2>
@@ -79,7 +78,7 @@ const DemoPanel: React.FC<{ open: boolean; onClose: () => void; extra?: ReactNod
           </section>
           {extra}
           <section className="panel">
-            <h2>Scenario</h2>
+            <h2>Scenarios and conditions</h2>
             <div className="buttons">
               <IonButton
                 onClick={() => {

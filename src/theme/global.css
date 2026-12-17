@@ -68,6 +68,15 @@ ion-split-pane {
   font-size: 0.95rem;
 }
 
+button.side-link {
+  width: 100%;
+  background: none;
+  border: 0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .side-link:hover {
   background: var(--graphite);
 }

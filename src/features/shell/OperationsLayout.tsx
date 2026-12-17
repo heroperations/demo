@@ -41,6 +41,7 @@ import { NeedsRole, Page, Panel } from './Common';
 import DemoPanel, { RoleSelect } from './DemoPanel';
 import GuideBar from './GuideBar';
 import Icon from './Icon';
+import { ScenarioLinks } from './ScenarioLinks';
 import { MODULES } from './modules';
 import { clearNotice, clearOldNotice, useNotice } from './ui';
 
@@ -192,6 +193,16 @@ const DesktopLayout: React.FC = () => {
                 </IonMenuToggle>
               </Fragment>
             ))}
+            <div className="side-group">Scenarios</div>
+            <ScenarioLinks
+              render={(label, onClick) => (
+                <IonMenuToggle menu="ops-menu" autoHide={false} key={label}>
+                  <button type="button" className="side-link" onClick={onClick}>
+                    {label}
+                  </button>
+                </IonMenuToggle>
+              )}
+            />
             <IonMenuToggle menu="ops-menu" autoHide={false}>
               <Link to="/" className="side-link">
                 ← Product homepage

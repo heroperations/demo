@@ -20,7 +20,6 @@ const OwnerHome: React.FC = () => {
   return (
     <ListPage title="Executive dashboard">
       <JobList title="Needs your decision" empty="Nothing is waiting on you." jobs={mine} />
-      <CampaignPanel />
       <Group title="Alerts">
         {alerts(data).map((alert) => (
           <Row key={alert.jobId + alert.text} to={jobPath(alert.jobId)} title={alert.text} />
@@ -47,6 +46,7 @@ const OwnerHome: React.FC = () => {
         </div>
       </dl>
       <JobList title="Scheduled and in progress" empty="No work is scheduled." jobs={active} />
+      <CampaignPanel />
       <details className="m-more">
         <summary>Recent activity</summary>
         <ul className="rows">
