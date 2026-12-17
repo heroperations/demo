@@ -52,6 +52,16 @@ test('partly damaged saved data recovers instead of blanking', async ({ page }) 
   await expect(page.getByText('Saved demo data could not be read')).toBeVisible();
 });
 
+test('saved data from an older version is replaced with a notice', async ({ page }) => {
+  await page.goto('./app/dashboard');
+  await page.evaluate(() =>
+    localStorage.setItem('herops-demo', JSON.stringify({ version: 1, state: { role: 'owner', data: {} } })),
+  );
+  await page.reload();
+  await expect(page.getByText('The demo was updated, so your saved changes were reset')).toBeVisible();
+  await expect(page.getByText('could not be read')).toHaveCount(0);
+});
+
 test('a second tab cannot overwrite newer work', async ({ page, context }) => {
   desktopOnly(page);
   await page.goto('app/dashboard');

@@ -100,10 +100,12 @@ const persistedSchema = z.object({
 interface StorageStatus {
   saveFailed: boolean;
   recovered: boolean;
+  /** Saved data came from an older version of the demo and was replaced by the new starting data. */
+  updated: boolean;
 }
 
 /** Kept outside the persisted store so that reporting a failed save cannot trigger another save. */
-export const useStorageStatus = create<StorageStatus>(() => ({ saveFailed: false, recovered: false }));
+export const useStorageStatus = create<StorageStatus>(() => ({ saveFailed: false, recovered: false, updated: false }));
 
 function report(status: Partial<StorageStatus>) {
   const current = useStorageStatus.getState();
@@ -126,6 +128,10 @@ export const safeStorage: PersistStorage<Persisted> = {
       const stored = JSON.parse(raw) as { state: unknown; version: number };
       if (stored.version === STORAGE_VERSION && persistedSchema.safeParse(stored.state).success) {
         return stored as { state: Persisted; version: number };
+      }
+      if (typeof stored.version === 'number' && stored.version < STORAGE_VERSION) {
+        report({ updated: true });
+        return null;
       }
     } catch {
       // Malformed JSON falls through to recovery.

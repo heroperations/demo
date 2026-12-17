@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { STORAGE_KEY, useStorageStatus } from './persistence';
+import { STORAGE_KEY, STORAGE_VERSION, useStorageStatus } from './persistence';
 import { useHerOpsStore } from './useHerOpsStore';
 
 const rehydrate = async (raw: string) => {
@@ -12,7 +12,7 @@ const rehydrate = async (raw: string) => {
 describe('persistence', () => {
   beforeEach(() => {
     localStorage.clear();
-    useStorageStatus.setState({ saveFailed: false, recovered: false });
+    useStorageStatus.setState({ saveFailed: false, recovered: false, updated: false });
     useHerOpsStore.getState().reset();
   });
 
@@ -27,12 +27,23 @@ describe('persistence', () => {
   it.each([
     ['malformed JSON', '{not json'],
     ['another version', JSON.stringify({ version: 99, state: {} })],
-    ['the previous version', JSON.stringify({ version: 2, state: { role: 'owner', employeeId: 'x', data: {} } })],
-    ['the wrong shape', JSON.stringify({ version: 1, state: { role: 'owner', data: { jobs: 'no' } } })],
+    [
+      'the current version with the wrong shape',
+      JSON.stringify({ version: STORAGE_VERSION, state: { role: 'owner' } }),
+    ],
   ])('recovers to seed data from %s', async (_name, raw) => {
     await rehydrate(raw);
     expect(useHerOpsStore.getState().data.jobs.length).toBeGreaterThan(5);
     expect(useStorageStatus.getState().recovered).toBe(true);
+  });
+
+  it('says so when saved data comes from an older version of the demo', async () => {
+    await rehydrate(
+      JSON.stringify({ version: STORAGE_VERSION - 1, state: { role: 'owner', employeeId: 'x', data: {} } }),
+    );
+    expect(useHerOpsStore.getState().data.jobs.length).toBeGreaterThan(5);
+    expect(useStorageStatus.getState().updated).toBe(true);
+    expect(useStorageStatus.getState().recovered).toBe(false);
   });
 
   it('reports a failed save instead of claiming success', () => {

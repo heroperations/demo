@@ -86,7 +86,7 @@ const Gate: React.FC<{ module: ModuleKey }> = ({ module }) => {
 const DesktopLayout: React.FC = () => {
   const role = useHerOpsStore((state) => state.role);
   const data = useData();
-  const { saveFailed, recovered } = useStorageStatus();
+  const { saveFailed, recovered, updated } = useStorageStatus();
   const notice = useNotice((state) => state.notice);
   const { pathname } = useLocation();
   const [demoOpen, setDemoOpen] = useState(false);
@@ -132,6 +132,11 @@ const DesktopLayout: React.FC = () => {
           {saveFailed && (
             <div className="notice error" role="alert">
               This browser is not saving progress. Changes will be lost on refresh.
+            </div>
+          )}
+          {updated && (
+            <div className="notice" role="status">
+              The demo was updated, so your saved changes were reset to the new starting data.
             </div>
           )}
           {recovered && (
